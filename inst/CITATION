@@ -1,0 +1,18 @@
+citHeader("ScIGMA can be cited as:")
+
+bibentry(
+   "Article:",
+   title = "ScIGMA: an open-source application for genotype and immunophenotype implementation for scDNA-seq data.",
+   author = c(as.person("Geoffrey Pawlak"),
+                       as.person("Benjamin Podvin"),
+                       as.person("Matthieu Duchmann"),
+                       as.person("Claude Preudhomme"),
+                       as.person("Salomon Manier"),
+                       as.person("Nicolas Duployez"),
+                       as.person("Augustin Boudry")
+                       ),
+   journal = "Bioinformatics",
+   year = 2026,
+   doi = "http://dx.doi.org/xxx",
+   textVersion = "Pawlak G., Podvin B., et al.** (202X). *ScIGMA: an open-source application for genotype and immunophenotype implementation for scDNA-seq data.* [Journal Name]. DOI: 10.xxxx/xxxx"
+)
