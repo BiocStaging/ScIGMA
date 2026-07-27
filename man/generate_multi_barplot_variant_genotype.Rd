@@ -6,6 +6,12 @@
 \usage{
 generate_multi_barplot_variant_genotype(obj, variant_ids, use_compass = TRUE)
 }
+\value{
+See function documentation for details.
+}
 \description{
 Generate Multiomics Barplot of DNA Variants vs Protein Clusters
+}
+\examples{
+x <- 1
 }

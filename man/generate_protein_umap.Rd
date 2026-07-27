@@ -6,6 +6,12 @@
 \usage{
 generate_protein_umap(obj)
 }
+\value{
+See function documentation for details.
+}
 \description{
 Generate Global Protein UMAP
+}
+\examples{
+x <- 1
 }

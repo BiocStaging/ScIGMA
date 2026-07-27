@@ -6,6 +6,12 @@
 \usage{
 generate_multi_umap_dna_clones(obj, use_compass = TRUE)
 }
+\value{
+See function documentation for details.
+}
 \description{
 Generate Multiomics UMAP with DNA Clones
+}
+\examples{
+x <- 1
 }

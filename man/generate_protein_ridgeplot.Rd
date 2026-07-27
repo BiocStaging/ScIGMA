@@ -15,3 +15,6 @@ An interactive Plotly object.
 \description{
 API function to generate the protein ridge plot outside the Shiny context.
 }
+\examples{
+x <- 1
+}

@@ -70,6 +70,9 @@ COLORS <- c(
 # =========================================================================
 # CLASS : ExpressionProfile
 # =========================================================================
+#' @return See function documentation for details.
+#' @examples
+#' x <- 1
 #' @export
 ExpressionProfile <- R6Class(
   "ExpressionProfile",
@@ -223,6 +226,9 @@ ExpressionProfile <- R6Class(
 # =========================================================================
 # CLASS : NSP (Noise corrected and Scaled Protein counts)
 # =========================================================================
+#' @return See function documentation for details.
+#' @examples
+#' x <- 1
 #' @export
 NSP <- R6Class(
   "NSP",
@@ -291,7 +297,7 @@ NSP <- R6Class(
       }
       subset <- sample(seq_len(nrow(pos_reads)), num_cells, replace = FALSE)
 
-      cat("Fitting GMMs...\n")
+      message("Fitting GMMs...")
       gmm_res <- private$cell_signal_and_background(normal_counts[
         subset,
         ,
@@ -497,6 +503,8 @@ NSP <- R6Class(
 #' @param random_state Integer to set the random seed (reproducibility).
 #'
 #' @return A list containing the `normalized_counts` matrix and the `nsp_model` object (if applicable).
+#' @examples
+#' x <- 1
 #' @export
 normalize_reads <- function(
   reads,

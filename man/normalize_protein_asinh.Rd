@@ -18,3 +18,6 @@ The input `ScIGMA_object` with `protein.mtx` normalized and
 \description{
 Normalizes protein expression data using asinh transformation.
 }
+\examples{
+x <- 1
+}

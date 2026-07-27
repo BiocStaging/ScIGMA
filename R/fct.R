@@ -186,7 +186,7 @@ protein_run_pca <- function(
 
     seurat_obj <- Seurat::FindNeighbors(
         seurat_obj,
-        dims = 1:max_npcs,
+        dims = seq_len(max_npcs),
         verbose = FALSE
     )
 

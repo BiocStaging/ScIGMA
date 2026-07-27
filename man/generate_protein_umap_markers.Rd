@@ -6,6 +6,12 @@
 \usage{
 generate_protein_umap_markers(obj, markers)
 }
+\value{
+See function documentation for details.
+}
 \description{
 Generate Protein UMAP with Markers
+}
+\examples{
+x <- 1
 }

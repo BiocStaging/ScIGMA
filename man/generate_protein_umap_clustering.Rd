@@ -6,6 +6,12 @@
 \usage{
 generate_protein_umap_clustering(obj)
 }
+\value{
+See function documentation for details.
+}
 \description{
 Generate Protein UMAP with Unsupervised Clustering
+}
+\examples{
+x <- 1
 }

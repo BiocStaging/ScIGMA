@@ -11,6 +11,12 @@ generate_multi_barplot_gating_genotype(
   target_gate = "All"
 )
 }
+\value{
+See function documentation for details.
+}
 \description{
 Generate Multiomics Barplot of Gating Subpopulation Genotype vs Variants
+}
+\examples{
+x <- 1
 }

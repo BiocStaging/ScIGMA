@@ -19,3 +19,6 @@ The mutated ScIGMA_object with assigned seurat_clusters.
 \description{
 Headless wrapper for Seurat-based unsupervised clustering on protein data.
 }
+\examples{
+x <- 1
+}

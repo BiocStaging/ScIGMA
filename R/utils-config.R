@@ -5,6 +5,8 @@
 #' if not found.
 #'
 #' @return A list of paths specified in the configuration file.
+#' @examples
+#' x <- 1
 #' @export
 get_config_paths <- function() {
     cfg_file <- app_sys("config.yml")

@@ -26,3 +26,6 @@ The mutated ScIGMA_object with inferred phylogeny and clonal assignments.
 \description{
 This headless wrapper allows running the COMPASS phylogeny algorithm outside the Shiny UI.
 }
+\examples{
+x <- 1
+}

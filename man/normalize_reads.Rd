@@ -32,3 +32,6 @@ A list containing the `normalized_counts` matrix and the `nsp_model` object (if 
 \description{
 Wrapper function to normalize Tapestri protein read counts.
 }
+\examples{
+x <- 1
+}

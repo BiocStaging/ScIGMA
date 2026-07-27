@@ -1,73 +1,105 @@
-# ScIGMA: Single-cell Integrated Genomic & Multi-omics Analyzer
+# ScIGMA <img src="inst/app/www/logo_hex.png" align="right" width="150"/>
 
-**An interactive computational framework for the exploration and integrative analysis of single-cell proteogenomic data.**
+![Version](https://img.shields.io/badge/version-0.99.3-blue)
+[![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](https://www.gnu.org/licenses/gpl-3.0)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.18679583.svg)](https://zenodo.org/records/20818440)
 
-## Abstract
+- [Overview](#overview)
+- [Installation](#installation)
+  - [System Dependencies](#system-dependencies)
+  - [Package Installation](#package-installation)
+- [Quick Start](#quick-start)
+  - [Protocol Overview](#protocol-overview)
+- [Visualizations](#visualizations)
+- [Reproducibility & Tutorial](#reproducibility--tutorial)
+- [Target Domains](#target-domains)
+- [Contributing and Bug Reports](#contributing-and-bug-reports)
+- [Citation](#citation)
+- [License](#license)
+
+## Overview
 
 ScIGMA (Single-cell Integrated Genomic & Multi-omics Analyzer) is an advanced R-based application designed to process, integrate, and analyze multi-modal single-cell datasets. Built for precision medicine and systems biology, the framework specializes in the simultaneous evaluation of Single Nucleotide Variants (SNVs), Copy Number Variations (CNVs), and targeted cell-surface protein expression. By resolving the technical noise inherent to single-cell sequencing and coupling genomic phylogenies with phenotypic states, ScIGMA provides a comprehensive mapping of cellular heterogeneity and clonal evolution.
 
-## Core Capabilities and Architecture
+### Core Capabilities
+- **High-Fidelity Data Ingestion**: Native extraction and parsing of multi-assay hierarchical data formats (HDF5 / `.h5`), highly optimized for architectures such as the Mission Bio Tapestri platform.
+- **Probabilistic Clonal Inference**: Implements a native `Rcpp` interface to the COMPASS C++ backend for rigorous Markov Chain Monte Carlo (MCMC) inference to resolve allele dropouts and technical missingness, reconstructing robust clonal architectures.
+- **Automated Variant Annotation**: Integrated RESTful communication with the Ensembl Variant Effect Predictor (VEP) API to stratify biological consequences and map pathogenic status via ClinVar.
+- **Proteogenomic Dimensionality Reduction**: Utilizes UMAP algorithms for protein space mapping and cross-projects inferred phylogenetic clones directly onto immunophenotypic spatial coordinates.
 
-### 1. High-Fidelity Data Ingestion
-- **Matrix Processing**: Native extraction and parsing of multi-assay hierarchical data formats (HDF5 / `.h5`), highly optimized for architectures such as the Mission Bio Tapestri platform.
-- **Rigorous Filtering**: Dynamic, threshold-based exclusion of low-quality cells, doublets, and uninformative variants prior to downstream statistical modeling.
-
-### 2. Probabilistic Clonal Inference
-- **MCMC Genotype Imputation**: ScIGMA implements a native `Rcpp` interface to the COMPASS C++ backend (v1.1.1). This integration allows for rigorous Markov Chain Monte Carlo (MCMC) inference to resolve allele dropouts and technical missingness.
-- **Phylogenetic Reconstruction**: Joint probabilistic modeling of SNVs and CNVs to construct robust clonal architectures, returning objective, data-driven single-cell phylogenies.
-
-### 3. Automated Variant Annotation
-- **Clinical and Biological Mapping**: Integrated RESTful communication with the Ensembl Variant Effect Predictor (VEP) API. 
-- **Consequence Stratification**: Strict extraction of the most severe biological consequence (e.g., missense, splice-site) and mapping of pathogenic status via ClinVar, resolving complex multi-allelic annotations into singular, clinically relevant metrics.
-
-### 4. Proteogenomic Dimensionality Reduction
-- **Protein Space Mapping**: Utilization of UMAP algorithms for the dimensionality reduction of targeted protein assays.
-- **Integrative Projection**: Capability to cross-project inferred phylogenetic clones directly onto immunophenotypic spatial coordinates, quantifying the genotype-to-phenotype continuous transitions.
-
-### 5. System Infrastructure
-- **Object-Oriented Design**: Built upon an encapsulated `R6` object system, ensuring immutable raw data states and strict version control of imputed layers.
-- **Memory Optimization**: Leverages `SummarizedExperiment` and `MultiAssayExperiment` classes from Bioconductor for memory-efficient matrix operations and metadata handling.
+---
 
 ## Installation
 
-ScIGMA is distributed as a self-contained R package containing a native C++ backend (COMPASS). Installation requires R version >= 4.2.0 and a standard C++ compiler appropriate for your operating system.
+ScIGMA is distributed as a self-contained R package containing a native C++ backend (COMPASS). Installation requires **R version >= 4.2.0**.
 
-### 1. System Requirements (Compiler Toolchain)
+### System Dependencies
+
 Before installing the package, ensure your machine has the necessary compiler tools to build the C++ objects:
+
 - **Windows**: Install [Rtools](https://cran.r-project.org/bin/windows/Rtools/) (ensure the version matches your R version).
 - **macOS**: Open Terminal and run `xcode-select --install` to install the Command Line Tools.
 - **Linux**: Install the build-essential tools via terminal: `sudo apt-get install build-essential r-base-dev`.
 
-### 2. Package Installation
+### Package Installation
+
 Install ScIGMA via the `remotes` package, which will automatically fetch dependencies from CRAN and Bioconductor before compiling the C++ binaries locally for your specific CPU architecture.
 
-**Option A: Install from local source tarball**
 ```r
+# Install the remotes package if missing
 if (!requireNamespace("remotes", quietly = TRUE)) install.packages("remotes")
-remotes::install_local("ScIGMA_0.99.0.tar.gz", dependencies = TRUE)
-```
 
-**Option B: Install directly from GitHub**
-```r
-if (!requireNamespace("remotes", quietly = TRUE)) install.packages("remotes")
+# Install directly from GitHub
 remotes::install_github("pawlakG/ScIGMA", dependencies = TRUE)
 ```
 
-### 3. Launching the Application
+*(Alternatively, you can install from a local source tarball: `remotes::install_local("ScIGMA_0.99.3.tar.gz", dependencies = TRUE)`)*
+
+---
+
+## Quick Start
+
 Once the package is installed, the Shiny interface and the underlying analytic engines are fully encapsulated. Launch the environment using the native package entry point:
 
 ```r
 library(ScIGMA)
+
+# Launch the interactive Shiny application
 ScIGMA::run_app()
 ```
 
-## Protocol Overview
+### Protocol Overview
 
 1. **Upload**: Load raw `.h5` assay matrices containing DNA variants and corresponding protein expression data.
 2. **Pre-processing**: Define strict filtering parameters (e.g., minimum depth, VAF thresholds) to clean the mutational matrices.
 3. **Inference**: Execute the COMPASS MCMC algorithms to impute missing genotypes and extract the clonal tree.
 4. **Annotation**: Trigger the API module to functionally annotate selected variants against Ensembl and ClinVar.
 5. **Integration**: Reduce protein dimensions, define phenotypic subpopulations, and compute the mathematical intersection between genomic clones and protein profiles.
+
+---
+
+## Visualizations
+
+ScIGMA includes an intuitive graphical interface that seamlessly bridges complex bioinformatics computations with rich visualizations.
+
+<img src="inst/app/www/img/ScIGMA_graphicalAbstract.png" align="center" width="700"/>
+
+### 1. Probabilistic Clonal Inference
+Resolve allele drop-outs and reconstruct clonal architectures using the embedded COMPASS MCMC algorithms.
+
+<img src="inst/app/www/img/3_SNV_COMPASS.png" align="center" width="600"/>
+
+### 2. Dimensionality Reduction & Immunophenotyping
+Cluster and identify cellular subpopulations using customized normalization approaches and automated UMAP projections.
+
+<img src="inst/app/www/img/8_abseq_UMAP_1.png" align="center" width="600"/>
+
+### 3. Integrated Multi-omics Phenotype Mapping
+Directly map underlying DNA clonal architecture onto protein-defined cellular spaces to discover genotype-to-phenotype continuous transitions.
+
+<img src="inst/app/www/img/10_multiomics_umap_snv.png" align="center" width="600"/>
+
+---
 
 ## Reproducibility & Tutorial
 
@@ -100,6 +132,8 @@ If you prefer to manually explore the test dataset using the ScIGMA graphical us
 5. Click **Filter Cells and DNA variants** to begin the interactive analysis.
 6. Navigate through the *DNA* and *Protein* tabs to explore mutations, run the COMPASS algorithm, normalize protein data, and discover multi-omics interactions.
 
+---
+
 ## Target Domains
 
 This computational tool is specifically tailored for:
@@ -108,20 +142,28 @@ This computational tool is specifically tailored for:
 - Tracking of sub-clonal resistance mechanisms during therapeutic pressure.
 - High-resolution biomarker discovery via paired DNA/Protein analysis.
 
+---
+
+## Contributing and Bug Reports
+
+For methodological questions, or system bug reports, please use the issue tracker or contact the maintainer directly.
+
+---
+
 ## Citation
 
 If you utilize ScIGMA in your research or analytical pipelines, please cite:
 
 > Pawlak G., *et al.* (2026). ScIGMA: A computational framework for the interactive exploration of single-cell proteogenomic architecture. *In preparation*.
 
+---
+
 ## License
 
 This project is licensed under the GNU General Public License v3.0 (GPLv3). See the `LICENSE` file for full terms and conditions.
 
-## Contact
+---
 
-For academic inquiries, methodological questions, or system bug reports:
-
-**Geoffrey Pawlak**
-PharmD, PhD in Bioinformatics & Systems Oncology
-<pawlak.geoffrey@gmail.com>
+**Geoffrey Pawlak**  
+PharmD, PhD in Bioinformatics & Systems Oncology  
+[pawlak.geoffrey@gmail.com](mailto:pawlak.geoffrey@gmail.com)

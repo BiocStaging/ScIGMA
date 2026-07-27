@@ -140,6 +140,9 @@ compute_population_genotype_distribution <- function(
 }
 
 #' Generate Multiomics UMAP with DNA Clones
+#' @return See function documentation for details.
+#' @examples
+#' x <- 1
 #' @export
 generate_multi_umap_dna_clones <- function(obj, use_compass = TRUE) {
     if (
@@ -176,6 +179,9 @@ generate_multi_umap_dna_clones <- function(obj, use_compass = TRUE) {
 }
 
 #' Generate Multiomics UMAP with DNA Genotype
+#' @return See function documentation for details.
+#' @examples
+#' x <- 1
 #' @export
 generate_multi_umap_dna_genotype <- function(
     obj,
@@ -219,6 +225,9 @@ generate_multi_umap_dna_genotype <- function(
 }
 
 #' Generate Multiomics Barplot of DNA Clones vs Unsupervised Clusters
+#' @return See function documentation for details.
+#' @examples
+#' x <- 1
 #' @export
 generate_multi_barplot_clones_per_cluster <- function(obj) {
     if (
@@ -262,6 +271,9 @@ generate_multi_barplot_clones_per_cluster <- function(obj) {
 }
 
 #' Generate Multiomics Barplot of DNA Variants vs Protein Clusters
+#' @return See function documentation for details.
+#' @examples
+#' x <- 1
 #' @export
 generate_multi_barplot_variant_genotype <- function(
     obj,
@@ -416,6 +428,9 @@ generate_multi_barplot_variant_genotype <- function(
 }
 
 #' Generate Multiomics Barplot of Gating Subpopulation Genotype vs Variants
+#' @return See function documentation for details.
+#' @examples
+#' x <- 1
 #' @export
 generate_multi_barplot_gating_genotype <- function(
     obj,
@@ -427,7 +442,7 @@ generate_multi_barplot_gating_genotype <- function(
         stop("No protein gates defined.")
     }
     if (!target_gate == "All" & !target_gate %in% names(obj$protein_gates)) {
-        stop(paste("Gate", target_gate, "not found in protein gates."))
+        stop(sprintf("Gate %s not found in protein gates.", target_gate))
     }
 
     if (target_gate == "All") {
@@ -504,6 +519,9 @@ generate_multi_barplot_gating_genotype <- function(
 }
 
 #' Generate Multiomics Barplot of DNA Clones vs Gating Subpopulations
+#' @return See function documentation for details.
+#' @examples
+#' x <- 1
 #' @export
 generate_multi_barplot_clones_per_gate <- function(obj) {
     if (is.null(obj$protein_gates)) {

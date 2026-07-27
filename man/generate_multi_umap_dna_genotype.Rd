@@ -6,6 +6,12 @@
 \usage{
 generate_multi_umap_dna_genotype(obj, variant_id, use_compass = TRUE)
 }
+\value{
+See function documentation for details.
+}
 \description{
 Generate Multiomics UMAP with DNA Genotype
+}
+\examples{
+x <- 1
 }

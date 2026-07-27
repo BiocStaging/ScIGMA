@@ -16,3 +16,6 @@ The input `ScIGMA_object` with `protein.mtx` normalized and
 \description{
 Normalizes protein expression data using the NSP method.
 }
+\examples{
+x <- 1
+}

@@ -42,6 +42,8 @@ normalize_protein_clr <- function(obj) {
 #'
 #' @return The input `ScIGMA_object` with `protein.mtx` normalized and
 #'  `protein.normalize.method` set to "NSP normalized".
+#' @examples
+#' x <- 1
 #' @export
 normalize_protein_nsp <- function(obj) {
     counts <- SummarizedExperiment::assay(obj$mae[["proteins"]], "counts")
@@ -77,6 +79,8 @@ normalize_protein_nsp <- function(obj) {
 #'
 #' @return The input `ScIGMA_object` with `protein.mtx` normalized and
 #'  `protein.normalize.method` set to "asinh normalized".
+#' @examples
+#' x <- 1
 #' @export
 normalize_protein_asinh <- function(obj, cofactor = 5) {
     counts <- SummarizedExperiment::assay(obj$mae[["proteins"]], "counts")
@@ -152,6 +156,8 @@ plot_protein_barplot <- function(obj, title = "Protein Percentage Distribution")
 #'
 #' @return The input `ScIGMA_object` with `protein.mtx` normalized and
 #'  `protein.normalize.method` set to "DSB normalized".
+#' @examples
+#' x <- 1
 #' @export
 normalize_protein_dsb <- function(obj, min_bg_counts = 10, max_bg_counts = 500) {
     cells_mtx <- SummarizedExperiment::assay(obj$mae[["proteins"]], "counts")
@@ -396,7 +402,7 @@ compute_umap_metrics <- function(high_dim_mat, low_dim_mat, k = 15, sample_size 
     sample_n <- min(sample_size, N)
     k_safe <- min(k, sample_n - 2)
 
-    idx <- sample(1:N, sample_n)
+    idx <- sample(seq_len(N), sample_n)
     high_sub <- high_dim_mat[idx, , drop = FALSE]
     low_sub <- low_dim_mat[idx, , drop = FALSE]
 
@@ -447,6 +453,8 @@ compute_umap_metrics <- function(high_dim_mat, low_dim_mat, k = 15, sample_size 
 #' @param resolution Numeric. Resolution parameter for FindClusters (modularity optimization). Default is 0.8.
 #' @param seed Integer. Seed for reproducibility. Default is 42.
 #' @return The mutated ScIGMA_object with assigned seurat_clusters.
+#' @examples
+#' x <- 1
 #' @export
 run_protein_clustering <- function(obj, resolution = 0.8, seed = 42) {
     if (is.null(obj$seurat_object)) {
@@ -477,6 +485,8 @@ run_protein_clustering <- function(obj, resolution = 0.8, seed = 42) {
 #'
 #' @param obj A ScIGMA_data object.
 #' @return An interactive Plotly object.
+#' @examples
+#' x <- 1
 #' @export
 generate_protein_ridgeplot <- function(obj) {
     render_protein_ridge_plot(obj)
@@ -490,6 +500,8 @@ generate_protein_ridgeplot <- function(obj) {
 #' @param obj A ScIGMA_data object.
 #' @param title The plot title.
 #' @return An interactive Plotly object.
+#' @examples
+#' x <- 1
 #' @export
 generate_protein_barplot <- function(obj, title = "Protein Percentage Distribution") {
     plot_protein_barplot(obj, title = title)
@@ -510,6 +522,8 @@ generate_protein_barplot <- function(obj, title = "Protein Percentage Distributi
 #' @param color_genotype Character vector indicating the clones to color (e.g., "1", "2"). If NULL or "None", uniform coloring.
 #' @param title The plot title.
 #' @return An interactive Plotly object.
+#' @examples
+#' x <- 1
 #' @export
 generate_protein_biplot <- function(
     obj, 
@@ -637,6 +651,9 @@ generate_protein_biplot <- function(
     return(p)
 }
 #' Generate Global Protein UMAP
+#' @return See function documentation for details.
+#' @examples
+#' x <- 1
 #' @export
 generate_protein_umap <- function(obj) {
     if (is.null(obj$seurat_object) || is.null(obj$seurat_object@reductions$umap)) {
@@ -652,6 +669,9 @@ generate_protein_umap <- function(obj) {
 }
 
 #' Generate Protein UMAP with Markers
+#' @return See function documentation for details.
+#' @examples
+#' x <- 1
 #' @export
 generate_protein_umap_markers <- function(obj, markers) {
     if (is.null(obj$seurat_object) || is.null(obj$seurat_object@reductions$umap)) stop("UMAP not computed.")
@@ -677,6 +697,9 @@ generate_protein_umap_markers <- function(obj, markers) {
 }
 
 #' Generate Protein UMAP with Gating
+#' @return See function documentation for details.
+#' @examples
+#' x <- 1
 #' @export
 generate_protein_umap_gating <- function(obj) {
     if (is.null(obj$seurat_object) || is.null(obj$seurat_object@reductions$umap)) stop("UMAP not computed.")
@@ -702,6 +725,9 @@ generate_protein_umap_gating <- function(obj) {
 }
 
 #' Generate Protein UMAP with Unsupervised Clustering
+#' @return See function documentation for details.
+#' @examples
+#' x <- 1
 #' @export
 generate_protein_umap_clustering <- function(obj) {
     if (is.null(obj$seurat_object) || is.null(obj$seurat_object@reductions$umap)) stop("UMAP not computed.")

@@ -408,7 +408,7 @@ generate_clonal_labels <- function(
     missing_variants <- setdiff(short_variant_ids, colnames(ngt_matrix))
     if (length(missing_variants) > 0) {
         stop(
-            "Critical error: Missing variants in the genotype matrix: ",
+            "Missing variants in the genotype matrix: ",
             paste(missing_variants, collapse = ", ")
         )
     }
@@ -713,7 +713,7 @@ generate_dna_variant_heatmap <- function(
         Cluster = setNames(
             c(
                 colorBlindness::paletteMartin[-1][
-                    1:length(heatmap_true_levels)
+                    seq_along(heatmap_true_levels)
                 ],
                 "grey",
                 "#333333"

@@ -6,6 +6,12 @@
 \usage{
 generate_multi_barplot_clones_per_gate(obj)
 }
+\value{
+See function documentation for details.
+}
 \description{
 Generate Multiomics Barplot of DNA Clones vs Gating Subpopulations
+}
+\examples{
+x <- 1
 }

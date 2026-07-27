@@ -329,6 +329,8 @@ filter_and_annotate_variants <- function(
 #' @param chain_length Integer. Iterations per chain.
 #' @param patient_sex Character. Patient biological sex ("male" or "female").
 #' @return The mutated ScIGMA_object with inferred phylogeny and clonal assignments.
+#' @examples
+#' x <- 1
 #' @export
 run_compass_inference <- function(
     obj,

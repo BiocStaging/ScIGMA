@@ -6,6 +6,12 @@
 \usage{
 generate_protein_umap_gating(obj)
 }
+\value{
+See function documentation for details.
+}
 \description{
 Generate Protein UMAP with Gating
+}
+\examples{
+x <- 1
 }

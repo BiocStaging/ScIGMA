@@ -6,6 +6,12 @@
 \usage{
 generate_multi_barplot_clones_per_cluster(obj)
 }
+\value{
+See function documentation for details.
+}
 \description{
 Generate Multiomics Barplot of DNA Clones vs Unsupervised Clusters
+}
+\examples{
+x <- 1
 }

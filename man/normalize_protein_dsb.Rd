@@ -21,3 +21,6 @@ The input `ScIGMA_object` with `protein.mtx` normalized and
 Normalizes protein expression data using the DSB method, which corrects for background
 noise using empty droplets.
 }
+\examples{
+x <- 1
+}

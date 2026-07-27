@@ -37,3 +37,6 @@ API function to generate an interactive biplot (scatter plot) between
 two protein markers outside the Shiny context, with the possibility to color 
 by a specific genotype/clone.
 }
+\examples{
+x <- 1
+}

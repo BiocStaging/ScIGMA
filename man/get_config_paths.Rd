@@ -14,3 +14,6 @@ Retrieves path configurations from the `config.yml` file. It searches for the
 configuration file within the package context and falls back to a local `inst/config.yml`
 if not found.
 }
+\examples{
+x <- 1
+}

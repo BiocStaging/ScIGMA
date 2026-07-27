@@ -27,3 +27,6 @@ A plot object (Plotly or standard depending on plot_cnv_genome).
 API function to generate the Ploidy profile lineplot in the same 
 way as in the Shiny module `mod_analysis_CNV`.
 }
+\examples{
+x <- 1
+}

@@ -3,10 +3,10 @@
 ^.*\.Rproj$
 ^\.Rproj\.user$
 ^data-raw$
-dev_history.R
+dev_history\.R$
 ^dev$
-$run_dev.*
-^.here$
+run_dev.*
+^\.here$
 ^\.positai$
 ^\.claude$
 ^LICENSE\.md$
@@ -14,5 +14,4 @@ $run_dev.*
 ^results$
 ^.*\.tar\.gz$
 ^reproducibility$
-dev/
-results/
+^ScIGMA\.BiocCheck$
