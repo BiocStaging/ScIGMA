@@ -16,8 +16,13 @@ NULL
 #' @param chains Integer. Number of MCMC chains.
 #' @param chain_length Integer. Iterations per chain.
 #' @param patient_sex Character. "female" or "male".
+#' @param seed Integer or `NULL`. Seed of the MCMC chains: chain `i` uses its own
+#'   generator seeded with `(seed, i)`, independent of R's RNG and of thread
+#'   scheduling, so a run is reproducible for a given seed. `NULL` selects the
+#'   default seed (see `scigma_seed()`).
 #'
-#' @return Logical TRUE on success.
+#' @return Named list of the output file paths, with the seed used in the
+#'   attribute `seed`.
 #' @noRd
 run_compass_mcmc <- function(variant_matrices,
                             locus_regions,
@@ -31,12 +36,16 @@ run_compass_mcmc <- function(variant_matrices,
                             chains = 4L,
                             chain_length = 5000L,
                             patient_sex = "female",
-                            use_cna = TRUE) {
+                            use_cna = TRUE,
+                            seed = NULL) {
     # Automatic barcode extraction if not provided
     if (is.null(cell_names)) {
         cell_names <- colnames(variant_matrices$REF)
         if (is.null(cell_names)) stop("Matrices do not contain any column names (cells).")
     }
+
+    seed <- scigma_seed(seed)
+    scigma_log_seed("COMPASS", seed)
 
     if (is.null(output_prefix)) {
         output_prefix <- file.path(tempdir(), paste0("compass_", as.integer(Sys.time())))
@@ -73,7 +82,8 @@ run_compass_mcmc <- function(variant_matrices,
                 n_chains = as.integer(chains),
                 chain_length = as.integer(chain_length),
                 use_cna = use_cna,
-                sex = patient_sex
+                sex = patient_sex,
+                seed = seed
             )
         },
         error = function(e) {
@@ -103,5 +113,6 @@ run_compass_mcmc <- function(variant_matrices,
         warning("Execution finished, but some expected files are missing from disk.")
     }
 
+    attr(output_files, "seed") <- seed
     return(output_files)
 }

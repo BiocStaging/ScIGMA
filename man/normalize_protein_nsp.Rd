@@ -4,10 +4,14 @@
 \alias{normalize_protein_nsp}
 \title{Normalize Protein Data using NSP}
 \usage{
-normalize_protein_nsp(obj)
+normalize_protein_nsp(obj, seed = NULL)
 }
 \arguments{
 \item{obj}{A `ScIGMA_object` (R6).}
+
+\item{seed}{Integer or `NULL`. Seed of the NSP model (jitter, subsampling and
+mixture-model initialisation). `NULL` uses `getOption("ScIGMA.seed")` and
+otherwise the default seed, 42. The seed is recorded in `obj$seed_log`.}
 }
 \value{
 The input `ScIGMA_object` with `protein.mtx` normalized and

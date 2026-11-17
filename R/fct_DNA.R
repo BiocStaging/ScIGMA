@@ -722,6 +722,9 @@ prepare_compass_inputs <- function(obj, target_vars = NULL) {
 #' @param prefix Character. Output prefix of the COMPASS run.
 #' @param target_vars Character vector of the variant IDs given to COMPASS.
 #' @param tree_dot_path Character. Path of the phylogeny in Graphviz format.
+#' @param seed,chains,chain_length Run parameters (seed and MCMC settings),
+#'   recorded in `metadata(mae)$compass` and, for the seed, in `obj$seed_log`.
+#'   Entries left `NULL` are not recorded.
 #'
 #' @return The modified object, invisibly.
 #' @noRd
@@ -729,7 +732,10 @@ apply_compass_results <- function(
     obj,
     prefix,
     target_vars,
-    tree_dot_path = paste0(prefix, "_tree.gv")
+    tree_dot_path = paste0(prefix, "_tree.gv"),
+    seed = NULL,
+    chains = NULL,
+    chain_length = NULL
 ) {
     mat_imputed <- get_imputed_genotypes(prefix_out = prefix)
     cells_to_keep <- rownames(mat_imputed)
@@ -802,11 +808,21 @@ apply_compass_results <- function(
         NULL
     }
 
-    S4Vectors::metadata(obj$mae)$compass <- list(
-        singlet_barcodes = cells_to_keep,
-        target_variants = target_vars,
-        tree_dot = tree_dot_content
+    S4Vectors::metadata(obj$mae)$compass <- Filter(
+        Negate(is.null),
+        list(
+            singlet_barcodes = cells_to_keep,
+            target_variants = target_vars,
+            tree_dot = tree_dot_content,
+            seed = seed,
+            chains = chains,
+            chain_length = chain_length
+        )
     )
+
+    if (!is.null(seed)) {
+        scigma_log_seed("COMPASS", seed, obj, verbose = FALSE)
+    }
 
     invisible(obj)
 }

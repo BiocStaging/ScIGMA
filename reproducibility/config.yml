@@ -1,4 +1,5 @@
 default:
+  seed: 42
   variant_filtering:
     min_dp: 10
     min_gq: 30

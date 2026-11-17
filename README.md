@@ -132,6 +132,16 @@ If you prefer to manually explore the test dataset using the ScIGMA graphical us
 5. Click **Filter Cells and DNA variants** to begin the interactive analysis.
 6. Navigate through the *DNA* and *Protein* tabs to explore mutations, run the COMPASS algorithm, normalize protein data, and discover multi-omics interactions.
 
+### 4. Random seeds
+
+Every stochastic step (COMPASS MCMC, NSP normalization, PCA, UMAP, Louvain clustering and the UMAP quality metrics) uses an explicit seed, 42 by default (`random_seed` in `inst/golem-config.yml`).
+
+- In the application, the COMPASS tab has a *Random seed* field.
+- In R, set `options(ScIGMA.seed = <integer>)` or pass `seed = <integer>` to `run_compass_inference()`, `normalize_protein_nsp()` or `run_protein_clustering()`.
+- The seeds actually used are printed in the console, stored in `metadata(mae)$compass` and written, together with the session information, to `run_info.txt` in the CSV export.
+
+A COMPASS run is reproducible for a given seed on the same platform and compiler, independently of the number of threads; bit-for-bit identity between different CPU architectures is not guaranteed.
+
 ---
 
 ## Target Domains

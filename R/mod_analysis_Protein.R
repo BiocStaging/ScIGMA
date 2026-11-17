@@ -955,12 +955,14 @@ mod_analysis_Protein_server <- function(id, ScIGMA_data) {
 
             message("Computing UMAP...")
 
+            umap_seed <- scigma_seed()
+            scigma_log_seed("UMAP", umap_seed, ScIGMA_data)
             ScIGMA_data$seurat_object <- Seurat::RunUMAP(
                 ScIGMA_data$seurat_object,
                 features = umap_features,
                 min.dist = min_dist,
                 n.neighbors = n_neighbors,
-                seed.use = 42
+                seed.use = umap_seed
             )
 
             message(
@@ -1195,14 +1197,13 @@ mod_analysis_Protein_server <- function(id, ScIGMA_data) {
                         min.dist = 0.15,
                         n.neighbors = 30,
                         future.seed = TRUE,
-                        seed.use = 42
+                        seed.use = scigma_seed()
                     )
                 }
                 # 1. Clustering via API wrapper
                 ScIGMA_data <- run_protein_clustering(
                     obj = ScIGMA_data,
-                    resolution = clustering_resolution,
-                    seed = 42
+                    resolution = clustering_resolution
                 )
 
                 umap_cluster <- ScIGMA_data$seurat_object@reductions$umap@cell.embeddings |>

@@ -1,5 +1,6 @@
 #include <Rcpp.h>
 #include <random>
+#include "Random.h"
 #include <cfloat>
 #include <iostream>
 #include <string>
@@ -142,7 +143,7 @@ void Inference::mcmc(bool use_CNA, int nb_steps,int burn_in){
             acceptance_ratio = std::exp((t_prime.log_score - t.log_score)/temperature + std::log(t_prime.hastings_ratio) /10.0);
         }
         
-        double rd = ( (double)((int)(R::runif(0,1) * 2147483647)) ) /2147483647.0;
+        double rd = ( (double)scigma_int31() ) /2147483647.0;
         if (parameters.verbose)  Rcpp::Rcout<<"t_prime score: " <<t_prime.log_score<<", t score: " << t.log_score
         <<", hastings ratio:"<<t_prime.hastings_ratio<< ", acceptance ratio:" << acceptance_ratio<< ",priorT "<<t.log_prior_score<<", priorT' "<<t_prime.log_prior_score<<std::endl;
         
@@ -173,7 +174,7 @@ int Inference::select_move(int max_move_index){
     // Sample a MCMC move, taking into account the weight of each move.
     double sum_weights=0;
     for (int i=0;i<max_move_index;i++) sum_weights+=move_weights[i];
-    double rd = sum_weights * ( (double)((int)(R::runif(0,1) * 2147483647)) ) /2147483647.0;
+    double rd = sum_weights * ( (double)scigma_int31() ) /2147483647.0;
     double cumulative_weight = 0;
 
     for (int i=0;i<max_move_index;i++){

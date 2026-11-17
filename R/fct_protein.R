@@ -37,20 +37,26 @@ normalize_protein_clr <- function(obj) {
 #' Normalizes protein expression data using the NSP method.
 #'
 #' @param obj A `ScIGMA_object` (R6).
+#' @param seed Integer or `NULL`. Seed of the NSP model (jitter, subsampling and
+#'   mixture-model initialisation). `NULL` uses `getOption("ScIGMA.seed")` and
+#'   otherwise the default seed, 42. The seed is recorded in `obj$seed_log`.
 #'
 #' @return The input `ScIGMA_object` with `protein.mtx` normalized and
 #'  `protein.normalize.method` set to "NSP normalized".
 #' @examples
 #' x <- 1
 #' @export
-normalize_protein_nsp <- function(obj) {
+normalize_protein_nsp <- function(obj, seed = NULL) {
+    seed <- scigma_seed(seed)
+    scigma_log_seed("NSP normalization", seed, obj)
+
     counts <- SummarizedExperiment::assay(obj$mae[["proteins"]], "counts")
     counts_ram <- as.matrix(counts)
     
     # Transpose so that cells are in rows for NSP$transform
     counts_ram_t <- t(counts_ram)
     
-    nsp <- NSP$new()
+    nsp <- NSP$new(random_state = seed)
     norm_prot_t <- nsp$transform(counts_ram_t)
     
     # We retranspose to have proteins in rows
@@ -199,9 +205,10 @@ normalize_protein_dsb <- function(obj, min_bg_counts = 10, max_bg_counts = 500) 
 #' @param low_dim_mat UMAP coordinates matrix (Cells x 2)
 #' @param k Number of neighbors for local structure evaluation
 #' @param sample_size Number of cells to sample for exact calculation
+#' @param seed Integer or `NULL`. Seed of the cell subsampling (see `scigma_seed()`).
 #' @return A list of metric scores
 #' @noRd
-compute_umap_metrics <- function(high_dim_mat, low_dim_mat, k = 15, sample_size = 1000) {
+compute_umap_metrics <- function(high_dim_mat, low_dim_mat, k = 15, sample_size = 1000, seed = NULL) {
     common_cells <- intersect(rownames(high_dim_mat), rownames(low_dim_mat))
 
     if (length(common_cells) < 3) {
@@ -216,6 +223,7 @@ compute_umap_metrics <- function(high_dim_mat, low_dim_mat, k = 15, sample_size 
     sample_n <- min(sample_size, N)
     k_safe <- min(k, sample_n - 2)
 
+    scigma_local_seed(seed)
     idx <- sample(seq_len(N), sample_n)
     high_sub <- high_dim_mat[idx, , drop = FALSE]
     low_sub <- low_dim_mat[idx, , drop = FALSE]
@@ -265,15 +273,20 @@ compute_umap_metrics <- function(high_dim_mat, low_dim_mat, k = 15, sample_size 
 #' @description Headless wrapper for Seurat-based unsupervised clustering on protein data.
 #' @param obj A ScIGMA_object (R6) containing a valid seurat_object with PCA computed.
 #' @param resolution Numeric. Resolution parameter for FindClusters (modularity optimization). Default is 0.8.
-#' @param seed Integer. Seed for reproducibility. Default is 42.
+#' @param seed Integer or `NULL`. Seed of the Louvain optimisation. `NULL` uses
+#'   `getOption("ScIGMA.seed")` and otherwise the default seed, 42. The seed is
+#'   recorded in `obj$seed_log`.
 #' @return The mutated ScIGMA_object with assigned seurat_clusters.
 #' @examples
 #' x <- 1
 #' @export
-run_protein_clustering <- function(obj, resolution = 0.8, seed = 42) {
+run_protein_clustering <- function(obj, resolution = 0.8, seed = NULL) {
     if (is.null(obj$seurat_object)) {
         stop("seurat_object is missing. Run PCA/UMAP steps first.")
     }
+
+    seed <- scigma_seed(seed)
+    scigma_log_seed("Protein clustering", seed, obj)
     
     message("1/2 - Computing nearest neighbor graph...")
     obj$seurat_object <- Seurat::FindNeighbors(

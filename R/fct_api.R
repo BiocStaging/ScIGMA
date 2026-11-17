@@ -324,6 +324,10 @@ filter_and_annotate_variants <- function(
 #' @param chains Integer. Number of Markov Chains to run.
 #' @param chain_length Integer. Iterations per chain.
 #' @param patient_sex Character. Patient biological sex ("male" or "female").
+#' @param seed Integer or `NULL`. Seed of the MCMC chains. A run is reproducible
+#'   for a given seed (chain `i` uses its own generator seeded with `(seed, i)`).
+#'   `NULL` uses `getOption("ScIGMA.seed")` and otherwise the default seed, 42.
+#'   The seed is recorded in `metadata(obj$mae)$compass$seed`.
 #' @return The mutated ScIGMA_object with inferred phylogeny and clonal assignments.
 #' @examples
 #' x <- 1
@@ -332,8 +336,11 @@ run_compass_inference <- function(
     obj,
     chains = 4L,
     chain_length = 500L,
-    patient_sex = "female"
+    patient_sex = "female",
+    seed = NULL
 ) {
+    seed <- scigma_seed(seed)
+
     message("1/3 - Extracting HDF5 arrays and preparing matrix bindings...")
     inputs <- prepare_compass_inputs(obj)
 
@@ -355,7 +362,8 @@ run_compass_inference <- function(
         chains = as.integer(chains),
         chain_length = as.integer(chain_length),
         patient_sex = patient_sex,
-        use_cna = inputs$use_cna
+        use_cna = inputs$use_cna,
+        seed = seed
     )
 
     message("3/3 - Updating object with imputed genotypes and clonal labels...")
@@ -363,7 +371,10 @@ run_compass_inference <- function(
         obj,
         prefix = prefix_out,
         target_vars = inputs$target_vars,
-        tree_dot_path = res$tree_dot
+        tree_dot_path = res$tree_dot,
+        seed = seed,
+        chains = as.integer(chains),
+        chain_length = as.integer(chain_length)
     )
 
     return(obj)

@@ -3,6 +3,7 @@
 #include <set>
 #include <Rcpp.h>
 #include <random>
+#include "Random.h"
 #include <iostream>
 
 #include "Node.h"
@@ -292,7 +293,7 @@ void Node::compute_attachment_scores_parent(bool use_CNA, Node* parent,const std
 int Node::remove_random_mutation(){
     // Randomly remove one of the mutations and return it
     // This method should only be called if the node has at least one somatic mutation.
-    int idx = ((int)(R::runif(0,1) * 2147483647))%mutations.size();
+    int idx = scigma_int31()%mutations.size();
     int mutation = mutations[idx];
     mutations.erase(mutations.begin()+idx);
     return mutation;
@@ -302,7 +303,7 @@ int Node::remove_random_mutation(){
 std::tuple<int,int,std::vector<int>> Node::remove_random_CNA(){
     // Randomly remove one of the existing CNA events and return it. 
     // This method should only be called if the node has at least one CNA event.
-    int index_to_remove = ((int)(R::runif(0,1) * 2147483647))%CNA_events.size();
+    int index_to_remove = scigma_int31()%CNA_events.size();
     std::tuple<int,int,std::vector<int>> CNA = *std::next(CNA_events.begin(), index_to_remove);
     CNA_events.erase(CNA); 
     return CNA;
@@ -330,7 +331,7 @@ double Node::exchange_Loss_CNLOH(std::vector<int> candidate_regions){
     if (n_CN_loss + n_CNLOH ==0){
         return 0.0;
     }
-    int event_ind = ((int)(R::runif(0,1) * 2147483647))%(n_CN_loss+n_CNLOH);
+    int event_ind = scigma_int31()%(n_CN_loss+n_CNLOH);
     if (event_ind < n_CNLOH){ // transform CNLOH event into a CNA event
         std::tuple<int,int,std::vector<int>> CNLOH_event = *std::next(CNLOH_events_exchangeable.begin(), event_ind);
         int region = std::get<0>(CNLOH_event);
@@ -356,13 +357,13 @@ void Node::change_alleles_CNA(){
     for (auto CNA:CNA_events){
         if (std::get<2>(CNA).size()>0) CNA_with_muts.push_back(CNA);
     }
-    std::tuple<int,int,std::vector<int>> CNA = CNA_with_muts[((int)(R::runif(0,1) * 2147483647))%CNA_with_muts.size()];
+    std::tuple<int,int,std::vector<int>> CNA = CNA_with_muts[scigma_int31()%CNA_with_muts.size()];
     // Replace the affected alleles
     int region = std::get<0>(CNA);
     int type = std::get<1>(CNA);
     std::vector<int> alleles{};
     for (int i=0;i<data.region_to_loci[region].size();i++){
-        int allele = ((int)(R::runif(0,1) * 2147483647))%2;
+        int allele = scigma_int31()%2;
         alleles.push_back(allele);
     }
     CNA_events.erase(CNA);
@@ -381,7 +382,7 @@ void Node::change_alleles_CNA_locus(int locus, bool heterozygous){
             for (int a=0;a<alleles.size();a++){
                 if (locus==data.region_to_loci[region][a]){
                     if (heterozygous){
-                        new_alleles.push_back(((int)(R::runif(0,1) * 2147483647))%2);
+                        new_alleles.push_back(scigma_int31()%2);
                     }
                     else{
                         new_alleles.push_back(0);

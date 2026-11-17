@@ -8,7 +8,8 @@ run_compass_inference(
   obj,
   chains = 4L,
   chain_length = 500L,
-  patient_sex = "female"
+  patient_sex = "female",
+  seed = NULL
 )
 }
 \arguments{
@@ -19,6 +20,11 @@ run_compass_inference(
 \item{chain_length}{Integer. Iterations per chain.}
 
 \item{patient_sex}{Character. Patient biological sex ("male" or "female").}
+
+\item{seed}{Integer or `NULL`. Seed of the MCMC chains. A run is reproducible
+for a given seed (chain `i` uses its own generator seeded with `(seed, i)`).
+`NULL` uses `getOption("ScIGMA.seed")` and otherwise the default seed, 42.
+The seed is recorded in `metadata(obj$mae)$compass$seed`.}
 }
 \value{
 The mutated ScIGMA_object with inferred phylogeny and clonal assignments.

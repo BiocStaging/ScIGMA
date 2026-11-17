@@ -139,7 +139,7 @@ mod_analysis_DNA_ui <- function(id) {
                     shiny::br(),
                     fluidRow(
                         column(
-                            4,
+                            3,
                             shiny::radioButtons(
                                 inputId = ns("patient_sex"),
                                 label = "Sex",
@@ -152,7 +152,7 @@ mod_analysis_DNA_ui <- function(id) {
                             )
                         ),
                         column(
-                            4,
+                            3,
                             sliderTextInput(
                                 inputId = ns("run_compass_n_chains"),
                                 label = "Number of Markov Chains",
@@ -163,7 +163,7 @@ mod_analysis_DNA_ui <- function(id) {
                             )
                         ),
                         column(
-                            4,
+                            3,
                             sliderTextInput(
                                 inputId = ns("run_compass_length_chains"),
                                 label = "Markov Chains length",
@@ -171,6 +171,17 @@ mod_analysis_DNA_ui <- function(id) {
                                 grid = TRUE,
                                 selected = 800,
                                 width = "100%"
+                            )
+                        ),
+                        column(
+                            3,
+                            shiny::numericInput(
+                                inputId = ns("run_compass_seed"),
+                                label = "Random seed",
+                                value = scigma_seed(),
+                                min = 0,
+                                max = .Machine$integer.max,
+                                step = 1
                             )
                         ),
                         align = "center"
@@ -611,7 +622,8 @@ mod_analysis_DNA_server <- function(id, ScIGMA_data) {
                 vec_region_names,
                 vec_region_chrom,
                 use_cna,
-                target_vars
+                target_vars,
+                seed
             ) {
                 # CRITICAL FIX: future_promise() instead of future()
                 promises::future_promise(
@@ -638,11 +650,18 @@ mod_analysis_DNA_server <- function(id, ScIGMA_data) {
                                 chains = as.integer(compass_n_chains),
                                 chain_length = compass_length_chains,
                                 patient_sex = patient_sex,
-                                use_cna = use_cna
+                                use_cna = use_cna,
+                                seed = seed
                             )
                         })
 
-                        return(list(prefix = prefix_out, targets = target_vars))
+                        return(list(
+                            prefix = prefix_out,
+                            targets = target_vars,
+                            seed = seed,
+                            chains = as.integer(compass_n_chains),
+                            chain_length = as.integer(compass_length_chains)
+                        ))
                     },
                     seed = TRUE
                 )
@@ -678,6 +697,19 @@ mod_analysis_DNA_server <- function(id, ScIGMA_data) {
                 req(ScIGMA_data$mae)
                 req(input$run_compass_length_chains)
 
+                # Validate the seed before locking the interface
+                compass_seed <- tryCatch(
+                    scigma_seed(input$run_compass_seed),
+                    error = function(e) {
+                        shiny::showNotification(
+                            conditionMessage(e),
+                            type = "error"
+                        )
+                        NULL
+                    }
+                )
+                req(compass_seed)
+
                 compass_tree_visible(TRUE)
 
                 shinyjs::disable("btn_run_compass")
@@ -691,7 +723,6 @@ mod_analysis_DNA_server <- function(id, ScIGMA_data) {
                 compass_length_chains <- input$run_compass_length_chains
                 compass_n_chains <- input$run_compass_n_chains
                 patient_sex <- input$patient_sex
-
                 inputs <- prepare_compass_inputs(ScIGMA_data)
 
                 shiny::showNotification(
@@ -713,7 +744,8 @@ mod_analysis_DNA_server <- function(id, ScIGMA_data) {
                     inputs$region_names,
                     inputs$region_chromosomes,
                     inputs$use_cna,
-                    inputs$target_vars
+                    inputs$target_vars,
+                    compass_seed
                 )
             },
             ignoreInit = TRUE
@@ -730,7 +762,10 @@ mod_analysis_DNA_server <- function(id, ScIGMA_data) {
                     apply_compass_results(
                         ScIGMA_data,
                         prefix = res$prefix,
-                        target_vars = res$targets
+                        target_vars = res$targets,
+                        seed = res$seed,
+                        chains = res$chains,
+                        chain_length = res$chain_length
                     )
 
                     shinyWidgets::updateMaterialSwitch(

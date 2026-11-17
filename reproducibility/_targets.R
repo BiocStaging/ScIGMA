@@ -46,6 +46,11 @@ list(
     ScIGMA_obj,
     run_scigma_pipeline(raw_h5_file, params, manual_gates)
   ),
+  tar_target(
+    session_info_file,
+    write_session_info(ScIGMA_obj, params),
+    format = "file"
+  ),
 
   # ----------------------------------------------------------------------------
   # 2. SNV FIGURES (DNA)

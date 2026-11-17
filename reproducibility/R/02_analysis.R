@@ -39,7 +39,8 @@ run_scigma_pipeline <- function(h5_path, params, manual_gates) {
         obj = ScIGMA_data,
         chains = params$compass$chains,
         chain_length = params$compass$chain_length,
-        patient_sex = params$compass$patient_sex
+        patient_sex = params$compass$patient_sex,
+        seed = params$seed
     )
 
     # 5. DNA Variant Heatmap Visualization
@@ -64,7 +65,8 @@ run_scigma_pipeline <- function(h5_path, params, manual_gates) {
     rownames(ScIGMA_data$mae[["proteins"]]) <- safe_rownames
     ScIGMA_data$seurat_object <- ScIGMA:::protein_run_pca(
         ScIGMA_data,
-        norm_method = params$protein_normalization$normalization_method
+        norm_method = params$protein_normalization$normalization_method,
+        seed = params$seed
     )
 
     # 7. Filter CNV
@@ -116,12 +118,13 @@ run_scigma_pipeline <- function(h5_path, params, manual_gates) {
 
     # 9. Run UMAP
     message("Running UMAP...")
+    ScIGMA:::scigma_log_seed("UMAP", params$seed, ScIGMA_data)
     ScIGMA_data$seurat_object <- Seurat::RunUMAP(
         ScIGMA_data$seurat_object,
         features = params$protein_umap$umap_features,
         min.dist = params$protein_umap$umap_min_dist,
         n.neighbors = params$protein_umap$umap_n_neighbors,
-        seed.use = 42
+        seed.use = params$seed
     )
 
     # 10. Unsupervised clustering
@@ -129,8 +132,43 @@ run_scigma_pipeline <- function(h5_path, params, manual_gates) {
     ScIGMA_data <- ScIGMA:::run_protein_clustering(
         obj = ScIGMA_data,
         resolution = params$unsupervised_custering$resolution,
-        seed = 42
+        seed = params$seed
     )
 
     return(ScIGMA_data)
+}
+
+#' Write the software versions and the seeds of the run
+#' @param ScIGMA_obj Processed ScIGMA object, whose `seed_log` lists the seeds
+#'   logged by the analysis (also makes this step depend on the analysis).
+#' @param params Parsed YAML configuration list
+#' @param path Output file
+#' @return The path of the written file
+write_session_info <- function(
+    ScIGMA_obj,
+    params,
+    path = "results/session_info.txt"
+) {
+    dir.create(dirname(path), recursive = TRUE, showWarnings = FALSE)
+    seed_log <- ScIGMA_obj$seed_log
+    writeLines(
+        c(
+            paste0(
+                "ScIGMA version: ",
+                as.character(utils::packageVersion("ScIGMA"))
+            ),
+            paste0("Run time: ", format(Sys.time(), "%Y-%m-%d %H:%M:%S %Z")),
+            paste0("Seed (config.yml): ", params$seed),
+            "Seeds logged by the analysis (step: seed):",
+            if (length(seed_log) > 0) {
+                paste0("  ", names(seed_log), ": ", unlist(seed_log))
+            } else {
+                "  none recorded"
+            },
+            "",
+            utils::capture.output(utils::sessionInfo())
+        ),
+        path
+    )
+    path
 }

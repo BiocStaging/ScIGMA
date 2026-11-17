@@ -24,6 +24,7 @@ ScIGMA_object <- R6::R6Class(
         dna.clones_pre_compass = NULL,
         dna_clone_colors = NULL,
         protein_gates = NULL,
+        seed_log = list(), # Seeds used by the stochastic steps (step = seed)
 
         #' @description
         #' Retrieves the empty drops matrix (DelayedArray) if extracted
@@ -95,6 +96,7 @@ ScIGMA_object <- R6::R6Class(
             self$dna.clones_pre_compass <- NULL
             self$dna_clone_colors <- NULL
             self$protein_gates <- NULL
+            self$seed_log <- list()
 
             if (!is.null(self$mae)) {
                 # Save critical metadata generated upon loading (e.g., empty_drops_mtx for DSB)

@@ -119,6 +119,12 @@ NSP <- R6Class(
     },
 
     transform = function(reads, scale = NULL) {
+      # A single seeded stream covers the whole transform (jitter, subsampling
+      # and k-means initialisations); the session RNG is restored on exit.
+      if (!is.null(self$random_state)) {
+        scigma_local_seed(self$random_state)
+      }
+
       self$scale_ <- 1
       self$reads_ <- reads
       self$profiles_ <- list()
@@ -150,9 +156,6 @@ NSP <- R6Class(
       total_reads <- log10(rowSums(pos_reads))
 
       num_cells <- min(self$sample_size, nrow(pos_reads))
-      if (!is.null(self$random_state)) {
-        # set.seed(self$random_state)
-      }
       subset <- sample(seq_len(nrow(pos_reads)), num_cells, replace = FALSE)
 
       message("Fitting GMMs...")
@@ -211,10 +214,8 @@ NSP <- R6Class(
     },
 
     arcsinh = function(reads, jitter = NULL) {
+      # Seeded by transform(); called on its own, it draws from the session RNG.
       jitter <- if (is.null(jitter)) self$jitter else jitter
-      if (!is.null(self$random_state)) {
-        # set.seed(self$random_state)
-      }
       noise <- matrix(
         rnorm(length(reads), 0, jitter),
         nrow = nrow(reads),
@@ -231,9 +232,6 @@ NSP <- R6Class(
         rbind,
         pbapply::pblapply(seq_len(nrow(asinh_reads)), function(i) {
           x <- asinh_reads[i, ]
-          if (!is.null(self$random_state)) {
-            # set.seed(self$random_state + i)
-          }
           suppressWarnings({
             # We force K-means initialization (like scikit-learn)
             km <- kmeans(x, centers = 2)

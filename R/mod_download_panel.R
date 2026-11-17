@@ -259,6 +259,45 @@ mod_download_panel_server <- function(id, ScIGMA_data) {
             return(meta_df)
         }
 
+        # 3b. RUN INFORMATION (seeds and versions) helpers
+        compile_run_info <- function() {
+            list(
+                ScIGMA_version = tryCatch(
+                    as.character(utils::packageVersion("ScIGMA")),
+                    error = function(e) NA_character_
+                ),
+                export_time = format(Sys.time(), "%Y-%m-%d %H:%M:%S %Z"),
+                seed_log = ScIGMA_data$seed_log,
+                session_info = utils::capture.output(utils::sessionInfo())
+            )
+        }
+
+        write_run_info <- function(path) {
+            info <- compile_run_info()
+            writeLines(
+                c(
+                    paste0("ScIGMA version: ", info$ScIGMA_version),
+                    paste0("Export time: ", info$export_time),
+                    "",
+                    "Random seeds used (step: seed):",
+                    if (length(info$seed_log) > 0) {
+                        paste0(
+                            "  ",
+                            names(info$seed_log),
+                            ": ",
+                            unlist(info$seed_log)
+                        )
+                    } else {
+                        "  none recorded"
+                    },
+                    "",
+                    "Session information:",
+                    info$session_info
+                ),
+                path
+            )
+        }
+
         # 4. DOWNLOAD HANDLERS
 
         # --- A. Export SEURAT (.rds) ---
@@ -275,6 +314,7 @@ mod_download_panel_server <- function(id, ScIGMA_data) {
                 global_meta <- compile_global_metadata()
                 aligned_meta <- global_meta[colnames(export_seurat), , drop = FALSE]
                 export_seurat <- Seurat::AddMetaData(export_seurat, metadata = aligned_meta)
+                export_seurat@misc$ScIGMA_run <- compile_run_info()
 
                 if ("dna" %in% input$export_omics_selection && !is.null(ScIGMA_data$mae[["dna_variants"]])) {
                     use_compass <- isTRUE(input$export_use_compass_clones)
@@ -327,6 +367,8 @@ mod_download_panel_server <- function(id, ScIGMA_data) {
                     colnames(export_mae)[["dna_variants"]],
                     merged_colData$Cell_Barcode
                 ), ])
+
+                S4Vectors::metadata(export_mae)$ScIGMA_run <- compile_run_info()
 
                 saveRDS(export_mae, file = file)
             }
@@ -391,6 +433,10 @@ mod_download_panel_server <- function(id, ScIGMA_data) {
                     write.csv(cnv_mat, cnv_file, row.names = TRUE)
                     files_to_zip <- c(files_to_zip, cnv_file)
                 }
+
+                info_file <- file.path(temp_dir, "run_info.txt")
+                write_run_info(info_file)
+                files_to_zip <- c(files_to_zip, info_file)
 
                 current_wd <- getwd()
                 setwd(temp_dir)

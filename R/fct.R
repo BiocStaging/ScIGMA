@@ -1,10 +1,13 @@
 protein_run_pca <- function(
     ScIGMA_data,
     norm_method = "DSB",
-    asinh_cofactor = 5
+    asinh_cofactor = 5,
+    seed = NULL
 ) {
     message("Running Protein PCA Pipeline...")
     message(norm_method)
+
+    seed <- scigma_seed(seed)
 
     if (norm_method == "DSB") {
         has_empty_drops <- !is.null(suppressWarnings(ScIGMA_data$get_empty_drops()))
@@ -33,7 +36,7 @@ protein_run_pca <- function(
         }
     } else if (norm_method == "NSP") {
         message("Running NSP normalization...")
-        ScIGMA_data <- normalize_protein_nsp(ScIGMA_data)
+        ScIGMA_data <- normalize_protein_nsp(ScIGMA_data, seed = seed)
         norm_mat <- SummarizedExperiment::assay(
             ScIGMA_data$mae[["proteins"]],
             "normalized"
@@ -116,12 +119,13 @@ protein_run_pca <- function(
 
     max_npcs <- min(nrow(seurat_obj) - 1, ncol(seurat_obj) - 1, 50)
 
+    scigma_log_seed("Protein PCA", seed, ScIGMA_data)
     seurat_obj <- Seurat::RunPCA(
         seurat_obj,
         features = Seurat::VariableFeatures(object = seurat_obj),
         npcs = max_npcs,
         verbose = FALSE,
-        seed.use = 42
+        seed.use = seed
     )
 
     seurat_obj <- Seurat::FindNeighbors(

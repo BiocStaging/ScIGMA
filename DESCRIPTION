@@ -79,6 +79,7 @@ Imports:
     viridisLite,
     waiter,
     whereami,
+    withr,
     zip
 Suggests: 
     testthat (>= 3.0.0),

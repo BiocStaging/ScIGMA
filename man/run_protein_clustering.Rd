@@ -4,14 +4,16 @@
 \alias{run_protein_clustering}
 \title{Run Unsupervised Clustering on Protein Markers}
 \usage{
-run_protein_clustering(obj, resolution = 0.8, seed = 42)
+run_protein_clustering(obj, resolution = 0.8, seed = NULL)
 }
 \arguments{
 \item{obj}{A ScIGMA_object (R6) containing a valid seurat_object with PCA computed.}
 
 \item{resolution}{Numeric. Resolution parameter for FindClusters (modularity optimization). Default is 0.8.}
 
-\item{seed}{Integer. Seed for reproducibility. Default is 42.}
+\item{seed}{Integer or `NULL`. Seed of the Louvain optimisation. `NULL` uses
+`getOption("ScIGMA.seed")` and otherwise the default seed, 42. The seed is
+recorded in `obj$seed_log`.}
 }
 \value{
 The mutated ScIGMA_object with assigned seurat_clusters.

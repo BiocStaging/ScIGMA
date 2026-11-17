@@ -9,6 +9,7 @@
 #include "Inference.h"
 #include "Tree.h"
 #include "Scores.h"
+#include "Random.h"
 
 // Declaration of global variables required by COMPASS
 int n_cells;
@@ -145,7 +146,9 @@ void ingest_r_data(
     data.region_is_reliable = std::vector<bool>(n_regions, true);
 }
 
-// [[Rcpp::export]]
+// The chains use their own generators (see Random.h) and never touch R's RNG,
+// hence rng = false.
+// [[Rcpp::export(rng = false)]]
 int run_compass_inference_cpp(
         Rcpp::IntegerMatrix ref_counts,
         Rcpp::IntegerMatrix alt_counts,
@@ -161,9 +164,13 @@ int run_compass_inference_cpp(
         int n_chains = 4,
         int chain_length = 5000,
         bool use_cna = true,
-        std::string sex = "female"
+        std::string sex = "female",
+        int seed = 42
 ) {
     try {
+        if ( seed < 0 ) {
+            throw std::runtime_error("seed must be a non-negative integer.");
+        }
         init_params();
         parameters.verbose = false;
         data.sex = sex;
@@ -216,7 +223,12 @@ int run_compass_inference_cpp(
 #pragma omp parallel for
 #endif
         for ( int i = 0; i < n_chains; i++ ) {
-            //std::srand(i);
+            // Seed the generator of the thread running this chain. This must come
+            // before the Inference constructor, which already draws random numbers.
+            scigma_seed(
+                static_cast<std::uint32_t>(seed),
+                static_cast<std::uint32_t>(i)
+            );
             Inference infer{"", 10.0, i};
             best_trees[i] = infer.find_best_tree(use_cna, chain_length, burn_in);
             results[i] = best_trees[i].log_score;

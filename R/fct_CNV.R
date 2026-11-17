@@ -668,7 +668,8 @@ plot_cnv_genome <- function(
     sub_indices = NULL,
     title = "Genomic Ploidy Profile",
     max_points = 500,
-    lineplot_type = "Genes+amplicons"
+    lineplot_type = "Genes+amplicons",
+    seed = NULL
 ) {
     # --- 1. Data Preparation ---
     cnv_matrix[cnv_matrix > 8] <- 8
@@ -779,6 +780,7 @@ plot_cnv_genome <- function(
 
     n_cells <- nrow(mat_sub)
     if (n_cells > max_points) {
+        scigma_local_seed(seed)
         mat_viz <- mat_sub[sample(n_cells, max_points), , drop = FALSE]
     } else {
         mat_viz <- mat_sub
