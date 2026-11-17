@@ -1,2 +1,3 @@
 _targets/
-data/
+data/*
+!data/manual_gates.rds

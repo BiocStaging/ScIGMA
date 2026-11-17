@@ -15,3 +15,5 @@ run_dev.*
 ^.*\.tar\.gz$
 ^reproducibility$
 ^ScIGMA\.BiocCheck$
+^bioccheck\.log$
+^docs$

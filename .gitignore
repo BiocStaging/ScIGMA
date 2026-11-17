@@ -1,3 +1,4 @@
+# R / RStudio / editors / OS
 .Rproj.user
 .Rhistory
 .RData
@@ -7,23 +8,27 @@
 .quarto
 .positai
 .vscode/
+.claude/settings.local.json
 
-
+# Compiled code
 src/*.o
 src/*.so
 src/*.dll
+src/*.dylib
 
+# Build / check outputs
+*.Rcheck/
+*.tar.gz
+!ScIGMA_*.tar.gz
+ScIGMA.BiocCheck/
+bioccheck.log
+inst/doc/
+doc/
+Meta/
 
+# Local scratch, notes and analysis outputs
 results/
 .results/
 Trash/
 dev/
-ScIGMA.BiocCheck/
-
-
-
-*.txt
-
-
-!*.tar.gz
-!ScIGMA_*.tar.gz
+docs/decision_log.md
