@@ -69,9 +69,8 @@ run_scigma_pipeline <- function(h5_path, params, manual_gates) {
 
     # 7. Filter CNV
     message("Filtering CNV...")
-    filtered_data <- ScIGMA:::filter_cnv_profile(
+    filtered_data <- ScIGMA:::filter_cnv_matrix_by_completeness(
         ScIGMA_data,
-        active_clones,
         amp_completeness = params$cnv_filtering$cnv_ampCompleteness,
         amp_readDepth = params$cnv_filtering$cnv_ampReadDepth,
         amp_meanCellRead = params$cnv_filtering$cnv_meanCellReadDepth

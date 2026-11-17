@@ -497,46 +497,49 @@ mod_analysis_DNA_server <- function(id, ScIGMA_data) {
             ignoreInit = TRUE
         )
 
-        observeEvent(watch("dnaVariant_selected"), {
-            req(ScIGMA_data$dna.clones)
-            output$rename_cluster_ui <- renderUI({
-                tagList(
-                    p(
-                        "Here you can rename a cluster, select a cluster name on drop list on the left, write its new name in right box and click on 'Apply New Labels' button."
-                    ),
-                    fluidRow(
-                        column(
-                            6,
-                            pickerInput(
-                                inputId = ns("rename_cluster_ui_oldName"),
-                                label = "Style : primary",
-                                choices = levels(ScIGMA_data$dna.clones),
-                                options = pickerOptions(
-                                    container = "body",
-                                    style = "btn-outline-primary"
-                                ),
-                                width = "100%"
-                            )
-                        ),
-                        column(
-                            6,
-                            textInput(
-                                ns("rename_cluster_ui_newName"),
-                                "New name"
-                            )
+        # UI of the 'Rename clusters' panel (shared by both renderUI calls)
+        rename_cluster_ui <- function() {
+            tagList(
+                p(
+                    "Here you can rename a cluster, select a cluster name on drop list on the left, write its new name in right box and click on 'Apply New Labels' button."
+                ),
+                fluidRow(
+                    column(
+                        6,
+                        pickerInput(
+                            inputId = ns("rename_cluster_ui_oldName"),
+                            label = "Style : primary",
+                            choices = levels(ScIGMA_data$dna.clones),
+                            options = pickerOptions(
+                                container = "body",
+                                style = "btn-outline-primary"
+                            ),
+                            width = "100%"
                         )
                     ),
-                    div(
-                        actionButton(
-                            inputId = ns("btn_update_cluster_labels"),
-                            label = "Apply New Labels",
-                            icon = icon("check"),
-                            class = "btn-primary w-100"
-                        ),
-                        style = "margin-top:10px;"
+                    column(
+                        6,
+                        textInput(
+                            ns("rename_cluster_ui_newName"),
+                            "New name"
+                        )
                     )
+                ),
+                div(
+                    actionButton(
+                        inputId = ns("btn_update_cluster_labels"),
+                        label = "Apply New Labels",
+                        icon = icon("check"),
+                        class = "btn-primary w-100"
+                    ),
+                    style = "margin-top:10px;"
                 )
-            })
+            )
+        }
+
+        observeEvent(watch("dnaVariant_selected"), {
+            req(ScIGMA_data$dna.clones)
+            output$rename_cluster_ui <- renderUI(rename_cluster_ui())
         })
 
         observeEvent(input$btn_update_cluster_labels, {
@@ -551,44 +554,7 @@ mod_analysis_DNA_server <- function(id, ScIGMA_data) {
                 new_name = input$rename_cluster_ui_newName
             )
 
-            output$rename_cluster_ui <- renderUI({
-                tagList(
-                    p(
-                        "Here you can rename a cluster, select a cluster name on drop list on the left, write its new name in right box and click on 'Apply New Labels' button."
-                    ),
-                    fluidRow(
-                        column(
-                            6,
-                            pickerInput(
-                                inputId = ns("rename_cluster_ui_oldName"),
-                                label = "Style : primary",
-                                choices = levels(ScIGMA_data$dna.clones),
-                                options = pickerOptions(
-                                    container = "body",
-                                    style = "btn-outline-primary"
-                                ),
-                                width = "100%"
-                            )
-                        ),
-                        column(
-                            6,
-                            textInput(
-                                ns("rename_cluster_ui_newName"),
-                                "New name"
-                            )
-                        )
-                    ),
-                    div(
-                        actionButton(
-                            inputId = ns("btn_update_cluster_labels"),
-                            label = "Apply New Labels",
-                            icon = icon("check"),
-                            class = "btn-primary w-100"
-                        ),
-                        style = "margin-top:10px;"
-                    )
-                )
-            })
+            output$rename_cluster_ui <- renderUI(rename_cluster_ui())
 
             trigger("dna_clones_renamed")
         })

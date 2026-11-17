@@ -276,51 +276,6 @@ filter_cnv_matrix_by_completeness <- function(
 }
 
 
-#' @title Calculate Clonal CNV Profiles
-#' @description Filters the CNV matrix, normalizes read counts, aggregates
-#'   the normalized data by clone (using median), and calculates the final
-#'   profile relative to a specified diploid reference clone.
-#'
-#' @param obj The primary data object containing the CNV matrix
-#'   (expected to be used by filter_cnv_matrix_by_completeness).
-#' @param dna_variant_clones A dataframe or list containing cell-to-clone assignments,
-#'   specifically the 'clones' vector/factor.
-#' @param diploid_ref The ID (string) of the clone group to be used as the 2N reference.
-#' @param amp_completeness Minimum amplicon completeness (percentage).
-#' @param amp_readDepth Minimum amplicon read depth.
-#' @param amp_meanCellRead Minimum mean cell read depth.
-#' @param exclude_clone A character string of a clone to exclude from the final profile
-#'   (e.g., "small" or NA).
-#'
-#' @noRd
-#'
-#' @return A matrix where rows are genomic regions (amplicons) and columns are
-#'   clonal profiles, normalized to the diploid reference.
-#'
-filter_cnv_profile <- function(
-    obj,
-    dna_variant_clones,
-    amp_completeness = 80,
-    amp_readDepth = 10,
-    amp_meanCellRead = 10
-) {
-    # Check if the filtering function exists (assuming it's external)
-    if (!exists("filter_cnv_matrix_by_completeness")) {
-        stop("Required function 'filter_cnv_matrix_by_completeness' not found.")
-    }
-
-    ## 1. Filter the raw data based on quality metrics
-    filtered_data <- filter_cnv_matrix_by_completeness(
-        obj = obj,
-        amp_completeness = amp_completeness,
-        amp_readDepth = amp_readDepth,
-        amp_meanCellRead = amp_meanCellRead
-    )
-
-    return(filtered_data)
-}
-
-
 #' @title Process CNV Matrix to Diploid-Referenced Clonal Profiles
 #' @description Normalizes read counts, aggregates the normalized data by clone
 #'   (using median), and calculates the final profile relative to a specified
