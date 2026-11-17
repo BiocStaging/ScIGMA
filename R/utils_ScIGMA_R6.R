@@ -98,14 +98,9 @@ ScIGMA_object <- R6::R6Class(
             self$protein_gates <- NULL
             self$seed_log <- list()
 
-            if (!is.null(self$mae)) {
-                # Save critical metadata generated upon loading (e.g., empty_drops_mtx for DSB)
-                saved_metadata <- list()
-                if ("empty_drops_mtx" %in% names(S4Vectors::metadata(self$mae))) {
-                    saved_metadata$empty_drops_mtx <- S4Vectors::metadata(self$mae)$empty_drops_mtx
-                }
-                S4Vectors::metadata(self$mae) <- saved_metadata
-            }
+            # `self$mae <- self$mae_raw` above already restores the metadata written
+            # at loading time (genome_version, empty_drops_mtx, ...) and drops the
+            # ones produced by the analysis (compass, protein_normalize_method).
             invisible(self)
         }
     )

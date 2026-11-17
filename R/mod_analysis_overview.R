@@ -123,10 +123,6 @@ mod_analysis_overview_server <- function(id, ScIGMA_data) {
             init_metrics$init_number_cell <- NULL
             init_metrics$init_number_dna_variant <- NULL
 
-            ScIGMA_data$mae <- temp_scigma_obj$mae
-            ScIGMA_data$mae_raw <- temp_scigma_obj$mae
-            ScIGMA_data$filetype <- temp_scigma_obj$filetype
-
             w$hide()
             message(whereami::whereami())
 

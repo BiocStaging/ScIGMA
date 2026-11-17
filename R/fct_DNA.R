@@ -530,7 +530,9 @@ generate_dna_variant_heatmap <- function(
 #'   - M_alt: Matrix (Cells x Variants) of Alternate allele counts.
 #'   - C: Matrix (Cells x Genes) of total region depth.
 #'   - locus_regions: Integer vector (0-based) mapping each variant to its column in C.
-#'   - regions_names: Character vector of the region (Gene) names in order.
+#'   - regions: Character vector of the region names (`<chromosome>_<gene>`), in
+#'     the order of the columns of C (genomic order).
+#'   - region_chromosomes: Chromosome of each region, in the same order.
 #'
 #' @noRd
 build_compass_matrices <- function(obj, selected_variants) {
@@ -554,23 +556,28 @@ build_compass_matrices <- function(obj, selected_variants) {
     M_ref[missing_mask] <- NA
 
     amp_full <- SummarizedExperiment::assay(obj$mae[["amplicons"]], "counts")
-    cnv_id_table <- as.data.frame(SummarizedExperiment::rowData(obj$mae[[
-        "amplicons"
-    ]]))
 
-    genome_v <- S4Vectors::metadata(obj$mae)$genome_version
-    if (is.null(genome_v)) {
-        genome_v <- "hg19"
-    }
-
-    cnv_annotated <- annotate_genomic_regions(cnv_id_table, build = genome_v)
-    cnv_annotated$symbol[is.na(cnv_annotated$symbol)] <- "Unknown"
-
+    # One region per gene, in genomic order (chromosome, then start): COMPASS
+    # relies on this order to decide which regions are adjacent. An amplicon
+    # without a gene forms its own region instead of being pooled with unrelated
+    # loci of the chromosome.
+    cnv_annotated <- amplicon_gene_table(obj$mae)
+    cnv_annotated <- cnv_annotated[
+        order(chrom_rank(cnv_annotated$chrom), cnv_annotated$start_pos),
+        ,
+        drop = FALSE
+    ]
+    unresolved <- is.na(cnv_annotated$symbol) | cnv_annotated$symbol == "Unknown"
     cnv_annotated$compass_region <- paste0(
-        cnv_annotated$chrom,
+        normalize_chrom(cnv_annotated$chrom),
         "_",
-        cnv_annotated$symbol
+        ifelse(unresolved, cnv_annotated$dna_id, cnv_annotated$symbol)
     )
+    region_levels <- unique(cnv_annotated$compass_region)
+    region_chromosomes <- normalize_chrom(cnv_annotated$chrom)[match(
+        region_levels,
+        cnv_annotated$compass_region
+    )]
 
     amp_mat <- t(as.matrix(amp_full))
 
@@ -578,7 +585,8 @@ build_compass_matrices <- function(obj, selected_variants) {
         numeric_matrix = amp_mat,
         mapping_table = cnv_annotated,
         feature_column_name = dna_id,
-        group_column_name = compass_region # <-- CHANGED
+        group_column_name = compass_region,
+        group_levels = region_levels
     )
 
     # ---- 3. Topological Mapping (locus_regions) ----
@@ -602,6 +610,7 @@ build_compass_matrices <- function(obj, selected_variants) {
     snv_to_gene$compass_region[is.na(snv_to_gene$compass_region)] <- "0_Unknown"
 
     gene_cols <- colnames(C_mat)
+    stopifnot(identical(gene_cols, region_levels))
     locus_regions <- match(snv_to_gene$compass_region, gene_cols) - 1L
 
     if (any(is.na(locus_regions))) {
@@ -618,7 +627,8 @@ build_compass_matrices <- function(obj, selected_variants) {
         C = C_mat,
         locus_regions = locus_regions,
         variants = selected_variants,
-        regions = gene_cols
+        regions = gene_cols,
+        region_chromosomes = region_chromosomes
     ))
 }
 
@@ -671,28 +681,13 @@ prepare_compass_inputs <- function(obj, target_vars = NULL) {
         "dna_variants"
     ]]))[target_vars, ]
 
-    amp_row_data <- as.data.frame(SummarizedExperiment::rowData(obj$mae[[
-        "amplicons"
-    ]]))
-    region_names <- unique(paste0(
-        amp_row_data$chrom,
-        "_",
-        vapply(
-            amp_row_data$dna_id,
-            \(x) strsplit(x, "_")[[1]][3],
-            character(1)
-        )
-    ))
-    region_chromosomes <- sub(
-        "^chr",
-        "",
-        vapply(
-            region_names,
-            \(x) strsplit(x, "_")[[1]][1],
-            character(1),
-            USE.NAMES = FALSE
-        ),
-        ignore.case = TRUE
+    # The names and chromosomes given to COMPASS must describe the rows of the
+    # region matrix, in the same order (its adjacency logic depends on it).
+    region_names <- compass_inputs$regions
+    region_chromosomes <- compass_inputs$region_chromosomes
+    stopifnot(
+        identical(region_names, rownames(mat_cna)),
+        length(region_chromosomes) == length(region_names)
     )
 
     list(
@@ -701,7 +696,7 @@ prepare_compass_inputs <- function(obj, target_vars = NULL) {
         locus_regions = as.integer(compass_inputs$locus_regions),
         region_matrix = mat_cna,
         locus_names = snv_sub$gene,
-        locus_chromosomes = snv_sub$chrom,
+        locus_chromosomes = normalize_chrom(snv_sub$chrom),
         region_names = region_names,
         region_chromosomes = region_chromosomes,
         use_cna = ncol(mat_ref) == ncol(mat_cna)

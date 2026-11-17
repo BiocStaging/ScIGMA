@@ -47,3 +47,59 @@ synthetic_compass_inputs <- function(n_cells = 60, seed = 1) {
         patient_sex = "female"
     )
 }
+
+# A ScIGMA object built in memory (no HDF5 file): 8 amplicons on chromosomes whose
+# alphabetical order (1, 11, 12, 2, 3, 4, X) differs from the genomic one, listed
+# in no particular order, with the gene already resolved, plus 3 variants.
+synthetic_scigma_object <- function(n_cells = 30, seed = 1) {
+    set.seed(seed)
+    cells <- paste0("cell", seq_len(n_cells))
+    amplicon_ids <- c(
+        "A_KIT_1", "A_WT1_1", "A_NRAS_1", "A_KRAS_1",
+        "A_DNMT3A_1", "A_BCOR_1", "A_NRAS_2", "A_ORPHAN_1"
+    )
+    amplicons <- S4Vectors::DataFrame(
+        dna_id = amplicon_ids,
+        chrom = c("4", "11", "1", "12", "2", "X", "1", "3"),
+        start_pos = c(100, 100, 100, 100, 100, 100, 900, 100),
+        end_pos = c(200, 200, 200, 200, 200, 200, 1000, 200),
+        symbol = c("KIT", "WT1", "NRAS", "KRAS", "DNMT3A", "BCOR", "NRAS", "Unknown"),
+        row.names = amplicon_ids
+    )
+    counts <- matrix(
+        stats::rpois(length(amplicon_ids) * n_cells, 100),
+        nrow = length(amplicon_ids),
+        dimnames = list(amplicon_ids, cells)
+    )
+
+    variant_ids <- c("v_kit", "v_nras", "v_bcor")
+    variants <- S4Vectors::DataFrame(
+        amplicon = c("A_KIT_1", "A_NRAS_2", "A_BCOR_1"),
+        gene = c("KIT", "NRAS", "BCOR"),
+        chrom = c("4", "1", "X"),
+        row.names = variant_ids
+    )
+    variant_matrix <- function(value) {
+        matrix(value, nrow = 3, ncol = n_cells, dimnames = list(variant_ids, cells))
+    }
+
+    mae <- MultiAssayExperiment::MultiAssayExperiment(
+        experiments = list(
+            dna_variants = SummarizedExperiment::SummarizedExperiment(
+                assays = list(dp = variant_matrix(50L), vaf = variant_matrix(50), gt = variant_matrix(1L)),
+                rowData = variants
+            ),
+            amplicons = SummarizedExperiment::SummarizedExperiment(
+                assays = list(counts = counts),
+                rowData = amplicons
+            )
+        ),
+        colData = S4Vectors::DataFrame(row.names = cells),
+        metadata = list(
+            name = "synthetic",
+            genome_version = "hg38",
+            empty_drops_mtx = matrix(1:4, nrow = 2)
+        )
+    )
+    ScIGMA_object$new(mae = mae, filetype = "DNA")
+}

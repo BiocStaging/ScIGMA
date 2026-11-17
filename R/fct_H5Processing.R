@@ -399,7 +399,6 @@ loadH5_HDF5_biocond <- function(
             filepath,
             "/assays/dna_read_counts/ca/end_pos"
         )),
-        # Add here gene info
         row.names = amp_ca_ids
     )
 
@@ -409,6 +408,15 @@ loadH5_HDF5_biocond <- function(
     )
     if (length(genome_v) == 0) {
         genome_v <- "hg19"
+    }
+
+    # One gene per amplicon, resolved once here and read by every consumer
+    gene_annotation <- resolve_amplicon_genes(
+        as.data.frame(cnv_id_table),
+        build = genome_v
+    )
+    for (col in c("symbol", "gene_source", "n_genes_overlapping", "genes_all")) {
+        cnv_id_table[[col]] <- gene_annotation[[col]]
     }
 
     dna_variant_metadata <- .h5_read_metadata_group(

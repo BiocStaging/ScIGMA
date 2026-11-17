@@ -14,6 +14,9 @@
 #'   that contains the original feature identifiers (e.g., dna_id).
 #' @param group_column_name The unquoted name of the column in `mapping_table`
 #'   that contains the grouping identifiers (e.g., amplicon).
+#' @param group_levels Optional character vector giving the groups in the order
+#'   of the output columns (it must contain every group). By default the groups
+#'   are sorted alphabetically (`factor()` default, which depends on the locale).
 #'
 #' @return A numeric matrix with the same number of rows (samples) but with
 #'   columns aggregated by the mean of the specified groups.
@@ -50,7 +53,8 @@ aggregate_matrix_by_mappingTable <- function(
     numeric_matrix,
     mapping_table,
     feature_column_name,
-    group_column_name
+    group_column_name,
+    group_levels = NULL
 ) {
     # Ensure necessary packages are loaded
     if (!requireNamespace("Matrix", quietly = TRUE)) {
@@ -106,9 +110,12 @@ aggregate_matrix_by_mappingTable <- function(
 
     # 1. Create the Grouping/Design Matrix (G)
     # Convert the group column to a factor for proper matrix generation
-    group_factor <- factor(
-        mapping_aligned %>% dplyr::pull(!!rlang::sym(group_col))
-    )
+    group_values <- mapping_aligned %>% dplyr::pull(!!rlang::sym(group_col))
+    group_factor <- if (is.null(group_levels)) {
+        factor(group_values)
+    } else {
+        factor(group_values, levels = group_levels)
+    }
 
     # sparse.model.matrix is the fastest way to create the binary indicator matrix G
     # G has dimensions: [N_features x N_groups]
@@ -458,13 +465,7 @@ sort_genomic_chromosomes <- function(chromosome_vector) {
 render_annotation_table <- function(obj, ploidy_data) {
     mat_data <- t(ploidy_data)
 
-    cnv_id_table <- as.data.frame(SummarizedExperiment::rowData(obj$mae[[
-        "amplicons"
-    ]]))
-    genome_v <- S4Vectors::metadata(obj$mae)$genome_version
-    if (is.null(genome_v)) {
-        genome_v <- "hg19"
-    }
+    cnv_id_table <- amplicon_gene_table(obj$mae)
 
     tmp_var_table <- cnv_id_table |>
         dplyr::filter(dna_id %in% colnames(mat_data)) |>
@@ -472,11 +473,9 @@ render_annotation_table <- function(obj, ploidy_data) {
         dplyr::mutate(chr_lit = paste0("chr", chrom))
 
     mat_data <- mat_data[, tmp_var_table$dna_id, drop = FALSE]
-    tmp_table <- tmp_var_table[
+    tmp_var_table[
         match(colnames(mat_data), tmp_var_table$dna_id),
     ]
-
-    annotate_genomic_regions(region_data = tmp_table, build = genome_v)
 }
 
 #' Plot CNV Heatmap
@@ -503,13 +502,7 @@ plot_cnv_heatmap <- function(obj, ploidy_data, display_gene = FALSE) {
     mat_data <- t(ploidy_data)
     mat_data[mat_data > 8] <- 8
 
-    cnv_id_table <- as.data.frame(SummarizedExperiment::rowData(obj$mae[[
-        "amplicons"
-    ]]))
-    genome_v <- S4Vectors::metadata(obj$mae)$genome_version
-    if (is.null(genome_v)) {
-        genome_v <- "hg19"
-    }
+    cnv_id_table <- amplicon_gene_table(obj$mae)
 
     tmp_var_table <- cnv_id_table |>
         dplyr::filter(dna_id %in% colnames(mat_data)) |>
@@ -523,13 +516,9 @@ plot_cnv_heatmap <- function(obj, ploidy_data, display_gene = FALSE) {
     sorted_gen_levels <- sort_genomic_chromosomes(tmp_split_table$chrom)
 
     if (display_gene) {
-        tmp_split_vec <- annotate_genomic_regions(
-            region_data = tmp_split_table,
-            build = genome_v
-        )
         split_vec <- factor(
-            tmp_split_vec$symbol,
-            levels = unique(tmp_split_vec$symbol)
+            tmp_split_table$symbol,
+            levels = unique(tmp_split_table$symbol)
         )
     } else {
         split_vec <- factor(tmp_split_table$chr_lit, levels = sorted_gen_levels)
@@ -576,87 +565,6 @@ plot_cnv_heatmap <- function(obj, ploidy_data, display_gene = FALSE) {
         column_title_gp = grid::gpar(fontsize = 10),
         left_annotation = left_ann
     )
-}
-
-
-#' Annotate genomic regions using local Ensembl databases
-#'
-#' This function maps genomic coordinates to HGNC symbols using local
-#' SQLite-backed Ensembl databases (EnsDb). It is specifically designed
-#' for R Shiny applications to provide sub-second latency, zero network
-#' dependency, and strict data privacy for clinical oncology data.
-#'
-#' @param region_data A data.frame containing genomic coordinates. It must
-#'   contain the columns: 'chrom', 'start', and 'end'.
-#' @param build A character string specifying the genome assembly.
-#'   Must be either "hg38" (GRCh38) or "hg19" (GRCh37). Defaults to "hg38".
-#'
-#' @return A data.frame extending 'region_data' with 'hgnc_symbol' and
-#'   'gene_biotype'. The output is filtered to retain only distinct
-#'   protein-coding genes with valid HGNC symbols.
-#'
-#' @noRd
-#' @importFrom EnsDb.Hsapiens.v86 EnsDb.Hsapiens.v86
-#' @importFrom EnsDb.Hsapiens.v75 EnsDb.Hsapiens.v75
-#' @importFrom GenomicRanges GRanges findOverlaps
-#' @importFrom IRanges IRanges
-#' @importFrom S4Vectors queryHits subjectHits
-#' @importFrom dplyr filter distinct
-#' @importFrom ensembldb genes
-annotate_genomic_regions <- function(region_data, build = "hg38") {
-    # Selection logic for the local Ensembl database object
-    # Ensures zero network latency for reactive Shiny environments
-    if (build == "hg38") {
-        edb <- EnsDb.Hsapiens.v86
-    } else if (build == "hg19") {
-        edb <- EnsDb.Hsapiens.v75
-    } else {
-        stop("Invalid build. Please use 'hg19' or 'hg38'.")
-    }
-
-    # Conversion to GRanges for high-performance spatial overlaps
-    # This step leverages C-level optimization for genomic arithmetic
-    query_gr <- GRanges(
-        seqnames = region_data$chrom,
-        ranges = IRanges(
-            start = region_data$start_pos,
-            end = region_data$end_pos
-        )
-    )
-
-    # Extract gene-level metadata from the local SQLite backend
-    # We restrict columns to minimize memory footprint in the Shiny session
-    target_genes <- genes(
-        edb,
-        columns = c("symbol", "gene_biotype")
-    )
-
-    # C-optimized spatial join via findOverlaps
-    overlaps <- findOverlaps(query_gr, target_genes)
-    hits <- GenomicRanges::findOverlaps(
-        query_gr,
-        target_genes,
-        select = "first"
-    )
-
-    region_data$symbol <- "Unknown"
-    valid <- !is.na(hits)
-    region_data$symbol[valid] <- target_genes$symbol[hits[valid]]
-    # Construct the result set using fast indexing
-    # Prioritizing protein-coding genes for biological relevance in oncology
-    tmp_y <- data.frame(
-        symbol = target_genes$symbol[subjectHits(overlaps)],
-        gene_biotype = target_genes$gene_biotype[subjectHits(overlaps)],
-        dna_id = region_data[queryHits(overlaps), "dna_id"]
-    ) |>
-        filter(gene_biotype == "protein_coding" & !duplicated(dna_id))
-
-    result_df <- region_data |> left_join(y = tmp_y, by = "dna_id")
-
-    # Replace NAs
-    result_df[is.na(result_df)] <- "Unknown"
-
-    return(region_data)
 }
 
 
@@ -941,14 +849,7 @@ generate_cnv_heatmap_filtered <- function(
         mat_data_tmp <- t(filtered_ploidy)
 
         # Retrieve information from MultiAssayExperiment
-        cnv_id_table_tmp <- as.data.frame(
-            SummarizedExperiment::rowData(obj$mae[["amplicons"]])
-        )
-
-        genome_v_tmp <- S4Vectors::metadata(obj$mae)$genome_version
-        if (is.null(genome_v_tmp)) {
-            genome_v_tmp <- "hg19"
-        }
+        cnv_id_table_tmp <- amplicon_gene_table(obj$mae)
 
         tmp_var <- cnv_id_table_tmp |>
             dplyr::filter(dna_id %in% colnames(mat_data_tmp))
@@ -962,11 +863,7 @@ generate_cnv_heatmap_filtered <- function(
 
         if (!is_chr_focus) {
             # Specific gene annotation
-            tmp_annot <- annotate_genomic_regions(
-                region_data = tmp_var,
-                build = genome_v_tmp
-            )
-            valid_ids <- tmp_annot$dna_id[tmp_annot$symbol %in% features]
+            valid_ids <- tmp_var$dna_id[tmp_var$symbol %in% features]
             show_genes <- TRUE
         } else {
             # Filtering by Chromosome
@@ -1028,11 +925,7 @@ generate_cnv_lineplot_filtered <- function(
     }
 
     mat_data <- t(obj$ploidy.mtx)
-    cnv_id_table <- as.data.frame(SummarizedExperiment::rowData(obj$mae[["amplicons"]]))
-    genome_v <- S4Vectors::metadata(obj$mae)$genome_version
-    if (is.null(genome_v)) {
-        genome_v <- "hg19"
-    }
+    cnv_id_table <- amplicon_gene_table(obj$mae)
 
     tmp_var_table <- cnv_id_table |>
         dplyr::filter(dna_id %in% colnames(mat_data)) |>
@@ -1047,11 +940,7 @@ generate_cnv_lineplot_filtered <- function(
             tmp_var_table <- tmp_var_table |>
                 dplyr::filter(chr_lit %in% features)
         } else {
-            tmp_annot <- annotate_genomic_regions(
-                region_data = tmp_var_table,
-                build = genome_v
-            )
-            valid_ids <- tmp_annot$dna_id[tmp_annot$symbol %in% features]
+            valid_ids <- tmp_var_table$dna_id[tmp_var_table$symbol %in% features]
             tmp_var_table <- tmp_var_table |>
                 dplyr::filter(dna_id %in% valid_ids)
         }
@@ -1063,12 +952,7 @@ generate_cnv_lineplot_filtered <- function(
 
     mat_data <- mat_data[, tmp_var_table$dna_id, drop = FALSE]
 
-    tmp_split_table <- tmp_var_table[match(colnames(mat_data), tmp_var_table$dna_id), ]
-    
-    tmp_split_vec <- annotate_genomic_regions(
-        region_data = tmp_split_table,
-        build = genome_v
-    )
+    tmp_split_vec <- tmp_var_table[match(colnames(mat_data), tmp_var_table$dna_id), ]
 
     gene_annotation <- data.frame(
         "Gene" = tmp_split_vec$symbol,
