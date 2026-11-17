@@ -50,6 +50,7 @@ Imports:
     methods,
     MultiAssayExperiment,
     parallel,
+    pbapply,
     pkgload,
     plotly,
     promises,
