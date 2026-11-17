@@ -28,7 +28,21 @@ A matrix where rows are genomic regions (amplicons) and columns are
   clonal profiles, normalized to the diploid reference.
 }
 \description{
-Normalizes read counts, aggregates the normalized data by clone
-  (using median), and calculates the final profile relative to a specified
-  diploid reference clone.
+Normalizes the read counts of each cell against the diploid
+  reference clone, aggregates the normalized data by clone (using median), and
+  calculates the final profile relative to that reference clone.
+}
+\details{
+Each cell is first scaled by a size factor, the median over
+  amplicons of its counts divided by the median counts of the reference clone
+  (median of ratios, as in DESeq2). This removes the differences in sequencing
+  depth between cells, hence between clones, which would otherwise be read as
+  copy-number changes. Like the final ratio, it assumes that the reference
+  clone is diploid on most amplicons. It also assumes that most amplicons are
+  unaltered in every other clone: the factor tolerates up to half of the
+  amplicons being altered, but it is pulled towards them as their share grows
+  (simulation: copy-neutral amplicons read 1.96 instead of 2 when a tenth of
+  the amplicons are gained, and 1.89 when a quarter are). Amplicons whose
+  median is zero in the reference clone have no defined ratio and are
+  \code{NA}.
 }

@@ -283,10 +283,68 @@ filter_cnv_matrix_by_completeness <- function(
 }
 
 
+#' Normalize CNV read counts against a reference population
+#'
+#' @description
+#' Divides each cell by its size factor: the median, over the amplicons that
+#' have a positive median in the reference cells, of the cell's counts divided by
+#' the reference median of the amplicon. Cells with a null size factor (more than
+#' half of the usable amplicons without any read) cannot be scaled: they are set
+#' to `NA` and reported with a warning.
+#'
+#' @param counts Numeric matrix of raw read counts (amplicons x cells).
+#' @param ref_cells Character vector. Column names of the reference cells.
+#'
+#' @return A numeric matrix with the dimensions and names of `counts`.
+#' @noRd
+normalize_cnv_counts <- function(counts, ref_cells) {
+    ref_profile <- apply(
+        counts[, ref_cells, drop = FALSE],
+        1,
+        stats::median,
+        na.rm = TRUE
+    )
+    usable <- is.finite(ref_profile) & ref_profile > 0
+    if (!any(usable)) {
+        stop(
+            "No amplicon has a positive median read count in the reference clone."
+        )
+    }
+
+    size_factors <- apply(
+        counts[usable, , drop = FALSE] / ref_profile[usable],
+        2,
+        stats::median,
+        na.rm = TRUE
+    )
+    null_factor <- !is.finite(size_factors) | size_factors <= 0
+    if (any(null_factor)) {
+        warning(
+            sum(null_factor),
+            " cell(s) with a null size factor were excluded from the CNV profiles."
+        )
+        size_factors[null_factor] <- NA_real_
+    }
+
+    sweep(counts, 2, size_factors, "/")
+}
+
 #' @title Process CNV Matrix to Diploid-Referenced Clonal Profiles
-#' @description Normalizes read counts, aggregates the normalized data by clone
-#'   (using median), and calculates the final profile relative to a specified
-#'   diploid reference clone.
+#' @description Normalizes the read counts of each cell against the diploid
+#'   reference clone, aggregates the normalized data by clone (using median), and
+#'   calculates the final profile relative to that reference clone.
+#' @details Each cell is first scaled by a size factor, the median over
+#'   amplicons of its counts divided by the median counts of the reference clone
+#'   (median of ratios, as in DESeq2). This removes the differences in sequencing
+#'   depth between cells, hence between clones, which would otherwise be read as
+#'   copy-number changes. Like the final ratio, it assumes that the reference
+#'   clone is diploid on most amplicons. It also assumes that most amplicons are
+#'   unaltered in every other clone: the factor tolerates up to half of the
+#'   amplicons being altered, but it is pulled towards them as their share grows
+#'   (simulation: copy-neutral amplicons read 1.96 instead of 2 when a tenth of
+#'   the amplicons are gained, and 1.89 when a quarter are). Amplicons whose
+#'   median is zero in the reference clone have no defined ratio and are
+#'   \code{NA}.
 #' @import tibble
 #'
 #' @param filtered_data A list containing the CNV matrix under
@@ -341,14 +399,22 @@ process_cnv_to_clonal_profile <- function(
         drop = FALSE
     ]
 
-    # Calculate normalization factor (Total reads across all filtered cells)
-    total_reads <- sum(tmp_dna_reandCounts_mtx, na.rm = TRUE)
+    # Cells of the diploid reference clone anchor the normalization
+    ref_cells <- intersect(
+        cell_barcodes_to_keep,
+        names(tmp_clones)[as.character(tmp_clones) %in% diploid_ref]
+    )
+    if (length(ref_cells) == 0) {
+        stop(sprintf(
+            "Diploid reference clone '%s' has no cell in the CNV matrix.",
+            diploid_ref
+        ))
+    }
 
-    # Perform normalization (Counts per Million scaled by Total Reads)
-    tmp_dna_reandCounts_mtx_norm <- apply(
+    # Per-cell size factors against the reference clone (median of ratios)
+    tmp_dna_reandCounts_mtx_norm <- normalize_cnv_counts(
         tmp_dna_reandCounts_mtx,
-        2, # Apply across columns (cells)
-        function(x) 10^6 * x / total_reads
+        ref_cells
     )
 
     ## 2. Aggregate normalized data by clone using the median
@@ -382,8 +448,10 @@ process_cnv_to_clonal_profile <- function(
 
     # Apply diploid normalization: 2 * Observed / Reference
     clonal_profile_diploid <- apply(clonal_profile, 2, function(x) {
-        # Get the reference profile (amplicons x 1)
+        # Get the reference profile (amplicons x 1); a null median carries no
+        # information, so its ratio is undefined (NA) rather than Inf or NaN
         ref <- clonal_profile[, diploid_ref]
+        ref[!is.na(ref) & ref == 0] <- NA
 
         # Calculate the ratio and multiply by 2 (2N assumption for the reference)
         return(2 * x / ref)
