@@ -722,78 +722,11 @@ mod_analysis_DNA_server <- function(id, ScIGMA_data) {
                     type = "message"
                 )
 
-                if (is.null(ScIGMA_data$variants.filtered)) {
-                    target_vars <- rownames(ScIGMA_data$mae[["dna_variants"]])
-                } else {
-                    target_vars <- rownames(ScIGMA_data$variants.filtered)
-                }
-
                 compass_length_chains <- input$run_compass_length_chains
                 compass_n_chains <- input$run_compass_n_chains
                 patient_sex <- input$patient_sex
 
-                compass_inputs <- build_compass_matrices(
-                    obj = ScIGMA_data,
-                    selected_variants = target_vars
-                )
-
-                mat_ref <- t(as.matrix(compass_inputs$M_ref))
-                mat_alt <- t(as.matrix(compass_inputs$M_alt))
-                mat_cna <- t(as.matrix(compass_inputs$C))
-
-                gt_assay <- SummarizedExperiment::assay(
-                    ScIGMA_data$mae[["dna_variants"]],
-                    "gt"
-                )
-                mat_gt <- as.matrix(gt_assay[target_vars, , drop = FALSE])
-                mat_gt[mat_gt == 3L] <- NA
-
-                storage.mode(mat_ref) <- "integer"
-                storage.mode(mat_alt) <- "integer"
-                storage.mode(mat_cna) <- "integer"
-                storage.mode(mat_gt) <- "integer"
-
-                variant_matrices <- list(
-                    REF = mat_ref,
-                    ALT = mat_alt,
-                    GT = mat_gt
-                )
-
-                dna_se <- ScIGMA_data$mae[["dna_variants"]]
-                snv_sub <- as.data.frame(SummarizedExperiment::rowData(dna_se))[
-                    target_vars,
-                ]
-                vec_locus_names <- snv_sub$gene
-                vec_locus_chrom <- snv_sub$chrom
-
-                amp_se <- ScIGMA_data$mae[["amplicons"]]
-                cna_row_data <- as.data.frame(SummarizedExperiment::rowData(
-                    amp_se
-                ))
-                vec_region_names <- unique(paste0(
-                    cna_row_data$chrom,
-                    "_",
-                    vapply(cna_row_data$dna_id, \(x) strsplit(x, "_")[[1]][3], character(1))
-                ))
-                vec_region_chrom <- sub(
-                    "^chr",
-                    "",
-                    vapply(
-                        vec_region_names,
-                        \(x) strsplit(x, "_")[[1]][1],
-                        character(1),
-                        USE.NAMES = FALSE
-                    ),
-                    ignore.case = TRUE
-                )
-
-                use_cna <- if (ncol(variant_matrices$REF) != ncol(mat_cna)) {
-                    FALSE
-                } else {
-                    TRUE
-                }
-
-                vec_locus_regions <- as.integer(compass_inputs$locus_regions)
+                inputs <- prepare_compass_inputs(ScIGMA_data)
 
                 shiny::showNotification(
                     "2/2 - Background MCMC. Session unlocked, you can run other analyses.",
@@ -806,15 +739,15 @@ mod_analysis_DNA_server <- function(id, ScIGMA_data) {
                     compass_length_chains,
                     compass_n_chains,
                     patient_sex,
-                    variant_matrices,
-                    vec_locus_regions,
-                    mat_cna,
-                    vec_locus_names,
-                    vec_locus_chrom,
-                    vec_region_names,
-                    vec_region_chrom,
-                    use_cna,
-                    target_vars
+                    inputs$variant_matrices,
+                    inputs$locus_regions,
+                    inputs$region_matrix,
+                    inputs$locus_names,
+                    inputs$locus_chromosomes,
+                    inputs$region_names,
+                    inputs$region_chromosomes,
+                    inputs$use_cna,
+                    inputs$target_vars
                 )
             },
             ignoreInit = TRUE
@@ -828,88 +761,16 @@ mod_analysis_DNA_server <- function(id, ScIGMA_data) {
                 if (status == "success") {
                     res <- compass_task$result()
 
-                    mat_imputed <- get_imputed_genotypes(
-                        prefix_out = res$prefix
-                    )
-                    cells_to_keep <- rownames(mat_imputed)
-
-                    if (length(cells_to_keep) == 0) {
-                        stop("COMPASS filtered all cells (pure doublets).")
-                    }
-
-                    ScIGMA_data$mae <- ScIGMA_data$mae[, cells_to_keep, ]
-                    if (!is.null(ScIGMA_data$seurat_object)) {
-                        valid_seurat_cells <- intersect(
-                            cells_to_keep,
-                            colnames(ScIGMA_data$seurat_object)
-                        )
-                        ScIGMA_data$seurat_object <- subset(
-                            ScIGMA_data$seurat_object,
-                            cells = valid_seurat_cells
-                        )
-                    }
-
-                    mat_imputed_t <- t(mat_imputed)
-
-                    full_imputed <- matrix(
-                        3L,
-                        nrow = nrow(ScIGMA_data$mae[["dna_variants"]]),
-                        ncol = length(cells_to_keep)
-                    )
-                    rownames(full_imputed) <- rownames(ScIGMA_data$mae[[
-                        "dna_variants"
-                    ]])
-                    colnames(full_imputed) <- cells_to_keep
-
-                    full_imputed[res$targets, ] <- mat_imputed_t
-
-                    SummarizedExperiment::assay(
-                        ScIGMA_data$mae[["dna_variants"]],
-                        "compass_imputed"
-                    ) <- full_imputed
-
-                    ScIGMA_data$dna_clones_renamed <- NULL
-
-                    mat_imputed_for_clones <- t(full_imputed[
-                        res$targets,
-                        ,
-                        drop = FALSE
-                    ])
-
-                    clustering_res <- generate_clonal_labels(
-                        ngt_matrix = mat_imputed_for_clones,
-                        target_variants_df = ScIGMA_data$variants.filtered,
-                        ignore_missing = FALSE
-                    )
-
-                    ScIGMA_data$dna.clones <- setNames(
-                        as.factor(
-                            clustering_res$cell_metadata$clonal_cluster_id
-                        ),
-                        clustering_res$cell_metadata$cell_barcode
-                    )
-
-                    ScIGMA_data$dna_clone_colors <- generate_clone_palette(
-                        ScIGMA_data$dna.clones
+                    apply_compass_results(
+                        ScIGMA_data,
+                        prefix = res$prefix,
+                        target_vars = res$targets
                     )
 
                     shinyWidgets::updateMaterialSwitch(
                         session,
                         "heatmap_use_compass_imputed",
                         value = TRUE
-                    )
-
-                    tree_gv_path <- paste0(res$prefix, "_tree.gv")
-                    tree_dot_content <- if (file.exists(tree_gv_path)) {
-                        paste(readLines(tree_gv_path), collapse = "\n")
-                    } else {
-                        NULL
-                    }
-
-                    S4Vectors::metadata(ScIGMA_data$mae)$compass <- list(
-                        singlet_barcodes = cells_to_keep,
-                        target_variants = res$targets,
-                        tree_dot = tree_dot_content
                     )
 
                     shiny::removeNotification(id = "compass_notif")

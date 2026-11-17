@@ -622,6 +622,195 @@ build_compass_matrices <- function(obj, selected_variants) {
     ))
 }
 
+#' Prepare all inputs of the COMPASS backend from a ScIGMA object
+#'
+#' @description
+#' Single place where the matrices and annotation vectors expected by
+#' `run_compass_mcmc()` are derived from the MultiAssayExperiment. It is shared
+#' by the Shiny module and by `run_compass_inference()`.
+#'
+#' @param obj A ScIGMA_object (R6) holding the filtered MAE.
+#' @param target_vars Character vector of variant IDs (rownames of
+#'   `dna_variants`). Defaults to the selected variants (`obj$variants.filtered`)
+#'   or, when none were selected, to all variants of the MAE.
+#'
+#' @return A list with `target_vars`, `variant_matrices` (`REF`, `ALT`, `GT`),
+#'   `locus_regions` (0-based), `region_matrix` (regions x cells),
+#'   `locus_names`, `locus_chromosomes`, `region_names`, `region_chromosomes`
+#'   and `use_cna`.
+#' @noRd
+prepare_compass_inputs <- function(obj, target_vars = NULL) {
+    if (is.null(target_vars)) {
+        target_vars <- if (is.null(obj$variants.filtered)) {
+            rownames(obj$mae[["dna_variants"]])
+        } else {
+            rownames(obj$variants.filtered)
+        }
+    }
+
+    compass_inputs <- build_compass_matrices(
+        obj = obj,
+        selected_variants = target_vars
+    )
+
+    mat_ref <- t(as.matrix(compass_inputs$M_ref))
+    mat_alt <- t(as.matrix(compass_inputs$M_alt))
+    mat_cna <- t(as.matrix(compass_inputs$C))
+
+    gt_assay <- SummarizedExperiment::assay(obj$mae[["dna_variants"]], "gt")
+    mat_gt <- as.matrix(gt_assay[target_vars, , drop = FALSE])
+    mat_gt[mat_gt == 3L] <- NA
+
+    storage.mode(mat_ref) <- "integer"
+    storage.mode(mat_alt) <- "integer"
+    storage.mode(mat_cna) <- "integer"
+    storage.mode(mat_gt) <- "integer"
+
+    # Locus and chromosome mapping
+    snv_sub <- as.data.frame(SummarizedExperiment::rowData(obj$mae[[
+        "dna_variants"
+    ]]))[target_vars, ]
+
+    amp_row_data <- as.data.frame(SummarizedExperiment::rowData(obj$mae[[
+        "amplicons"
+    ]]))
+    region_names <- unique(paste0(
+        amp_row_data$chrom,
+        "_",
+        vapply(
+            amp_row_data$dna_id,
+            \(x) strsplit(x, "_")[[1]][3],
+            character(1)
+        )
+    ))
+    region_chromosomes <- sub(
+        "^chr",
+        "",
+        vapply(
+            region_names,
+            \(x) strsplit(x, "_")[[1]][1],
+            character(1),
+            USE.NAMES = FALSE
+        ),
+        ignore.case = TRUE
+    )
+
+    list(
+        target_vars = target_vars,
+        variant_matrices = list(REF = mat_ref, ALT = mat_alt, GT = mat_gt),
+        locus_regions = as.integer(compass_inputs$locus_regions),
+        region_matrix = mat_cna,
+        locus_names = snv_sub$gene,
+        locus_chromosomes = snv_sub$chrom,
+        region_names = region_names,
+        region_chromosomes = region_chromosomes,
+        use_cna = ncol(mat_ref) == ncol(mat_cna)
+    )
+}
+
+#' Apply COMPASS results to a ScIGMA object
+#'
+#' @description
+#' Single place where the COMPASS output files are turned into the imputed
+#' genotype assay, the clonal labels and the phylogeny stored in the object. It
+#' is shared by the Shiny module and by `run_compass_inference()`. The object is
+#' modified in place (R6 reference semantics): the MAE and the Seurat object are
+#' restricted to the singlet cells, the `compass_imputed` assay is added, and
+#' `dna.clones`, `dna_clone_colors` and `metadata(mae)$compass` are set.
+#'
+#' @param obj A ScIGMA_object (R6) holding the MAE that was given to COMPASS.
+#' @param prefix Character. Output prefix of the COMPASS run.
+#' @param target_vars Character vector of the variant IDs given to COMPASS.
+#' @param tree_dot_path Character. Path of the phylogeny in Graphviz format.
+#'
+#' @return The modified object, invisibly.
+#' @noRd
+apply_compass_results <- function(
+    obj,
+    prefix,
+    target_vars,
+    tree_dot_path = paste0(prefix, "_tree.gv")
+) {
+    mat_imputed <- get_imputed_genotypes(prefix_out = prefix)
+    cells_to_keep <- rownames(mat_imputed)
+
+    if (length(cells_to_keep) == 0) {
+        stop("COMPASS filtered all cells (pure doublets).")
+    }
+
+    # Subsetting the MAE (and the Seurat object) to the surviving singlets
+    obj$mae <- obj$mae[, cells_to_keep, ]
+
+    if (!is.null(obj$seurat_object)) {
+        valid_seurat_cells <- intersect(
+            cells_to_keep,
+            colnames(obj$seurat_object)
+        )
+        obj$seurat_object <- subset(
+            obj$seurat_object,
+            cells = valid_seurat_cells
+        )
+    }
+
+    # Reconstructing the imputed genotype matrix over all variants (3 = missing)
+    mat_imputed_t <- t(mat_imputed)
+    full_imputed <- matrix(
+        3L,
+        nrow = nrow(obj$mae[["dna_variants"]]),
+        ncol = length(cells_to_keep)
+    )
+    rownames(full_imputed) <- rownames(obj$mae[["dna_variants"]])
+    colnames(full_imputed) <- cells_to_keep
+    full_imputed[target_vars, ] <- mat_imputed_t
+
+    SummarizedExperiment::assay(
+        obj$mae[["dna_variants"]],
+        "compass_imputed"
+    ) <- full_imputed
+
+    # Clonal assignment
+    obj$dna_clones_renamed <- NULL
+
+    mat_imputed_for_clones <- t(full_imputed[target_vars, , drop = FALSE])
+
+    if (is.null(obj$variants.filtered)) {
+        target_variants_df <- as.data.frame(
+            SummarizedExperiment::rowData(obj$mae[["dna_variants"]])[
+                target_vars,
+            ]
+        )
+    } else {
+        target_variants_df <- obj$variants.filtered
+    }
+
+    clustering_res <- generate_clonal_labels(
+        ngt_matrix = mat_imputed_for_clones,
+        target_variants_df = target_variants_df,
+        ignore_missing = FALSE
+    )
+
+    obj$dna.clones <- setNames(
+        as.factor(clustering_res$cell_metadata$clonal_cluster_id),
+        clustering_res$cell_metadata$cell_barcode
+    )
+
+    obj$dna_clone_colors <- generate_clone_palette(obj$dna.clones)
+
+    tree_dot_content <- if (file.exists(tree_dot_path)) {
+        paste(readLines(tree_dot_path, warn = FALSE), collapse = "\n")
+    } else {
+        NULL
+    }
+
+    S4Vectors::metadata(obj$mae)$compass <- list(
+        singlet_barcodes = cells_to_keep,
+        target_variants = target_vars,
+        tree_dot = tree_dot_content
+    )
+
+    invisible(obj)
+}
+
 #' Generate stable color palette for DNA clones
 #' @param clone_levels Character vector or factor of clone names
 #' @return Named character vector of hex colors

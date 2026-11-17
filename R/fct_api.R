@@ -335,64 +335,7 @@ run_compass_inference <- function(
     patient_sex = "female"
 ) {
     message("1/3 - Extracting HDF5 arrays and preparing matrix bindings...")
-
-    # 1. Target variants identification
-    if (is.null(obj$variants.filtered)) {
-        target_vars <- rownames(obj$mae[["dna_variants"]])
-    } else {
-        target_vars <- rownames(obj$variants.filtered)
-    }
-
-    # 2. Build Core Matrices
-    compass_inputs <- build_compass_matrices(
-        obj = obj,
-        selected_variants = target_vars
-    )
-
-    mat_ref <- t(as.matrix(compass_inputs$M_ref))
-    mat_alt <- t(as.matrix(compass_inputs$M_alt))
-    mat_cna <- t(as.matrix(compass_inputs$C))
-
-    gt_assay <- SummarizedExperiment::assay(obj$mae[["dna_variants"]], "gt")
-    mat_gt <- as.matrix(gt_assay[target_vars, , drop = FALSE])
-    mat_gt[mat_gt == 3L] <- NA
-
-    storage.mode(mat_ref) <- "integer"
-    storage.mode(mat_alt) <- "integer"
-    storage.mode(mat_cna) <- "integer"
-    storage.mode(mat_gt) <- "integer"
-
-    variant_matrices <- list(REF = mat_ref, ALT = mat_alt, GT = mat_gt)
-
-    # 3. Locus and Chromosome Mapping
-    dna_se <- obj$mae[["dna_variants"]]
-    snv_sub <- as.data.frame(SummarizedExperiment::rowData(dna_se))[
-        target_vars,
-    ]
-    vec_locus_names <- snv_sub$gene
-    vec_locus_chrom <- snv_sub$chrom
-
-    amp_se <- obj$mae[["amplicons"]]
-    cna_row_data <- as.data.frame(SummarizedExperiment::rowData(amp_se))
-    vec_region_names <- unique(paste0(
-        cna_row_data$chrom,
-        "_",
-        vapply(cna_row_data$dna_id, \(x) strsplit(x, "_")[[1]][3], character(1))
-    ))
-    vec_region_chrom <- sub(
-        "^chr",
-        "",
-        vapply(
-            vec_region_names,
-            \(x) strsplit(x, "_")[[1]][1],
-            character(1),
-            USE.NAMES = FALSE
-        ),
-        ignore.case = TRUE
-    )
-
-    use_cna <- if (ncol(variant_matrices$REF) != ncol(mat_cna)) FALSE else TRUE
-    vec_locus_regions <- as.integer(compass_inputs$locus_regions)
+    inputs <- prepare_compass_inputs(obj)
 
     prefix_out <- file.path(
         tempdir(),
@@ -401,98 +344,26 @@ run_compass_inference <- function(
 
     message("2/3 - Executing MCMC Inference (C++ Engine)...")
     res <- run_compass_mcmc(
-        variant_matrices = variant_matrices,
-        locus_regions = vec_locus_regions,
-        region_matrix = mat_cna,
+        variant_matrices = inputs$variant_matrices,
+        locus_regions = inputs$locus_regions,
+        region_matrix = inputs$region_matrix,
         output_prefix = prefix_out,
-        locus_names = vec_locus_names,
-        locus_chromosomes = vec_locus_chrom,
-        region_names = vec_region_names,
-        region_chromosomes = vec_region_chrom,
+        locus_names = inputs$locus_names,
+        locus_chromosomes = inputs$locus_chromosomes,
+        region_names = inputs$region_names,
+        region_chromosomes = inputs$region_chromosomes,
         chains = as.integer(chains),
         chain_length = as.integer(chain_length),
         patient_sex = patient_sex,
-        use_cna = use_cna
+        use_cna = inputs$use_cna
     )
 
     message("3/3 - Updating object with imputed genotypes and clonal labels...")
-
-    mat_imputed <- get_imputed_genotypes(prefix_out = prefix_out)
-    cells_to_keep <- rownames(mat_imputed)
-
-    if (length(cells_to_keep) == 0) {
-        stop("COMPASS filtered all cells (pure doublets).")
-    }
-
-    # 3a. Subsetting MAE to surviving cells
-    obj$mae <- obj$mae[, cells_to_keep, ]
-
-    if (!is.null(obj$seurat_object)) {
-        valid_seurat_cells <- intersect(
-            cells_to_keep,
-            colnames(obj$seurat_object)
-        )
-        obj$seurat_object <- subset(
-            obj$seurat_object,
-            cells = valid_seurat_cells
-        )
-    }
-
-    # 3b. Reconstructing imputed genotype matrix
-    mat_imputed_t <- t(mat_imputed)
-    full_imputed <- matrix(
-        3L,
-        nrow = nrow(obj$mae[["dna_variants"]]),
-        ncol = length(cells_to_keep)
-    )
-    rownames(full_imputed) <- rownames(obj$mae[["dna_variants"]])
-    colnames(full_imputed) <- cells_to_keep
-    # full_imputed[res$targets, ] <- mat_imputed_t
-    full_imputed[target_vars, ] <- mat_imputed_t
-
-    SummarizedExperiment::assay(
-        obj$mae[["dna_variants"]],
-        "compass_imputed"
-    ) <- full_imputed
-
-    # 3c. Clonal Assignment
-    obj$dna_clones_renamed <- NULL
-
-    # mat_imputed_for_clones <- t(full_imputed[res$targets, , drop = FALSE])
-    mat_imputed_for_clones <- t(full_imputed[target_vars, , drop = FALSE])
-
-    if (is.null(obj$variants.filtered)) {
-        target_variants_df <- as.data.frame(
-            SummarizedExperiment::rowData(obj$mae[["dna_variants"]])[
-                target_vars,
-            ]
-        )
-    } else {
-        target_variants_df <- obj$variants.filtered
-    }
-
-    clustering_res <- generate_clonal_labels(
-        ngt_matrix = mat_imputed_for_clones,
-        target_variants_df = target_variants_df,
-        ignore_missing = FALSE
-    )
-
-    obj$dna.clones <- setNames(
-        as.factor(clustering_res$cell_metadata$clonal_cluster_id),
-        clustering_res$cell_metadata$cell_barcode
-    )
-
-    obj$dna_clone_colors <- generate_clone_palette(obj$dna.clones)
-
-    tree_gv_path <- res$tree_dot
-    tree_dot_content <- if (file.exists(tree_gv_path)) {
-        paste(readLines(tree_gv_path, warn = FALSE), collapse = "\n")
-    } else {
-        NULL
-    }
-
-    S4Vectors::metadata(obj$mae)$compass <- list(
-        tree_dot = tree_dot_content
+    apply_compass_results(
+        obj,
+        prefix = prefix_out,
+        target_vars = inputs$target_vars,
+        tree_dot_path = res$tree_dot
     )
 
     return(obj)
