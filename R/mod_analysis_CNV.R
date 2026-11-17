@@ -144,22 +144,6 @@ mod_analysis_CNV_server <- function(id, ScIGMA_data) {
             }
         })
 
-        output$cnv_placeholder <- renderUI({
-            watch("CNV_filtered")
-            if (is.null(ScIGMA_data$cnv_dp_filtered)) {
-                bslib::card(
-                    br(),
-                    fluidRow(h4(
-                        "Please filter amplicons first",
-                        class = "text-muted text-center"
-                    )),
-                    br()
-                )
-            } else {
-                return(NULL)
-            }
-        })
-
         # UI for plot parameters
         observeEvent(
             {

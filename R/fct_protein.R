@@ -28,8 +28,6 @@ normalize_protein_clr <- function(obj) {
 
     S4Vectors::metadata(obj$mae)$protein_normalize_method <- "CLR normalized"
 
-    obj$protein.filtered <- TRUE
-
     return(obj)
 }
 
@@ -64,7 +62,6 @@ normalize_protein_nsp <- function(obj) {
     
     SummarizedExperiment::assay(obj$mae[["proteins"]], "normalized") <- norm_prot
     S4Vectors::metadata(obj$mae)$protein_normalize_method <- "NSP normalized"
-    obj$protein.filtered <- TRUE
     
     return(obj)
 }
@@ -90,7 +87,6 @@ normalize_protein_asinh <- function(obj, cofactor = 5) {
     
     SummarizedExperiment::assay(obj$mae[["proteins"]], "normalized") <- norm_prot
     S4Vectors::metadata(obj$mae)$protein_normalize_method <- "asinh normalized"
-    obj$protein.filtered <- TRUE
     
     return(obj)
 }
@@ -191,191 +187,9 @@ normalize_protein_dsb <- function(obj, min_bg_counts = 10, max_bg_counts = 500) 
     
     SummarizedExperiment::assay(obj$mae[["proteins"]], "normalized") <- norm_prot
     S4Vectors::metadata(obj$mae)$protein_normalize_method <- "DSB normalized"
-    obj$protein.filtered <- TRUE
     
     return(obj)
 }
-
-#' Normalize Protein Data using Linear Regression (with Jitter & Scaling)
-#'
-#' @description
-#' Corrects protein expression by regressing out the effect of library size.
-#' It includes options for jittering (to handle discrete zero-inflation) and
-#' scaling (to compress the dynamic range or standardize variance).
-#'
-#' @param raw_matrix Numeric matrix (Cells x Proteins).
-#' @param use_log Logical. If TRUE (recommended), performs regression on log(x+1).
-#' @param add_mean Logical. If TRUE, adds the original mean back to residuals
-#' to preserve the biological baseline.
-#' @param jitter Numeric. The standard deviation of Gaussian noise added to raw counts.
-#' @param scale Numeric or NULL. The factor by which the corrected counts are divided.
-#' If NULL, the algorithm estimates it using the global standard deviation of the
-#' corrected data (robust estimation of distribution spread).
-#'
-#' @return A numeric matrix of normalized (and optionally scaled) values.
-#' @noRd
-normalize_linear_regression <- function(raw_matrix,
-                                        use_log = TRUE,
-                                        add_mean = TRUE,
-                                        jitter = 0,
-                                        scale = 1,
-                                        seed = 42) {
-    if (!is.matrix(raw_matrix)) raw_matrix <- as.matrix(raw_matrix)
-
-    if (jitter > 0) {
-        if (!is.null(seed)) {
-            if (exists(".Random.seed", envir = .GlobalEnv, inherits = FALSE)) {
-                old_seed <- get(".Random.seed", envir = .GlobalEnv, inherits = FALSE)
-                on.exit(assign(".Random.seed", old_seed, envir = .GlobalEnv), add = TRUE)
-            } else {
-                on.exit(rm(list = ".Random.seed", envir = .GlobalEnv), add = TRUE)
-            }
-            # set.seed(seed)
-        }
-        noise <- matrix(rnorm(length(raw_matrix), 0, jitter), nrow = nrow(raw_matrix))
-        raw_matrix <- raw_matrix + noise
-        raw_matrix[raw_matrix < 0] <- 0 # Clip negatives
-    }
-
-    # 3. Calculate Library Size (CRITIQUE: colSums car les cellules sont en colonnes)
-    library_size <- colSums(raw_matrix)
-
-    # 4. Transform for Regression
-    if (use_log) {
-        work_mat <- log1p(raw_matrix)
-        work_lib_size <- log1p(library_size)
-    } else {
-        work_mat <- raw_matrix
-        work_lib_size <- library_size
-    }
-
-    norm_mat <- apply(work_mat, 1, function(protein_counts) {
-        if (var(protein_counts) == 0) {
-            return(protein_counts)
-        }
-
-        fit <- lm(protein_counts ~ work_lib_size)
-        resid <- residuals(fit)
-
-        if (add_mean) {
-            return(resid + mean(protein_counts, na.rm = TRUE))
-        } else {
-            return(resid)
-        }
-    })
-
-    norm_mat <- t(norm_mat)
-    rownames(norm_mat) <- rownames(raw_matrix)
-    colnames(norm_mat) <- colnames(raw_matrix)
-
-    # 6. Apply Scaling
-    final_scale <- scale
-    if (is.null(final_scale)) {
-        message("Estimating scale factor from data distribution...")
-        final_scale <- sd(norm_mat, na.rm = TRUE)
-    }
-
-    if (final_scale == 0) final_scale <- 1
-
-    return(norm_mat / final_scale)
-}
-
-
-#' Run UMAP on Protein Expression Data
-#'
-#' @description
-#' Performs Uniform Manifold Approximation and Projection (UMAP) on an expression matrix.
-#' Optimized for single-cell protein data using the 'uwot' implementation (C++).
-#' It is strongly recommended to use normalized data (e.g., CLR or NSP/Arcsinh) as input.
-#'
-#' @param expression_matrix Numeric matrix or data.frame (Cells x Features).
-#' Rows should represent cells and columns should represent protein markers.
-#' @param n_neighbors Integer. The size of the local neighborhood (default: 30).
-#' Larger values (30-50) preserve more global structure (trajectories), while smaller
-#' values (5-15) focus on local clusters.
-#' @param min_dist Numeric. The effective minimum distance between embedded points (default: 0.3).
-#' Controls how tightly points are packed.
-#' @param n_components Integer. The dimension of the space to embed into (default: 2).
-#' @param metric Character. The distance metric to use (default: "cosine").
-#' "cosine" is often superior to "euclidean" for high-dimensional cytometry data.
-#' @param seed Integer. Random seed for reproducibility.
-#' @param n_threads Integer or NULL. Number of threads for parallel processing.
-#' If NULL, uses all available cores minus one.
-#'
-#' @return A matrix of UMAP coordinates (Cells x n_components) with row names
-#' matching the input matrix. Column names are "UMAP_1", "UMAP_2", etc.
-#'
-#' @noRd
-#'
-#' @examples
-#' # 1. Normalize data first (Crucial!)
-#' norm_mat <- normalize_protein_nsp(raw_counts, scale = 5)
-#'
-#' # 2. Run UMAP
-#' umap_coords <- run_umap_protein(norm_mat, n_neighbors = 30, min_dist = 0.3)
-#'
-#' # 3. Merge with data for plotting
-#' plot_data <- cbind(as.data.frame(umap_coords), as.data.frame(norm_mat))
-#'
-run_umap_protein <- function(expression_matrix,
-                            n_neighbors = 30,
-                            min_dist = 0.3,
-                            n_components = 2,
-                            metric = "cosine",
-                            seed = 42,
-                            n_threads = NULL) {
-    # 1. Dependency Check
-    if (!requireNamespace("uwot", quietly = TRUE)) {
-        stop("Error: Package 'uwot' is required. Please install it with install.packages('uwot').")
-    }
-
-    # 2. Input Validation
-    if (!is.matrix(expression_matrix) && !is.data.frame(expression_matrix)) {
-        stop("Error: 'expression_matrix' must be a matrix or data.frame.")
-    }
-
-    mat <- as.matrix(expression_matrix)
-
-    if (!is.numeric(mat)) {
-        stop("Error: Input matrix must contain numeric values.")
-    }
-
-    # Scientific sanity check: Raw counts?
-    # If max value > 100, it's likely raw counts. UMAP on raw counts is essentially
-    # a "Library Size Map". We issue a warning.
-    if (max(mat, na.rm = TRUE) > 100) {
-        warning("Warning: Input values seem high (>100). Are you running UMAP on RAW counts?
-            It is strongly recommended to use normalized data (CLR or NSP/Arcsinh)
-            to avoid clustering based purely on sequencing depth.")
-    }
-
-    message(sprintf("Running UMAP on %d cells and %d features...", nrow(mat), ncol(mat)))
-
-    # 3. Setup Parallelism
-    if (is.null(n_threads)) {
-        # Conservative default: All cores - 1
-        n_threads <- max(1, parallel::detectCores() - 1)
-    }
-
-    # 4. Execution (uwot)
-
-    umap_result <- uwot::umap(
-        X = mat,
-        n_neighbors = n_neighbors,
-        min_dist = min_dist,
-        n_components = n_components,
-        metric = metric,
-        n_threads = n_threads,
-        ret_model = FALSE # We only want coordinates here
-    )
-
-    # 5. Formatting Output
-    colnames(umap_result) <- paste0("UMAP_", seq_len(n_components))
-    rownames(umap_result) <- rownames(mat)
-
-    return(umap_result)
-}
-
 
 #' Comprehensive UMAP Evaluation Suite (True Ground Truth)
 #' Computes Exact Trustworthiness, Continuity (Venna & Kaski) and Spearman topology

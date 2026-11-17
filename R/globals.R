@@ -7,8 +7,8 @@ utils::globalVariables(c(
     "clone_id", "colocated_variants", "compass_region", "consequence_terms", "desc",
     "dna_id", "extracted_p", "gene", "gene_biotype", "gene_function", "gene_id",
     "gene_symbol", "group", "group_by", "h5ls", "hgvsc", "hgvsp", "if_else", "input",
-    "is_valid", "mapIds", "mergeByOverlaps", "n", "n_cells", "n_variants", "name",
-    "org.Hs.eg.db", "original_variant", "otype", "percent", "protein", "ptn_expression",
+    "is_valid", "n", "n_cells", "n_variants", "name",
+    "original_variant", "otype", "percent", "protein", "ptn_expression",
     "rename", "seqnames", "signature_string", "start_pos", "summarise",
     "transcript_consequences", "transcript_id", "umap_1", "umap_2", "ungroup",
     "variant_id", "variant_type", "where"

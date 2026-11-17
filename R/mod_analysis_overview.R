@@ -8,6 +8,7 @@
 #'
 #' @importFrom shiny NS tagList
 #' @import waiter
+#' @import shinybusy
 mod_analysis_overview_ui <- function(id) {
     ns <- NS(id)
     ## Add a spinner
@@ -93,47 +94,26 @@ mod_analysis_overview_server <- function(id, ScIGMA_data) {
                 color = "rgba(255, 255, 255, 0.5)" # Fond blanc semi-transparent (pas de bloc blanc opaque)
             )
             w$show()
-            if (file.exists(filePath)) {
-                if (file.info(filePath)$isdir) {
-                    ScIGMA_data <- tryCatch(
-                        ScIGMA_profile(
-                            "1. Load data (Directory)",
-                            {
-                                loadH5_HDF5_biocond(
-                                    filepath = filePath,
-                                    sample_name = sampleName,
-                                    omic_type = fileType
-                                )
-                            },
-                            filepath = filePath
-                        ),
-                        error = function(e) {
-                            message("Failed during loadH5")
-                            stop(e$message)
-                        }
-                    )
-                } else {
-                    temp_scigma_obj <- tryCatch(
-                        ScIGMA_profile(
-                            "1. Load data (File)",
-                            {
-                                loadH5_HDF5_biocond(
-                                    filepath = filePath,
-                                    sample_name = sampleName,
-                                    omic_type = fileType
-                                )
-                            },
-                            filepath = filePath
-                        ),
-                        error = function(e) {
-                            message("Failed during loadH5")
-                            stop(e$message)
-                        }
-                    )
-                }
-            } else {
-                stop("File or folder path doesn't exists\n")
+            if (!file.exists(filePath)) {
+                stop("File path doesn't exist\n")
             }
+            temp_scigma_obj <- tryCatch(
+                ScIGMA_profile(
+                    "1. Load data (File)",
+                    {
+                        loadH5_HDF5_biocond(
+                            filepath = filePath,
+                            sample_name = sampleName,
+                            omic_type = fileType
+                        )
+                    },
+                    filepath = filePath
+                ),
+                error = function(e) {
+                    message("Failed during loadH5")
+                    stop(e$message)
+                }
+            )
             ScIGMA_data$mae <- temp_scigma_obj$mae
             ScIGMA_data$mae_raw <- temp_scigma_obj$mae
             ScIGMA_data$filetype <- temp_scigma_obj$filetype
@@ -181,7 +161,6 @@ mod_analysis_overview_server <- function(id, ScIGMA_data) {
             } else if (!("proteins" %in% names(ScIGMA_data$mae))) {
                 "No Protein data"
             } else {
-                ScIGMA_object$protein.filtered <- TRUE
                 nrow(ScIGMA_data$mae[["proteins"]])
             }
 
@@ -378,7 +357,6 @@ mod_analysis_overview_server <- function(id, ScIGMA_data) {
                 {
                     filter_and_annotate_variants(
                         obj = ScIGMA_data,
-                        paths = get_config_paths(), # Safely access config paths
                         min_dp = overview_preprocess_minDp,
                         min_gq = overview_preprocess_minGq,
                         vaf_ref = overview_preprocess_vafRef,
@@ -480,11 +458,6 @@ mod_analysis_overview_server <- function(id, ScIGMA_data) {
                     )
                 )
             }
-        })
-
-        # Run COMPASS
-        observeEvent(input$compass_bttn, {
-            req(ScIGMA_data$mae)
         })
     })
 }

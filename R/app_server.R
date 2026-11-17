@@ -24,7 +24,6 @@ app_server <- function(input, output, session) {
     # --------------------------------------------------------------- #
     # Initialize watchers
     init(
-        "initApp",
         "dataLoaded",
         "dnaVariant_filtered",
         "dnaVariant_selected",
@@ -36,7 +35,6 @@ app_server <- function(input, output, session) {
         "umap_computed",
         "dna_clones_renamed",
         "compass_completed",
-        "multiomics_annotated",
         "clusters_computed",
         "gating_updated",
         "protein_normalized"

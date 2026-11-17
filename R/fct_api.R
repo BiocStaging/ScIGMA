@@ -188,7 +188,6 @@ fetch_clinical_vep_annotations <- function(
 #' Filter variants and fetch annotations
 #'
 #' @param obj ScIGMA_object instance.
-#' @param paths List of API paths for fetch_variants_batch_fields.
 #' @param min_dp Integer. Minimum depth.
 #' @param min_gq Integer. Minimum genotype quality.
 #' @param vaf_ref Numeric. Maximum VAF for reference call.
@@ -196,20 +195,17 @@ fetch_clinical_vep_annotations <- function(
 #' @param vaf_het Numeric. Maximum VAF for heterozygous call.
 #' @param min_cell_pt Numeric. Minimum percentage of cells covering a variant.
 #' @param min_mut_cell_pt Numeric. Minimum percentage of mutated cells.
-#' @param batch_size Integer. Batch size for API calls.
 #' @return Filtered and annotated ScIGMA_object.
 #' @noRd
 filter_and_annotate_variants <- function(
     obj,
-    paths,
     min_dp = 10,
     min_gq = 30,
     vaf_ref = 5,
     vaf_hom = 95,
     vaf_het = 30,
     min_cell_pt = 10,
-    min_mut_cell_pt = 10,
-    batch_size = 300
+    min_mut_cell_pt = 10
 ) {
     # 1. Pipeline execution: Filtering
     obj <- filter_variant_ScIGMA_mae(

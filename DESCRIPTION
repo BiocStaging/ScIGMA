@@ -74,7 +74,6 @@ Imports:
     tidyr,
     tools,
     utils,
-    uwot,
     viridis,
     viridisLite,
     waiter,

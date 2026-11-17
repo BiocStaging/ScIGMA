@@ -1,7 +1,7 @@
 #' @importFrom R6 R6Class
 #' @importFrom MultiAssayExperiment MultiAssayExperiment
 #' @importFrom DelayedArray DelayedArray realize
-#' @importFrom HDF5Array setHDF5DumpDir setHDF5DumpFile
+#' @importFrom methods show
 #' @keywords internal
 #' @noRd
 ScIGMA_object <- R6::R6Class(
@@ -13,7 +13,6 @@ ScIGMA_object <- R6::R6Class(
         filetype = NULL,
         dna.clones = NULL,
         dna_clones_renamed = NULL,
-        protein.filtered = NULL,
         variants.filtered = NULL,
         ploidy.mtx = NULL,
         is_cnv_filtered = FALSE,
@@ -22,7 +21,6 @@ ScIGMA_object <- R6::R6Class(
         protein_gating_tree = list(),
         umaps = list(),
         cnv.active.clones = NULL,
-        protein.gating_tree = NULL,
         dna.clones_pre_compass = NULL,
         dna_clone_colors = NULL,
         protein_gates = NULL,
@@ -86,7 +84,6 @@ ScIGMA_object <- R6::R6Class(
 
             self$dna.clones <- NULL
             self$dna_clones_renamed <- NULL
-            self$protein.filtered <- NULL
             self$variants.filtered <- NULL
             self$ploidy.mtx <- NULL
             self$cnv_dp_filtered <- NULL
@@ -95,7 +92,6 @@ ScIGMA_object <- R6::R6Class(
             self$protein_gating_tree <- list()
             self$umaps <- list()
             self$cnv.active.clones <- NULL
-            self$protein.gating_tree <- NULL
             self$dna.clones_pre_compass <- NULL
             self$dna_clone_colors <- NULL
             self$protein_gates <- NULL
@@ -108,21 +104,6 @@ ScIGMA_object <- R6::R6Class(
                 }
                 S4Vectors::metadata(self$mae) <- saved_metadata
             }
-            invisible(self)
-        },
-        realize_all = function(dir,
-                                file = "scigma_store.h5",
-                                chunkdim = NULL,
-                                level = 6) {
-            if (is.null(self$mae)) stop("No MAE object to realize.")
-            HDF5Array::setHDF5DumpDir(dir)
-            HDF5Array::setHDF5DumpFile(file)
-
-            self$mae <- S4Vectors::endoapply(
-                self$mae,
-                DelayedArray::realize
-            )
-            self$backing_files$realized <- file.path(dir, file)
             invisible(self)
         }
     )
