@@ -174,3 +174,50 @@ filter_test_object <- function(data, backing = c("memory", "hdf5")) {
     )
     ScIGMA_object$new(mae = mae)
 }
+
+# A raw object for the variant pre-selection: 8 variants on 3 amplicons (NRAS,
+# TP53, and one without gene) with genotypes of known prevalence.
+#   chr1:100:A/G   genotyped in 20 cells, mutated in 10
+#   chr1:100:A/T   genotyped in 10 cells, mutated in 2
+#   chr1:130:C/    never genotyped
+#   others         genotyped in 20 cells, mutated in 0
+selection_test_object <- function(n_cells = 20) {
+    cells <- paste0("cell", seq_len(n_cells))
+    ids <- c(
+        "chr1:100:A/G", "chr1:100:A/T", "chr1:130:C/", "chr1:160:G/C",
+        "chr2:500:C/T", "chr2:520:G/A", "chr2:560:T/C", "chr3:10:G/A"
+    )
+    gt <- matrix(0L, nrow = length(ids), ncol = n_cells, dimnames = list(ids, cells))
+    gt["chr1:100:A/G", 1:10] <- 1L
+    gt["chr1:100:A/T", ] <- 3L
+    gt["chr1:100:A/T", 1:10] <- 0L
+    gt["chr1:100:A/T", 1:2] <- 2L
+    gt["chr1:130:C/", ] <- 3L
+
+    variants <- SingleCellExperiment::SingleCellExperiment(
+        assays = list(gt = gt),
+        rowData = S4Vectors::DataFrame(
+            amplicon = c(rep("A_NRAS_1", 4), rep("A_TP53_1", 3), "A_ORPHAN_1"),
+            chrom = c("1", "1", "1", "1", "2", "2", "2", "3"),
+            pos = c(100, 100, 130, 160, 500, 520, 560, 10),
+            row.names = ids
+        )
+    )
+    amplicon_ids <- c("A_NRAS_1", "A_TP53_1", "A_ORPHAN_1")
+    amplicons <- SummarizedExperiment::SummarizedExperiment(
+        assays = list(counts = matrix(10L, 3, n_cells, dimnames = list(amplicon_ids, cells))),
+        rowData = S4Vectors::DataFrame(
+            dna_id = amplicon_ids,
+            chrom = c("1", "2", "3"),
+            start_pos = c(90, 490, 1),
+            end_pos = c(200, 600, 20),
+            symbol = c("NRAS", "TP53", "Unknown"),
+            row.names = amplicon_ids
+        )
+    )
+    mae <- MultiAssayExperiment::MultiAssayExperiment(
+        experiments = list(dna_variants = variants, amplicons = amplicons),
+        colData = S4Vectors::DataFrame(row.names = cells)
+    )
+    ScIGMA_object$new(mae = mae, mae_raw = mae)
+}

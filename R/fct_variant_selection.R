@@ -271,3 +271,24 @@ parse_variant_whitelist <- function(lines, variant_table) {
         n_tokens = length(tokens)
     )
 }
+
+#' Table shown to the user to search and select variants
+#'
+#' @param variant_table Data frame from [variant_selection_table()].
+#' @param prevalence `NULL` or the data frame from
+#'   [compute_raw_variant_prevalence()]: its columns are added when present.
+#' @return A data frame, in the order of `variant_table`.
+#' @noRd
+variant_selection_display_table <- function(variant_table, prevalence = NULL) {
+    display <- variant_table[
+        ,
+        c("variant_id", "gene", "chrom", "pos", "ref", "alt", "amplicon")
+    ]
+    if (!is.null(prevalence)) {
+        matched <- match(display$variant_id, prevalence$variant_id)
+        display$n_genotyped <- prevalence$n_genotyped[matched]
+        display$n_mutated <- prevalence$n_mutated[matched]
+        display$pct_mutated <- round(prevalence$pct_mutated[matched], 2)
+    }
+    display
+}

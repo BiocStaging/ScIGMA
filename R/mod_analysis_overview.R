@@ -80,6 +80,12 @@ mod_analysis_overview_server <- function(id, ScIGMA_data) {
             init_number_dna_variant = NULL
         )
 
+        # Optional pre-selection of the variants, before the filtering
+        variant_selection <- mod_variant_selection_server(
+            "variant_selection",
+            ScIGMA_data
+        )
+
         # Load data
         observeEvent(input$file_process, {
             filePath <- input$file_h5file$datapath
@@ -212,6 +218,7 @@ mod_analysis_overview_server <- function(id, ScIGMA_data) {
 
 
                 tagList(
+                    mod_variant_selection_ui(ns("variant_selection")),
                     fluidRow(
                         h5("Filter Cells and DNA variants:"),
                         div(
@@ -317,6 +324,8 @@ mod_analysis_overview_server <- function(id, ScIGMA_data) {
             overview_preprocess_vafRef <- input$overview_preprocess_vafRef
             overview_preprocess_vafHom <- input$overview_preprocess_vafHom
             overview_preprocess_vafHet <- input$overview_preprocess_vafHet
+            chosen_variants <- variant_selection$ids()
+            keep_chosen_variants <- variant_selection$keep_selected()
 
 
             req(overview_preprocess_minCellPt)
@@ -361,7 +370,13 @@ mod_analysis_overview_server <- function(id, ScIGMA_data) {
                         vaf_hom = overview_preprocess_vafHom,
                         vaf_het = overview_preprocess_vafHet,
                         min_cell_pt = overview_preprocess_minCellPt,
-                        min_mut_cell_pt = overview_preprocess_minMutCellPt
+                        min_mut_cell_pt = overview_preprocess_minMutCellPt,
+                        variants = if (length(chosen_variants) > 0L) {
+                            chosen_variants
+                        } else {
+                            NULL
+                        },
+                        keep_selected = keep_chosen_variants
                     )
 
                     # Update Global R6 Reference
@@ -426,7 +441,29 @@ mod_analysis_overview_server <- function(id, ScIGMA_data) {
                 initial_cells <- ncol(ScIGMA_data$mae_raw[["dna_variants"]])
                 initial_variants <- nrow(ScIGMA_data$mae_raw[["dna_variants"]])
 
+                preselection <- S4Vectors::metadata(
+                    ScIGMA_data$mae
+                )$variant_preselection
+
                 tagList(
+                    if (!is.null(preselection)) {
+                        fluidRow(div(
+                            class = "alert alert-info py-2",
+                            sprintf(
+                                paste(
+                                    "Variant pre-selection: %d variants chosen, %d kept%s.",
+                                    "The cells were filtered on these variants only."
+                                ),
+                                preselection$n_selected,
+                                preselection$n_kept,
+                                if (isTRUE(preselection$keep_selected)) {
+                                    " (all chosen variants are kept)"
+                                } else {
+                                    ""
+                                }
+                            )
+                        ))
+                    },
                     fluidRow(
                         h5("DNA variant filtering results:"),
                         column(
