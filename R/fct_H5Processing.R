@@ -35,11 +35,35 @@
 .h5read_char <- function(filepath, path, default = character()) {
     out <- tryCatch(
         {
-            v <- rhdf5::h5read(filepath, path)
-            if (is.null(v)) default else as.character(v)
+            # 64-bit integers are read as doubles (exact up to 2^53): rhdf5
+            # converts them to 32-bit integers by default, which turns every
+            # value >= 2^31 into NA with a warning.
+            v <- rhdf5::h5read(filepath, path, bit64conversion = "double")
+            if (is.null(v)) default else .as_character_exact(v)
         },
         error = function(e) default
     )
+    out
+}
+
+
+#' Convert to character without scientific notation for whole numbers
+#'
+#' `as.character(100000)` is `"1e+05"`: identifiers and positions stored as
+#' 64-bit integers, which are now read as doubles, must keep their digits.
+#' Integers, strings and factors are converted as before.
+#'
+#' @param v Atomic vector or factor.
+#' @return A character vector.
+#' @noRd
+.as_character_exact <- function(v) {
+    out <- as.character(v)
+    if (is.double(v)) {
+        whole <- !is.na(v) & is.finite(v) & v == trunc(v)
+        if (any(whole)) {
+            out[whole] <- format(v[whole], scientific = FALSE, trim = TRUE)
+        }
+    }
     out
 }
 
@@ -101,30 +125,84 @@
             HDF5Array::HDF5Array(filepath, path)
         },
         error = function(e) {
-            message(
-                "Error accessing dataset: ",
+            .h5_read_in_memory(filepath, path, reason = conditionMessage(e))
+        }
+    )
+}
+
+
+#' Read a matrix that HDF5Array cannot read lazily
+#'
+#' @description
+#' Used when `HDF5Array::HDF5Array()` rejects the HDF5 type of a dataset, which
+#' happens for booleans written by h5py (HDF5 enumerations, FALSE/TRUE): the
+#' dataset is read into memory with rhdf5. Booleans become a logical matrix;
+#' other types keep the type given by rhdf5 (64-bit integers as doubles).
+#'
+#' @param filepath Path to the HDF5 file.
+#' @param path Path of the dataset inside the file.
+#' @param reason Message of the error of `HDF5Array::HDF5Array()`.
+#' @return A `DelayedArray` wrapping the in-memory matrix.
+#' @noRd
+.h5_read_in_memory <- function(filepath, path, reason) {
+    size_label <- tryCatch(
+        {
+            listing <- rhdf5::h5ls(filepath, datasetinfo = TRUE)
+            full_path <- gsub("//", "/", paste0(listing$group, "/", listing$name))
+            dims <- as.numeric(strsplit(listing$dim[full_path == path], " x ")[[1]])
+            sprintf("about %.0f MB", prod(dims) * 4 / 1024^2)
+        },
+        error = function(e) "size unknown"
+    )
+    message(
+        "[ScIGMA] ",
+        path,
+        " is stored in an HDF5 type that HDF5Array cannot read lazily (",
+        sub("\\. .*$", "", gsub("\\s+", " ", reason)), # first sentence only
+        "): reading it into memory with rhdf5 (",
+        size_label,
+        ")."
+    )
+    tryCatch(
+        {
+            h5 <- rhdf5::h5read(filepath, path, bit64conversion = "double")
+            dims <- dim(h5)
+            if (is.null(dims) || length(dims) != 2L) {
+                stop("expected a matrix, got ", length(dims), " dimension(s)")
+            }
+            if (is.factor(h5)) {
+                # HDF5 boolean (enumeration): rhdf5 returns a factor
+                labels <- tolower(levels(h5))
+                true_labels <- c("true", "t", "1", "yes")
+                false_labels <- c("false", "f", "0", "no")
+                unknown <- setdiff(labels, c(true_labels, false_labels))
+                if (length(unknown) > 0L) {
+                    stop(
+                        "unrecognised enumeration labels: ",
+                        paste(unknown, collapse = ", ")
+                    )
+                }
+                h5 <- (labels %in% true_labels)[as.integer(h5)]
+                dim(h5) <- dims
+            }
+            if (anyNA(h5)) {
+                warning(
+                    path,
+                    ": ",
+                    sum(is.na(h5)),
+                    " missing value(s) after reading with rhdf5.",
+                    call. = FALSE
+                )
+            }
+            DelayedArray::DelayedArray(h5)
+        },
+        error = function(e) {
+            stop(
+                "Failed to read dataset: ",
                 path,
                 "\n",
                 conditionMessage(e),
-                "\n",
-                "Trying another method ,\nThis may be longer ..."
-            )
-            tryCatch(
-                {
-                    h5 <- rhdf5::h5read(filepath, path)
-                    # Matrix transformed to a vector, we need to restore dimensions
-                    tmp <- as.logical(h5)
-                    dim(tmp) <- dim(h5)
-                    DelayedArray::DelayedArray(tmp)
-                },
-                error = function(e) {
-                    stop(
-                        "Failed to read dataset: ",
-                        path,
-                        "\n",
-                        conditionMessage(e)
-                    )
-                }
+                call. = FALSE
             )
         }
     )
@@ -161,7 +239,12 @@
     # Read each dataset and return a named list
     out <- setNames(
         lapply(ds$name, function(nm) {
-            val <- rhdf5::h5read(file, paste0(group_path, "/", nm))
+            # 64-bit integers as doubles: n_bases_* counters exceed 2^31
+            val <- rhdf5::h5read(
+                file,
+                paste0(group_path, "/", nm),
+                bit64conversion = "double"
+            )
             if (length(val) == 1L) {
                 val <- as.vector(val)
             }
