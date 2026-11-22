@@ -343,7 +343,8 @@ mod_analysis_CNV_server <- function(id, ScIGMA_data) {
                         obj = ScIGMA_data,
                         selected_variants_df = ScIGMA_data$variants.filtered,
                         heatmap_include_all_samples = FALSE,
-                        use_imputed = TRUE
+                        use_imputed = TRUE,
+                        show_origin = FALSE # only the clones are used here
                     )
                     active_clones <- ht_res$clones
                 } else {

@@ -416,6 +416,15 @@ generate_clonal_labels <- function(
 #'   under a separate "missing" split. If FALSE, only samples with complete,
 #'   unfiltered genotype data for the selected variants are included, and the
 #'   "small" cluster is also excluded from the final heatmap.
+#' @param use_imputed A logical value (default: FALSE). Draw the genotypes that
+#'   COMPASS inferred (every singlet gets the genotype of its node in the tree)
+#'   instead of the native calls.
+#' @param show_origin A logical value (default: TRUE). With `use_imputed`, show
+#'   where each genotype comes from (see `summarise_genotype_origin()`): the colour
+#'   is the genotype, lighter when imputed and darker when COMPASS contradicts a
+#'   usable native call, with strips for the share of native calls of each cell and
+#'   of each variant and, for each clone, in its title; inside a clone the cells run
+#'   from the most native to the least native. `FALSE` draws the genotypes alone.
 #'
 #' @return A list with two elements:
 #'   \itemize{
@@ -450,7 +459,8 @@ generate_dna_variant_heatmap <- function(
     selected_variants_df,
     min_prop_cluster = 0.01,
     heatmap_include_all_samples = TRUE,
-    use_imputed = FALSE
+    use_imputed = FALSE,
+    show_origin = TRUE
 ) {
     target_variants <- selected_variants_df$variant_id
 
@@ -488,6 +498,12 @@ generate_dna_variant_heatmap <- function(
 
     gt <- t(as.matrix(gt_full[short_variants, , drop = FALSE]))
     msk <- t(as.matrix(msk_full[short_variants, , drop = FALSE])) != 0
+
+    # Where each COMPASS genotype comes from, cells x variants (looked up by name)
+    origin_mtx <- NULL
+    if (isTRUE(use_imputed) && isTRUE(show_origin)) {
+        origin_mtx <- t(get_genotype_origin(obj, variants = short_variants))
+    }
 
     colnames(gt) <- short_variants
     colnames(msk) <- short_variants
@@ -563,13 +579,23 @@ generate_dna_variant_heatmap <- function(
         clustered_samples <- obj$dna_clones_renamed[valid_cells]
     }
     ### Reorder
+    if (is.null(origin_mtx)) {
+        sorted_clusters <- sort(clustered_samples)
+    } else {
+        # Inside a clone the cells run from the most native to the least native
+        pct_native <- origin_pct_native(origin_mtx[names(clustered_samples), , drop = FALSE])
+        pct_native[is.na(pct_native)] <- -1
+        sorted_clusters <- clustered_samples[order(
+            as.integer(clustered_samples),
+            -pct_native,
+            names(clustered_samples)
+        )]
+    }
     tmp_heamtap_matrix_filtered_noMissing_ordered <- tmp_heamtap_matrix_filtered_noMissing[
-        names(sort(clustered_samples)),
+        names(sorted_clusters),
         ,
         drop = FALSE
     ]
-
-    sorted_clusters <- sort(clustered_samples)
     desired_levels <- levels(sorted_clusters)
 
     # rbind with samples with missing info
@@ -607,10 +633,31 @@ generate_dna_variant_heatmap <- function(
             levels = final_levels
         )
     }
-    # plot heatmap
-    dna_variant_colorPalette <- setNames(
-        c("#E9E8EC", "#BAB7D0", "#3C2692"),
-        nm = c("0", "1", "2")
+    # What is drawn: the genotypes, with their origin after COMPASS (the hue is the
+    # genotype, the lightness the origin)
+    origin_final <- NULL
+    if (!is.null(origin_mtx)) {
+        origin_final <- origin_mtx[
+            rownames(tmp_heamtap_matrix_filtered_complete_ordered),
+            colnames(tmp_heamtap_matrix_filtered_complete_ordered),
+            drop = FALSE
+        ]
+    }
+    legend_title <- if (!isTRUE(use_imputed)) {
+        "Genotype\nnative calls"
+    } else if (is.null(origin_final)) {
+        "Genotype"
+    } else {
+        sprintf(
+            "Genotype\nCOMPASS: %.0f%% native",
+            100 * sum(origin_final == genotype_origin_levels[["native"]]) /
+                max(1L, sum(origin_final > genotype_origin_levels[["not inferred"]]))
+        )
+    }
+    encoding <- heatmap_genotype_encoding(
+        tmp_heamtap_matrix_filtered_complete_ordered,
+        origin_final,
+        title = legend_title
     )
 
     heatmap_true_levels <- levels(clustered_samples)[
@@ -649,10 +696,30 @@ generate_dna_variant_heatmap <- function(
         "   \n",
         selected_variants_df$cdna[idx_colnames]
     )
+    ## Strips of the share of native calls, and the share of each clone in its title
+    origin_strips <- list(right = NULL, top = NULL)
+    row_titles <- NULL
+    if (!is.null(origin_final)) {
+        origin_strips <- heatmap_origin_annotations(origin_final)
+        split_levels <- levels(droplevels(heatmap_split_vector))
+        row_titles <- vapply(split_levels, function(level) {
+            block <- origin_final[heatmap_split_vector == level, , drop = FALSE]
+            calls <- sum(block > genotype_origin_levels[["not inferred"]])
+            if (calls == 0L) {
+                return(level)
+            }
+            sprintf(
+                "%s\n%.0f%% native",
+                level,
+                100 * sum(block == genotype_origin_levels[["native"]]) / calls
+            )
+        }, character(1))
+    }
     ## Heatmap
     heatmap <- ComplexHeatmap::Heatmap(
-        tmp_heamtap_matrix_filtered_complete_ordered,
+        encoding$matrix,
         row_order = rownames(tmp_heamtap_matrix_filtered_complete_ordered),
+        row_title = if (is.null(row_titles)) character(0) else row_titles,
         row_title_rot = 0,
         column_names_rot = 45,
         row_split = heatmap_split_vector,
@@ -663,15 +730,12 @@ generate_dna_variant_heatmap <- function(
         cluster_rows = FALSE,
         show_row_names = FALSE,
         na_col = "black",
-        col = dna_variant_colorPalette,
+        col = encoding$col,
         show_heatmap_legend = TRUE,
         left_annotation = dna_variant_annotation,
-        heatmap_legend_param = list(
-            title = "Genotype",
-            at = c("0", "1", "2"),
-            labels = c("WT", "HET", "HOM"),
-            grid_height = grid::unit(4, "cm")
-        )
+        right_annotation = origin_strips$right,
+        top_annotation = origin_strips$top,
+        heatmap_legend_param = encoding$legend
     )
     return(list(
         "heatmap" = heatmap,

@@ -43,7 +43,7 @@ mod_analysis_DNA_ui <- function(id) {
                             br(),
                             fluidRow(
                                 column(
-                                    4,
+                                    3,
                                     div(
                                         shinyWidgets::materialSwitch(
                                             inputId = ns(
@@ -57,7 +57,7 @@ mod_analysis_DNA_ui <- function(id) {
                                     )
                                 ),
                                 column(
-                                    4,
+                                    3,
                                     div(
                                         shinyWidgets::materialSwitch(
                                             inputId = ns(
@@ -72,11 +72,25 @@ mod_analysis_DNA_ui <- function(id) {
                                     )
                                 ),
                                 column(
-                                    4,
+                                    3,
                                     div(
-                                        actionButton(
+                                        shinyWidgets::materialSwitch(
+                                            inputId = ns(
+                                                "heatmap_show_origin"
+                                            ),
+                                            label = "Show genotype origin (native / imputed) ?",
+                                            value = TRUE,
+                                            status = "success"
+                                        ),
+                                        align = "left"
+                                    )
+                                ),
+                                column(
+                                    3,
+                                    div(
+                                        shiny::downloadButton(
                                             ns("btn_dna_variant_download"),
-                                            "Download plot",
+                                            "Download plot (.pdf)",
                                             class = "btn-primary"
                                         ),
                                         align = "center"
@@ -84,6 +98,10 @@ mod_analysis_DNA_ui <- function(id) {
                                 )
                             )
                         )
+                    ),
+                    accordion_panel(
+                        "Genotype provenance",
+                        uiOutput(ns("provenance_ui"))
                     ),
                     accordion_panel(
                         "Rename clusters",
@@ -227,6 +245,9 @@ mod_analysis_DNA_server <- function(id, ScIGMA_data) {
         ns <- session$ns
 
         compass_tree_visible <- shiny::reactiveVal(FALSE)
+
+        # The heatmap on screen, for its download
+        current_heatmap <- shiny::reactiveVal(NULL)
 
         bslib::nav_hide(id = "dna_tabs", target = "compass_tab")
 
@@ -409,6 +430,7 @@ mod_analysis_DNA_server <- function(id, ScIGMA_data) {
                 input$btn_filtrer
                 input$heatmap_include_all_samples
                 input$heatmap_use_compass_imputed
+                input$heatmap_show_origin
                 watch("dna_clones_renamed")
                 watch("compass_completed")
             },
@@ -416,6 +438,7 @@ mod_analysis_DNA_server <- function(id, ScIGMA_data) {
                 sel_indices <- input$variant_selection_rows_selected
                 heatmap_include_all_samples <- input$heatmap_include_all_samples
                 use_imputed <- input$heatmap_use_compass_imputed
+                show_origin <- !isFALSE(input$heatmap_show_origin)
 
                 if (
                     length(sel_indices) > 0 &&
@@ -472,8 +495,10 @@ mod_analysis_DNA_server <- function(id, ScIGMA_data) {
                         obj = ScIGMA_data,
                         selected_variants_df = selected_df,
                         heatmap_include_all_samples = heatmap_include_all_samples,
-                        use_imputed = use_imputed
+                        use_imputed = use_imputed,
+                        show_origin = show_origin
                     )
+                    current_heatmap(ht_res$heatmap)
 
                     ht <- ComplexHeatmap::draw(ht_res$heatmap)
 
@@ -846,6 +871,90 @@ mod_analysis_DNA_server <- function(id, ScIGMA_data) {
                 tryCatch(job_api$cancel(job), error = function(e) NULL)
             }
         })
+
+        # The heatmap on screen, as a PDF (the legend says where the genotypes come from)
+        output$btn_dna_variant_download <- shiny::downloadHandler(
+            filename = function() {
+                paste0("ScIGMA_dna_variant_heatmap_", format(Sys.time(), "%Y%m%d_%H%M%S"), ".pdf")
+            },
+            content = function(file) {
+                heatmap <- current_heatmap()
+                req(heatmap)
+                grDevices::pdf(file, width = 10, height = 9)
+                on.exit(grDevices::dev.off(), add = TRUE)
+                ComplexHeatmap::draw(heatmap)
+            }
+        )
+
+        # Where the genotypes come from, after COMPASS
+        provenance <- shiny::reactive({
+            watch("compass_completed")
+            watch("dna_clones_renamed")
+            watch("dnaVariant_selected")
+            if (!has_compass(ScIGMA_data)) {
+                return(NULL)
+            }
+            genotype_provenance_tables(ScIGMA_data)
+        })
+        output$provenance_ui <- shiny::renderUI({
+            tables <- provenance()
+            if (is.null(tables)) {
+                return(shiny::p(
+                    class = "text-muted",
+                    "Run COMPASS to see which genotypes are native and which it inferred."
+                ))
+            }
+            overall <- provenance_display_table(tables$overall)
+            shiny::tagList(
+                shiny::p(
+                    shiny::strong("Genotypes of the variants given to COMPASS: "),
+                    sprintf(
+                        "%s native, %s imputed, %s contradicted, out of %s calls.",
+                        overall$Native,
+                        overall$Imputed,
+                        overall$Contradicted,
+                        overall$Calls
+                    )
+                ),
+                shiny::p(
+                    class = "text-muted small",
+                    "Native: a usable native call that COMPASS confirms. Imputed: no usable",
+                    " native call (missing, removed by the quality filters, or flagged by the",
+                    " Tapestri filter mask). Contradicted: a usable native call that COMPASS",
+                    " changes. COMPASS reads the same reads as the native calls: a contradicted",
+                    " call is a correction made by the tree, not an independent confirmation."
+                ),
+                shiny::h6("By variant"),
+                shiny::tableOutput(ns("provenance_variant_table")),
+                shiny::h6("By clone"),
+                shiny::tableOutput(ns("provenance_clone_table")),
+                shiny::downloadButton(
+                    ns("btn_download_provenance"),
+                    "Download table (.csv)",
+                    class = "btn-sm btn-light"
+                )
+            )
+        })
+        output$provenance_variant_table <- shiny::renderTable({
+            tables <- provenance()
+            req(tables)
+            provenance_display_table(tables$variant)
+        })
+        output$provenance_clone_table <- shiny::renderTable({
+            tables <- provenance()
+            req(tables, tables$clone)
+            provenance_display_table(tables$clone)
+        })
+        output$btn_download_provenance <- shiny::downloadHandler(
+            filename = function() {
+                paste0("ScIGMA_genotype_provenance_", format(Sys.time(), "%Y%m%d_%H%M%S"), ".csv")
+            },
+            content = function(file) {
+                tables <- provenance()
+                req(tables)
+                utils::write.csv(provenance_csv_table(tables), file, row.names = FALSE)
+            }
+        )
 
         output$compass_tree_plot <- DiagrammeR::renderGrViz({
             watch("compass_completed")

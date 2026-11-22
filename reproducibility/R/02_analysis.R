@@ -49,7 +49,8 @@ run_scigma_pipeline <- function(h5_path, params, manual_gates) {
         obj = ScIGMA_data,
         selected_variants_df = ScIGMA_data$variants.filtered,
         heatmap_include_all_samples = FALSE,
-        use_imputed = TRUE
+        use_imputed = TRUE,
+        show_origin = FALSE # only the clones are used here; the figure is made in 03_figures.R
     )
 
     active_clones <- ht_res$clones
