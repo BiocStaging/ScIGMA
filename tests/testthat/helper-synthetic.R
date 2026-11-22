@@ -221,3 +221,40 @@ selection_test_object <- function(n_cells = 20) {
     )
     ScIGMA_object$new(mae = mae, mae_raw = mae)
 }
+
+# Object with a protein experiment and DNA clones, for the protein heatmap.
+# 18 cells: clone_02 (6, two interleaved profiles), clone_01 (4), clone_03 (1),
+# unassigned (2), small (2), and 3 cells that have no DNA clone at all.
+# Proteins: P1 and P2 vary, P3 is constant (no variation), P4 is on a count scale.
+protein_heatmap_object <- function(with_normalized = FALSE) {
+    cells <- paste0("cell", 1:18)
+    clone <- c(
+        rep("clone_02", 6), rep("clone_01", 4), "clone_03",
+        rep("unassigned", 2), rep("small", 2)
+    )
+    counts <- rbind(
+        P1 = c(10, 90, 10, 90, 10, 90, 40, 45, 35, 50, 5, 60, 20, 30, 40, 50, 60, 70),
+        P2 = c(5, 5, 6, 6, 5, 5, 80, 85, 78, 82, 20, 25, 30, 35, 40, 45, 50, 55),
+        P3 = rep(7, 18),
+        P4 = c(100, 120, 110, 105, 95, 115, 300, 310, 290, 305, 200, 210, 220, 230, 240, 250, 260, 270)
+    )
+    colnames(counts) <- cells
+    assays <- list(counts = counts)
+    if (with_normalized) {
+        assays$normalized <- log1p(counts)
+    }
+    mae <- MultiAssayExperiment::MultiAssayExperiment(
+        experiments = list(
+            proteins = SummarizedExperiment::SummarizedExperiment(assays = assays)
+        ),
+        colData = S4Vectors::DataFrame(row.names = cells)
+    )
+    obj <- ScIGMA_object$new(mae = mae, filetype = "DNA & Protein")
+    # DNA clones are known for the first 15 cells only (a named factor, by barcode)
+    obj$dna.clones <- stats::setNames(factor(clone), cells[seq_along(clone)])
+    obj$dna_clone_colors <- c(
+        clone_02 = "#112233", clone_01 = "#445566", clone_03 = "#778899",
+        unassigned = "#aaaaaa", small = "#00000019"
+    )
+    obj
+}

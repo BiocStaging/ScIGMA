@@ -319,6 +319,293 @@ generate_protein_ridgeplot <- function(obj) {
     render_protein_ridge_plot(obj)
 }
 
+#' Name of the protein assay shown in the heatmap
+#'
+#' @param obj A `ScIGMA_object` (R6) with a `proteins` experiment.
+#' @param assay Character or `NULL`. `NULL` selects "normalized" when it exists
+#'   and "counts" otherwise.
+#' @return The name of the assay.
+#' @noRd
+protein_assay_name <- function(obj, assay = NULL) {
+    if (is.null(obj$mae) || !"proteins" %in% names(obj$mae)) {
+        stop("The object has no protein data.", call. = FALSE)
+    }
+    available <- SummarizedExperiment::assayNames(obj$mae[["proteins"]])
+    if (is.null(assay)) {
+        assay <- if ("normalized" %in% available) "normalized" else "counts"
+    }
+    if (length(assay) != 1L || !assay %in% available) {
+        stop(
+            sprintf(
+                "The protein experiment has no assay '%s' (available: %s).",
+                paste(assay, collapse = ", "),
+                paste(available, collapse = ", ")
+            ),
+            call. = FALSE
+        )
+    }
+    assay
+}
+
+#' Z-score of the protein abundance
+#'
+#' Each protein is centred on its mean and divided by its standard deviation,
+#' both computed over every cell of the protein experiment (not only over the
+#' cells that a plot shows), so that the scale does not depend on which clones
+#' are displayed. A protein with no variation gets a z-score of 0. Missing
+#' values stay missing.
+#'
+#' @param obj A `ScIGMA_object` (R6) with a `proteins` experiment.
+#' @param assay Character or `NULL`, see [protein_assay_name()].
+#' @param clip Numeric. The z-scores are bounded to `[-clip, clip]`; `Inf`
+#'   keeps them unbounded.
+#' @return A numeric matrix, proteins in rows and cells in columns.
+#' @noRd
+protein_zscore_matrix <- function(obj, assay = NULL, clip = Inf) {
+    assay <- protein_assay_name(obj, assay)
+    abundance <- as.matrix(
+        SummarizedExperiment::assay(obj$mae[["proteins"]], assay)
+    )
+    center <- rowMeans(abundance, na.rm = TRUE)
+    spread <- apply(abundance, 1L, stats::sd, na.rm = TRUE)
+    flat <- is.na(spread) | spread <= 1e-12 * pmax(1, abs(center))
+    zscores <- (abundance - center) / ifelse(flat, 1, spread)
+    # No variation: exactly 0 (missing values stay missing)
+    zscores[flat & !is.na(abundance)] <- 0
+    if (is.finite(clip)) {
+        zscores <- pmax(pmin(zscores, clip), -clip)
+    }
+    zscores
+}
+
+#' Colours of the clones of the protein heatmap
+#'
+#' The palette of the object wins; the clones that it does not cover get the
+#' default clone palette, and the unassigned cells a grey.
+#'
+#' @param obj A `ScIGMA_object` (R6).
+#' @param clone_levels Character vector of the clones shown.
+#' @return A named character vector, one colour per clone.
+#' @noRd
+protein_heatmap_clone_colors <- function(obj, clone_levels) {
+    colors <- generate_clone_palette(clone_levels)[clone_levels]
+    names(colors) <- clone_levels
+    colors[clone_levels == "unassigned"] <- "#bdbdbd"
+    known <- intersect(clone_levels, names(obj$dna_clone_colors))
+    colors[known] <- obj$dna_clone_colors[known]
+    colors
+}
+
+#' Generate a heatmap of the z-scored protein abundance per DNA clone
+#'
+#' @description
+#' Alternative to the ridge plot: the abundance of every protein, as a z-score
+#' over all the cells, split by the DNA clones (variant clusters) that
+#' `obj$dna.clones` assigns the cells to. The cells are linked to the clones by
+#' barcode; a cell without clone is not shown.
+#'
+#' Two modes:
+#' \itemize{
+#'   \item `"cells"`: one column per cell, grouped by clone (the largest clone
+#'     first). The cells are clustered inside each clone and the proteins over
+#'     the cells shown. A clone with more than `max_cells_per_clone` cells is
+#'     subsampled at random (`seed`) and the title of its group says so.
+#'   \item `"clones"`: pseudo-bulk, one column per clone with the mean z-score of
+#'     its cells, a bar with its number of cells, and the clones and the
+#'     proteins clustered (the clones only when there are at least 3 of them).
+#'     The colour scale is symmetric and spans the observed means. Missing
+#'     values are ignored in the mean of a clone.
+#' }
+#' The clustering is hierarchical, Euclidean distance and Ward's method
+#' (`ward.D2`).
+#'
+#' @param obj A `ScIGMA_object` (R6) with a `proteins` experiment and
+#'   `dna.clones`. The "normalized" assay is used when it exists, "counts"
+#'   otherwise.
+#' @param mode Character. `"cells"` or `"clones"`.
+#' @param cluster_proteins Logical. Cluster the proteins (rows).
+#' @param cluster_within_clones Logical. Mode `"cells"`: cluster the cells inside
+#'   each clone.
+#' @param cluster_clones Logical. Mode `"clones"`: cluster the clones.
+#' @param include_unassigned Logical. Show the cells that no clone claims
+#'   ("unassigned"), as the last group.
+#' @param exclude Character vector. Clones that are not shown ("small" by
+#'   default); `NULL` shows them all.
+#' @param max_cells_per_clone Number of cells above which a clone is subsampled
+#'   (mode `"cells"`); `Inf` disables it.
+#' @param clip Numeric. The z-scores are bounded to `[-clip, clip]`.
+#' @param seed Integer or `NULL`. Seed of the subsampling; `NULL` uses
+#'   `getOption("ScIGMA.seed")` and otherwise the default seed, 42. It is
+#'   recorded in `obj$seed_log` when a subsampling happens. The random state of
+#'   the session is left untouched.
+#'
+#' @return A `ComplexHeatmap::Heatmap`; draw it with `ComplexHeatmap::draw()`.
+#' @examples
+#' \dontrun{
+#' ht <- generate_protein_heatmap(scigma, mode = "clones")
+#' ComplexHeatmap::draw(ht)
+#' }
+#' @export
+generate_protein_heatmap <- function(
+    obj,
+    mode = c("cells", "clones"),
+    cluster_proteins = TRUE,
+    cluster_within_clones = TRUE,
+    cluster_clones = TRUE,
+    include_unassigned = FALSE,
+    exclude = "small",
+    max_cells_per_clone = 2000,
+    clip = 3,
+    seed = NULL
+) {
+    mode <- match.arg(mode)
+    if (is.null(obj$dna.clones)) {
+        stop(
+            "Missing clonal assignment (obj$dna.clones): infer the clones in the DNA analysis first.",
+            call. = FALSE
+        )
+    }
+    if (!is.numeric(clip) || length(clip) != 1L || is.na(clip) || clip <= 0) {
+        stop("`clip` must be a single positive number.", call. = FALSE)
+    }
+    if (
+        !is.numeric(max_cells_per_clone) ||
+            length(max_cells_per_clone) != 1L ||
+            is.na(max_cells_per_clone) ||
+            max_cells_per_clone < 1
+    ) {
+        stop("`max_cells_per_clone` must be a single number, at least 1.", call. = FALSE)
+    }
+    seed <- scigma_local_seed(seed)
+
+    zscores <- protein_zscore_matrix(obj, clip = clip)
+    if (is.null(colnames(zscores))) {
+        stop("The protein matrix has no cell barcodes.", call. = FALSE)
+    }
+
+    # Link the cells to their clone by barcode and order the clones by size
+    clone_of_cell <- as.character(obj$dna.clones[colnames(zscores)])
+    omitted <- c(exclude, if (!isTRUE(include_unassigned)) "unassigned")
+    shown_cells <- which(!is.na(clone_of_cell) & !clone_of_cell %in% omitted)
+    if (length(shown_cells) == 0L) {
+        stop(
+            "No cell with protein data belongs to a variant cluster that can be shown.",
+            call. = FALSE
+        )
+    }
+    sizes <- table(clone_of_cell[shown_cells])
+    clone_levels <- names(sizes)[order(-as.integer(sizes), names(sizes))]
+    clone_levels <- c(
+        setdiff(clone_levels, "unassigned"),
+        intersect(clone_levels, "unassigned")
+    )
+    cells_by_clone <- split(
+        shown_cells,
+        factor(clone_of_cell[shown_cells], levels = clone_levels)
+    )
+    n_cells <- lengths(cells_by_clone)
+    colors <- protein_heatmap_clone_colors(obj, clone_levels)
+    palette <- function(limit) {
+        circlize::colorRamp2(
+            c(-limit, 0, limit),
+            c("#2166AC", "#F7F7F7", "#B2182B")
+        )
+    }
+    cluster_rows <- isTRUE(cluster_proteins) && nrow(zscores) >= 2L
+
+    if (mode == "cells") {
+        # At most `max_cells_per_clone` cells per clone, kept in their original order
+        subsampled <- n_cells > max_cells_per_clone
+        if (any(subsampled)) {
+            scigma_log_seed("Protein heatmap subsampling", seed, obj, verbose = FALSE)
+        }
+        cells_by_clone <- lapply(cells_by_clone, function(cells) {
+            if (length(cells) > max_cells_per_clone) {
+                sort(sample(cells, max_cells_per_clone))
+            } else {
+                cells
+            }
+        })
+        shown <- lengths(cells_by_clone)
+        zscores <- zscores[, unlist(cells_by_clone, use.names = FALSE), drop = FALSE]
+        if (anyNA(zscores)) {
+            stop("The protein matrix has missing values: it cannot be clustered.", call. = FALSE)
+        }
+        groups <- factor(rep(clone_levels, shown), levels = clone_levels)
+        titles <- sprintf(
+            "%s\nn = %s",
+            clone_levels,
+            ifelse(shown < n_cells, paste0(shown, " of ", n_cells), n_cells)
+        )
+        ComplexHeatmap::Heatmap(
+            zscores,
+            name = "z-score",
+            col = palette(clip),
+            column_split = groups,
+            column_title = titles,
+            column_title_gp = grid::gpar(fontsize = 9),
+            column_title_rot = if (length(clone_levels) > 6L) 90 else 0,
+            top_annotation = ComplexHeatmap::HeatmapAnnotation(
+                Clone = as.character(groups),
+                col = list(Clone = colors),
+                annotation_name_side = "left",
+                show_legend = TRUE
+            ),
+            cluster_rows = cluster_rows,
+            clustering_method_rows = "ward.D2",
+            cluster_columns = isTRUE(cluster_within_clones),
+            clustering_method_columns = "ward.D2",
+            cluster_column_slices = FALSE,
+            show_column_dend = FALSE,
+            show_column_names = FALSE,
+            row_names_gp = grid::gpar(fontsize = 9),
+            column_gap = grid::unit(1.5, "mm"),
+            use_raster = ncol(zscores) > 1000L
+        )
+    } else {
+        pseudo_bulk <- vapply(
+            cells_by_clone,
+            function(cells) rowMeans(zscores[, cells, drop = FALSE], na.rm = TRUE),
+            numeric(nrow(zscores))
+        )
+        pseudo_bulk <- matrix(
+            pseudo_bulk,
+            nrow = nrow(zscores),
+            dimnames = list(rownames(zscores), clone_levels)
+        )
+        if (anyNA(pseudo_bulk)) {
+            stop("The protein matrix has missing values: it cannot be clustered.", call. = FALSE)
+        }
+        limit <- ceiling(max(abs(pseudo_bulk)) * 10) / 10
+        if (!is.finite(limit) || limit == 0) {
+            limit <- 1
+        }
+        ComplexHeatmap::Heatmap(
+            pseudo_bulk,
+            name = "z-score",
+            col = palette(limit),
+            top_annotation = ComplexHeatmap::HeatmapAnnotation(
+                Clone = clone_levels,
+                Cells = ComplexHeatmap::anno_barplot(
+                    as.integer(n_cells),
+                    gp = grid::gpar(fill = unname(colors), col = NA),
+                    height = grid::unit(2, "cm")
+                ),
+                col = list(Clone = colors),
+                annotation_name_side = "left",
+                show_legend = TRUE
+            ),
+            cluster_rows = cluster_rows,
+            clustering_method_rows = "ward.D2",
+            cluster_columns = isTRUE(cluster_clones) && ncol(pseudo_bulk) >= 3L,
+            clustering_method_columns = "ward.D2",
+            row_names_gp = grid::gpar(fontsize = 9),
+            column_names_gp = grid::gpar(fontsize = 10),
+            column_names_rot = 45
+        )
+    }
+}
+
 #' Generate Protein Barplot
 #'
 #' @description
