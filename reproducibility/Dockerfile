@@ -27,7 +27,7 @@ RUN Rscript -e "install.packages(c('jsonlite', 'BiocManager', 'renv'), repos='ht
     lock <- jsonlite::read_json('renv.lock'); \
     bioc_pkgs <- names(Filter(function(x) identical(x[['Source']], 'Bioconductor'), lock[['Packages']])); \
     bioc_pkgs <- c(bioc_pkgs, 'Seqinfo'); \
-    options(renv.config.bioconductor.version = '3.21'); \
+    options(renv.config.bioconductor.version = '3.23'); \
     BiocManager::install(bioc_pkgs, ask=FALSE, update=FALSE); \
     renv::record(paste0('bioc::', bioc_pkgs)); \
     renv::restore(prompt = FALSE); \

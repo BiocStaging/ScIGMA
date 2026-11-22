@@ -31,7 +31,7 @@ ScIGMA (Single-cell Integrated Genomic & Multi-omics Analyzer) is an advanced R-
 
 ## Installation
 
-ScIGMA is distributed as a self-contained R package containing a native C++ backend (COMPASS). Installation requires **R version >= 4.2.0**.
+ScIGMA is distributed as a self-contained R package containing a native C++ backend (COMPASS). Installation requires **R version >= 4.6.0** (the dependencies come from Bioconductor 3.23, which needs R 4.6; the locked environment was built with R 4.6.0).
 
 ### System Dependencies
 

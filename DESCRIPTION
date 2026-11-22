@@ -12,7 +12,7 @@ biocViews: SingleCell, Software
 URL: https://github.com/pawlakG/ScIGMA
 BugReports: https://github.com/pawlakG/ScIGMA/issues
 Depends:
-    R (>= 4.1.0)
+    R (>= 4.6.0)
 Imports:
     httr,
     jsonlite, 

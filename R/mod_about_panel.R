@@ -73,7 +73,7 @@ ScIGMA relies on a robust ecosystem of R packages for single-cell multi-omics in
 |data.table|1.18.2.1|CRAN|Data Manipulation & Utilities|High-performance data manipulation and aggregation with fast syntax.|
 |magrittr|2.0.4|CRAN|Data Manipulation & Utilities|Pipes to write cleaner, readable, and chaining-friendly R code.|
 |rlang|1.1.7|CRAN|Data Manipulation & Utilities|Tidyverse engine for low-level R programming and metaprogramming.|
-|utils|4.5.2|Base R|Data Manipulation & Utilities|Utility functions for system, files, and package management.|
+|utils|4.6.0|Base R|Data Manipulation & Utilities|Utility functions for system, files, and package management.|
 |zip|2.3.3|CRAN|Data Manipulation & Utilities|Cross-platform compression utilities to zip and unzip files.|
 |shiny|1.13.0|CRAN|Shiny & Interactive UI|Web application framework for creating interactive dashboards in R.|
 |bslib|0.10.0|CRAN|Shiny & Interactive UI|Tools for customizing Bootstrap themes and HTML layouts.|
@@ -100,19 +100,19 @@ ScIGMA relies on a robust ecosystem of R packages for single-cell multi-omics in
 |circlize|0.4.17|CRAN|Data Visualization|Circular visualization layout engine for multi-omics data mapping.|
 |DiagrammeR|1.0.11|CRAN|Data Visualization|Graph and network visualization using Graphviz and Mermaid syntax.|
 |DiagrammeRsvg|0.1|CRAN|Data Visualization|Convert DiagrammeR SVG outputs into raw SVG strings.|
-|grid|4.5.2|Base R|Data Visualization|Low-level graphics system for plotting primitives and viewports.|
+|grid|4.6.0|Base R|Data Visualization|Low-level graphics system for plotting primitives and viewports.|
 |BiocParallel|1.42.2|Bioconductor|Parallel Computing & Async|Parallel execution framework designed for Bioconductor computations.|
 |future|1.70.0|CRAN|Parallel Computing & Async|Unified parallel and distributed processing framework for R.|
 |callr|3.8.0|CRAN|Parallel Computing & Async|Run R code in background R processes: the COMPASS job that can be followed and cancelled.|
-|parallel|4.5.2|Base R|Parallel Computing & Async|Support for parallel computation via multicore or socket clusters.|
+|parallel|4.6.0|Base R|Parallel Computing & Async|Support for parallel computation via multicore or socket clusters.|
 |config|0.3.2|CRAN|Development & Core|Manage environment-specific configuration files in YAML format.|
 |httr2|1.2.2|CRAN|Development & Core|Modern HTTP client for sending requests and parsing API responses.|
-|methods|4.5.2|Base R|Development & Core|Formal methods and classes for object-oriented R programming.|
+|methods|4.6.0|Base R|Development & Core|Formal methods and classes for object-oriented R programming.|
 |pkgload|1.5.0|CRAN|Development & Core|Simulate package installation and load packages during development.|
 |R6|2.6.1|CRAN|Development & Core|Fast, lightweight object-oriented class system for R.|
 |Rcpp|1.1.1|CRAN|Development & Core|Seamless R and C++ integration for high-performance computing.|
-|stats|4.5.2|Base R|Development & Core|Standard statistical calculations, distributions, and models.|
-|tools|4.5.2|Base R|Development & Core|Internal tools for package development, checks, and processing.|
+|stats|4.6.0|Base R|Development & Core|Standard statistical calculations, distributions, and models.|
+|tools|4.6.0|Base R|Development & Core|Internal tools for package development, checks, and processing.|
 |whereami|0.2.0|CRAN|Development & Core|Determine the source file and path of active code execution.|
 |compositions|2.0.9|CRAN|Development & Core|Mathematical methods for compositional data analysis in R.|
 |uwot|0.2.4|CRAN|Development & Core|Fast implementation of Uniform Manifold Approximation and Projection (UMAP).|
