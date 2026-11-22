@@ -1,6 +1,7 @@
 utils::globalVariables(c(
     ".", "Barcode", "CLINVAR", "Chrom_start", "Chromosome", "Clone", "Cluster",
-    "Code", "Count", "Gene", "Mean_Ploidy", "PROTEIN", "Symbol", "Total_In_Variant",
+    "Code", "Contradicted", "Count", "Gene", "Key", "Mean_Ploidy", "Origin",
+    "PROTEIN", "Symbol", "Total_In_Variant",
     "Variant", "Variant_Base", "Variant_Genotype", "Variant_ID", "X_Axis_Label",
     "amplicon", "cDNA", "canonical", "cdna", "cdna_clean", "cell_barcode",
     "cell_proportion", "chr_lit", "chr_sort", "chrom", "clinvar", "clonal_cluster_id",
@@ -11,5 +12,5 @@ utils::globalVariables(c(
     "original_variant", "otype", "percent", "protein", "ptn_expression",
     "rename", "seqnames", "signature_string", "start_pos", "summarise",
     "transcript_consequences", "transcript_id", "umap_1", "umap_2", "ungroup",
-    "value", "variant_id", "variant_type", "where"
+    "value", "variant_id", "variant_type", "where", "x_position"
 ))

@@ -141,3 +141,28 @@ genotype_source_caption <- function(obj, use_compass = TRUE, cells = NULL, varia
         if (n_variants == 1L) "" else "s"
     )
 }
+
+#' Black or white, whichever reads better on a fill colour
+#'
+#' @param fill Hex colour(s).
+#' @return "white" for a dark fill, "black" for a light one.
+#' @noRd
+text_colour_for <- function(fill) {
+    rgb <- grDevices::col2rgb(fill)
+    luminance <- 0.299 * rgb[1L, ] + 0.587 * rgb[2L, ] + 0.114 * rgb[3L, ]
+    ifelse(luminance < 140, "white", "black")
+}
+
+#' Theme of the caption that gives the source of the genotypes
+#'
+#' Left-aligned under the whole plot: the caption is long and would otherwise
+#' run off the left edge.
+#'
+#' @return A ggplot2 theme.
+#' @noRd
+figure_caption_theme <- function() {
+    ggplot2::theme(
+        plot.caption = ggplot2::element_text(hjust = 0, size = 10, face = "plain"),
+        plot.caption.position = "plot"
+    )
+}

@@ -414,7 +414,8 @@ origin_clones <- function() {
 }
 origin_variants_filtered <- function() {
     ids <- origin_variant_ids()[1:4]
-    S4Vectors::DataFrame(
+    # A data frame, as the DNA tab builds it from the annotation of the variants
+    data.frame(
         variant_id = paste0(c("KIT", "NRAS", "TP53", "WT1"), ":", ids),
         gene = c("KIT", "NRAS", "TP53", "WT1"),
         cdna = c("c.1A>G", "c.2C>T", "c.3G>A", "c.4T>C"),

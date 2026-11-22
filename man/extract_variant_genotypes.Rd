@@ -4,17 +4,27 @@
 \alias{extract_variant_genotypes}
 \title{Extract variant genotypes from MultiAssayExperiment or SummarizedExperiment}
 \usage{
-extract_variant_genotypes(mae_data, variant_id, use_compass)
+extract_variant_genotypes(
+  mae_data,
+  variant_id,
+  use_compass,
+  with_origin = FALSE
+)
 }
 \arguments{
 \item{mae_data}{MultiAssayExperiment or SummarizedExperiment object}
 
 \item{variant_id}{Character string of the targeted variant}
 
-\item{use_compass}{Logical to select imputed vs raw assay}
+\item{use_compass}{Logical to select imputed vs raw assay. Without COMPASS
+results the native genotypes are given, with a warning.}
+
+\item{with_origin}{Logical. Add the column `Origin` ("native", "imputed" or
+"contradicted"; see `summarise_genotype_origin()`) for the COMPASS genotypes;
+`NA` for the native ones.}
 }
 \value{
-data.frame with Barcode and Variant_Genotype columns
+data.frame with Barcode and Variant_Genotype columns (and Origin)
 }
 \description{
 Extract variant genotypes from MultiAssayExperiment or SummarizedExperiment

@@ -8,15 +8,35 @@ generate_multi_barplot_gating_genotype(
   obj,
   variant_ids,
   use_compass = TRUE,
-  target_gate = "All"
+  target_gate = "All",
+  show_origin = TRUE
 )
 }
+\arguments{
+\item{obj}{A `ScIGMA_object` with protein gates.}
+
+\item{variant_ids}{Ids of the variants (row names of the DNA assays).}
+
+\item{use_compass}{Logical. Count the genotypes that COMPASS inferred (the
+native calls when COMPASS has not been run, with a warning).}
+
+\item{target_gate}{Name of the gate, or `"All"`.}
+
+\item{show_origin}{Logical. Split the genotypes by origin and give their source
+in the caption. `FALSE` draws one column per genotype, as before.}
+}
 \value{
-See function documentation for details.
+A ggplot.
 }
 \description{
-Generate Multiomics Barplot of Gating Subpopulation Genotype vs Variants
+For each variant, one column per genotype (WT, HET, HOM, missing). With
+`show_origin` each column is stacked by where the genotypes come from (lighter
+for imputed by COMPASS, darker with an outline for native calls that COMPASS
+contradicted); the pieces of a column add up to the percentage without the
+split.
 }
 \examples{
-x <- 1
+\dontrun{
+generate_multi_barplot_gating_genotype(scigma, rownames(scigma$variants.filtered))
+}
 }

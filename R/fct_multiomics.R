@@ -1,9 +1,26 @@
 #' Extract variant genotypes from MultiAssayExperiment or SummarizedExperiment
 #' @param mae_data MultiAssayExperiment or SummarizedExperiment object
 #' @param variant_id Character string of the targeted variant
-#' @param use_compass Logical to select imputed vs raw assay
-#' @return data.frame with Barcode and Variant_Genotype columns
-extract_variant_genotypes <- function(mae_data, variant_id, use_compass) {
+#' @param use_compass Logical to select imputed vs raw assay. Without COMPASS
+#'   results the native genotypes are given, with a warning.
+#' @param with_origin Logical. Add the column `Origin` ("native", "imputed" or
+#'   "contradicted"; see `summarise_genotype_origin()`) for the COMPASS genotypes;
+#'   `NA` for the native ones.
+#' @return data.frame with Barcode and Variant_Genotype columns (and Origin)
+extract_variant_genotypes <- function(
+    mae_data,
+    variant_id,
+    use_compass,
+    with_origin = FALSE
+) {
+    use_compass <- isTRUE(use_compass)
+    if (use_compass && !has_compass(mae_data)) {
+        warning(
+            "COMPASS has not been run (or its results were removed): the native genotypes are shown.",
+            call. = FALSE
+        )
+        use_compass <- FALSE
+    }
     if (use_compass) {
         imputed_mtx <- SummarizedExperiment::assay(
             mae_data[["dna_variants"]],
@@ -50,6 +67,21 @@ extract_variant_genotypes <- function(mae_data, variant_id, use_compass) {
         colnames(extracted_df) == "cell_barcode"
     ] <- "Barcode"
 
+    if (isTRUE(with_origin)) {
+        extracted_df$Origin <- NA_character_
+        if (use_compass) {
+            origin <- get_genotype_origin(
+                mae_data,
+                variants = variant_id[[1L]],
+                cells = extracted_df$Barcode
+            )
+            codes <- origin[1L, extracted_df$Barcode]
+            extracted_df$Origin <- names(genotype_origin_levels)[
+                match(codes, genotype_origin_levels)
+            ]
+        }
+    }
+
     return(extracted_df)
 }
 
@@ -57,15 +89,26 @@ extract_variant_genotypes <- function(mae_data, variant_id, use_compass) {
 #' @param mae_data MultiAssayExperiment object
 #' @param variant_ids Character vector of targeted variants
 #' @param cell_barcodes Character vector of barcodes in the population
-#' @param use_compass Logical to use imputed data
+#' @param use_compass Logical to use imputed data (the native calls when COMPASS
+#'   has not been run)
+#' @param seurat_cluster Named vector of the cluster (or gate) of each cell, or `NULL`
+#' @param with_origin Logical. Split each genotype by its origin ("native",
+#'   "imputed", "contradicted"; COMPASS genotypes only). The percentages stay
+#'   relative to the total of the variant (and cluster): the origins of a genotype
+#'   add up to its percentage without the split.
+#' @return A table of counts and percentages per variant, genotype, cluster
+#'   (if given) and origin (if asked and available)
 #' @noRd
 compute_population_genotype_distribution <- function(
     mae_data,
     variant_ids,
     cell_barcodes,
     use_compass,
-    seurat_cluster = NULL
+    seurat_cluster = NULL,
+    with_origin = FALSE
 ) {
+    use_compass <- isTRUE(use_compass) && has_compass(mae_data)
+    with_origin <- isTRUE(with_origin) && use_compass
     if (use_compass) {
         mtx_source <- SummarizedExperiment::assay(
             mae_data[["dna_variants"]],
@@ -103,21 +146,38 @@ compute_population_genotype_distribution <- function(
             )
         )
 
-    if (is.null(seurat_cluster)) {
-        final_stats <- dist_df |>
-            dplyr::group_by(Variant_ID, Variant_Genotype) |>
-            dplyr::summarise(Count = dplyr::n(), .groups = "drop") |>
-            dplyr::group_by(Variant_ID)
-    } else {
+    group_columns <- "Variant_ID"
+    if (!is.null(seurat_cluster)) {
         dist_df <- dist_df |>
             dplyr::mutate(
                 Cluster = seurat_cluster[Barcode]
             )
-        final_stats <- dist_df |>
-            dplyr::group_by(Variant_ID, Cluster, Variant_Genotype) |>
-            dplyr::summarise(Count = dplyr::n(), .groups = "drop") |>
-            dplyr::group_by(Variant_ID, Cluster)
+        group_columns <- c(group_columns, "Cluster")
     }
+    if (with_origin) {
+        origin_long <- as.data.frame(
+            get_genotype_origin(mae_data, variants = variant_ids, cells = common_cells)
+        ) |>
+            tibble::rownames_to_column("Variant_ID") |>
+            tidyr::pivot_longer(
+                -Variant_ID,
+                names_to = "Barcode",
+                values_to = "Origin_Code"
+            )
+        dist_df <- dplyr::left_join(dist_df, origin_long, by = c("Variant_ID", "Barcode"))
+        dist_df$Origin <- names(genotype_origin_levels)[
+            match(dist_df$Origin_Code, genotype_origin_levels)
+        ]
+    }
+
+    final_stats <- dist_df |>
+        dplyr::group_by(dplyr::across(dplyr::all_of(c(
+            group_columns,
+            "Variant_Genotype",
+            if (with_origin) "Origin"
+        )))) |>
+        dplyr::summarise(Count = dplyr::n(), .groups = "drop") |>
+        dplyr::group_by(dplyr::across(dplyr::all_of(group_columns)))
 
     final_stats <- final_stats |>
         dplyr::mutate(
@@ -126,11 +186,16 @@ compute_population_genotype_distribution <- function(
         ) |>
         dplyr::ungroup()
 
-    levels_genotypes <- c("WT", "HET", "HOM", "Missing/ADO")
     final_stats$Variant_Genotype <- factor(
         final_stats$Variant_Genotype,
-        levels = levels_genotypes
+        levels = genotype_levels
     )
+    if (with_origin) {
+        final_stats$Origin <- factor(
+            final_stats$Origin,
+            levels = c(genotype_origin_labels, "not inferred")
+        )
+    }
 
     return(final_stats)
 }
@@ -174,16 +239,16 @@ generate_multi_umap_dna_clones <- function(obj, use_compass = TRUE) {
     return(p)
 }
 
-#' Generate Multiomics UMAP with DNA Genotype
-#' @return See function documentation for details.
-#' @examples
-#' x <- 1
-#' @export
-generate_multi_umap_dna_genotype <- function(
-    obj,
-    variant_id,
-    use_compass = TRUE
-) {
+#' Data of the UMAP of the genotypes of a variant
+#'
+#' @param obj A `ScIGMA_object` (R6) with a UMAP.
+#' @param variant_id The targeted variant (the row name of the DNA assays).
+#' @param use_compass Show the COMPASS genotypes (the native calls without COMPASS).
+#' @param show_origin Add the `Origin` of each COMPASS genotype.
+#' @return A data frame with the UMAP coordinates, `Barcode`, `Variant_Genotype`
+#'   (a factor) and, with the origin, `Origin` (a factor).
+#' @noRd
+genotype_umap_data <- function(obj, variant_id, use_compass = TRUE, show_origin = TRUE) {
     if (
         is.null(obj$seurat_object) || is.null(obj$seurat_object@reductions$umap)
     ) {
@@ -193,30 +258,88 @@ generate_multi_umap_dna_genotype <- function(
     umap_df <- as.data.frame(obj$seurat_object@reductions$umap@cell.embeddings)
     umap_df$Barcode <- rownames(umap_df)
 
-    geno_df <- extract_variant_genotypes(obj$mae, variant_id, use_compass)
+    with_origin <- isTRUE(show_origin) && isTRUE(use_compass) && has_compass(obj)
+    geno_df <- extract_variant_genotypes(
+        obj$mae,
+        variant_id,
+        use_compass,
+        with_origin = with_origin
+    )
     plot_df <- merge(umap_df, geno_df, by = "Barcode", all.x = TRUE)
     plot_df$Variant_Genotype[is.na(plot_df$Variant_Genotype)] <- "Missing/ADO"
     plot_df$Variant_Genotype <- factor(
         plot_df$Variant_Genotype,
-        levels = c("WT", "HET", "HOM", "Missing/ADO")
+        levels = genotype_levels
     )
+    if (with_origin) {
+        plot_df$Origin <- factor(
+            plot_df$Origin,
+            levels = c(genotype_origin_labels, "not inferred")
+        )
+    }
+    plot_df
+}
+
+#' Generate Multiomics UMAP with DNA Genotype
+#'
+#' The colour is the genotype. With `show_origin`, the shape says where it comes
+#' from (a filled circle for a native call, an open circle for a genotype that
+#' COMPASS imputed, a triangle for a native call that COMPASS contradicted), and
+#' the caption gives the share of each origin.
+#'
+#' @param obj A `ScIGMA_object` with a UMAP.
+#' @param variant_id The targeted variant (row name of the DNA assays).
+#' @param use_compass Logical. Show the genotypes that COMPASS inferred (the
+#'   native calls when COMPASS has not been run, with a warning).
+#' @param show_origin Logical. Show the origin of the genotypes (native, imputed,
+#'   contradicted) and the source of the genotypes in the caption. `FALSE` draws
+#'   the genotypes alone, as figures did before the origin was shown.
+#' @return A ggplot.
+#' @examples
+#' \dontrun{
+#' generate_multi_umap_dna_genotype(scigma, rownames(scigma$variants.filtered)[1])
+#' generate_multi_umap_dna_genotype(scigma, "chr17:7577581:A/G", show_origin = FALSE)
+#' }
+#' @export
+generate_multi_umap_dna_genotype <- function(
+    obj,
+    variant_id,
+    use_compass = TRUE,
+    show_origin = TRUE
+) {
+    plot_df <- genotype_umap_data(obj, variant_id, use_compass, show_origin)
+    with_origin <- "Origin" %in% colnames(plot_df)
 
     p <- ggplot2::ggplot(
         plot_df,
         ggplot2::aes(x = umap_1, y = umap_2, color = Variant_Genotype)
     ) +
-        ggplot2::geom_point(size = 1.5, alpha = 0.8) +
         ggplot2::xlab("UMAP 1") +
         ggplot2::ylab("UMAP 2") +
         ggprism::theme_prism(base_size = 14, base_fontface = "bold") +
-        ggplot2::scale_color_manual(
-            values = c(
-                "WT" = "#d3d3d3",
-                "HET" = "#f39c12",
-                "HOM" = "#c0392b",
-                "Missing/ADO" = "#e0e0e0"
+        ggplot2::scale_color_manual(values = genotype_base_palette())
+    if (with_origin) {
+        p <- p +
+            ggplot2::geom_point(ggplot2::aes(shape = Origin), size = 1.5, alpha = 0.8) +
+            ggplot2::scale_shape_manual(
+                values = c(native = 16, imputed = 1, contradicted = 17, "not inferred" = 4),
+                breaks = genotype_origin_labels
             )
-        )
+    } else {
+        p <- p + ggplot2::geom_point(size = 1.5, alpha = 0.8)
+    }
+    if (isTRUE(show_origin)) {
+        p <- p +
+            ggplot2::labs(
+                caption = genotype_source_caption(
+                    obj,
+                    use_compass = use_compass,
+                    cells = plot_df$Barcode,
+                    variants = variant_id
+                )
+            ) +
+            figure_caption_theme()
+    }
     return(p)
 }
 
@@ -287,53 +410,24 @@ generate_multi_barplot_clones_per_cluster <- function(obj) {
     return(p)
 }
 
-#' Generate Multiomics Barplot of DNA Variants vs Protein Clusters
-#' @return See function documentation for details.
-#' @examples
-#' x <- 1
-#' @export
-generate_multi_barplot_variant_genotype <- function(
-    obj,
-    variant_ids,
-    use_compass = TRUE
-) {
-    if (
-        is.null(obj$seurat_object) ||
-            !"seurat_clusters" %in% colnames(obj$seurat_object@meta.data)
-    ) {
-        stop("Clusters not computed.")
-    }
-
-    clusters <- obj$seurat_object@meta.data$seurat_clusters
-    names(clusters) <- rownames(obj$seurat_object@meta.data)
-
-    stats_df <- compute_population_genotype_distribution(
-        mae_data = obj$mae,
-        variant_ids = variant_ids,
-        cell_barcodes = names(clusters),
-        use_compass = use_compass,
-        seurat_cluster = clusters
-    ) |>
-        as.data.frame()
-
-    variant_colors <- c(
-        "WT" = "#440154",
-        "HET" = "#21918c",
-        "HOM" = "#fde725",
-        "Missing/ADO" = "#e0e0e0"
-    )
-
-    variants_filtered_tmp <- obj$variants.filtered |>
+#' Names of the variants for the axes of the barplots
+#'
+#' The gene and the cDNA change; the id is added in brackets when two variants
+#' would get the same name.
+#'
+#' @param stats_df A table with a `Variant_ID` column.
+#' @param selected The selected variants (`variants.filtered`: row names are the
+#'   variant ids, columns `gene` and `cdna`).
+#' @return `stats_df` with the columns of `selected` and `Variant`.
+#' @noRd
+label_variants <- function(stats_df, selected) {
+    selected_tmp <- selected |>
         dplyr::select(-dplyr::any_of("variant_id")) |>
         tibble::rownames_to_column("Variant_ID")
 
-    plot_df_joined <- dplyr::left_join(
-        stats_df,
-        variants_filtered_tmp,
-        by = "Variant_ID"
-    )
+    joined <- dplyr::left_join(stats_df, selected_tmp, by = "Variant_ID")
 
-    id_mapping <- plot_df_joined |>
+    id_mapping <- joined |>
         dplyr::select(Variant_ID, gene, cdna) |>
         dplyr::distinct() |>
         dplyr::mutate(
@@ -351,13 +445,128 @@ generate_multi_barplot_variant_genotype <- function(
             )
         )
 
-    plot_df_joined <- plot_df_joined |>
-        dplyr::left_join(
-            id_mapping |> dplyr::select(Variant_ID, Variant),
-            by = "Variant_ID"
-        )
+    dplyr::left_join(
+        joined,
+        id_mapping |> dplyr::select(Variant_ID, Variant),
+        by = "Variant_ID"
+    )
+}
 
-    plot_df_joined <- plot_df_joined |>
+#' Data of the barplots of the genotypes of the variants
+#'
+#' @param obj A `ScIGMA_object` (R6).
+#' @param variant_ids Ids of the variants (row names of the DNA assays).
+#' @param cells Barcodes of the cells that are counted.
+#' @param cluster Named vector of the cluster (or gate) of each cell, or `NULL`.
+#' @param use_compass Count the COMPASS genotypes (the native calls without COMPASS).
+#' @param show_origin Split each genotype by its origin.
+#' @return A data frame (the columns of `compute_population_genotype_distribution()`,
+#'   the label `Variant` of each variant and the legend key `Key`), empty when
+#'   none of the cells is in the data.
+#' @noRd
+genotype_bar_data <- function(
+    obj,
+    variant_ids,
+    cells,
+    cluster = NULL,
+    use_compass = TRUE,
+    show_origin = TRUE
+) {
+    with_origin <- isTRUE(show_origin) && isTRUE(use_compass) && has_compass(obj)
+    stats_df <- compute_population_genotype_distribution(
+        mae_data = obj$mae,
+        variant_ids = variant_ids,
+        cell_barcodes = cells,
+        use_compass = use_compass,
+        seurat_cluster = cluster,
+        with_origin = with_origin
+    ) |>
+        as.data.frame()
+    if (nrow(stats_df) == 0L) {
+        return(stats_df)
+    }
+    bars <- label_variants(stats_df, obj$variants.filtered)
+    bars$Key <- genotype_origin_key(
+        bars$Variant_Genotype,
+        if (with_origin) as.character(bars$Origin)
+    )
+    bars
+}
+
+#' Genotype and origin of the legend keys of a table of bars
+#'
+#' @param bars A table with a `Key` column (see `genotype_bar_data()`).
+#' @return The table with `Variant_Genotype` and `Origin` (`NA` without origin)
+#'   read from `Key`; a key that is missing has the origin `NA`.
+#' @noRd
+genotype_from_key <- function(bars) {
+    key <- as.character(bars$Key)
+    with_origin <- grepl(" | ", key, fixed = TRUE)
+    bars$Variant_Genotype <- factor(sub(" | .*$", "", key), levels = genotype_levels)
+    bars$Origin <- ifelse(with_origin, sub("^.* [|] ", "", key), NA_character_)
+    bars
+}
+
+#' Generate Multiomics Barplot of DNA Variants vs Protein Clusters
+#'
+#' Stacked bars of the genotypes of the variants in each cluster. With
+#' `show_origin` each genotype is split by where it comes from (a lighter colour
+#' for a genotype that COMPASS imputed, a darker colour and an outline for a native
+#' call that COMPASS contradicted); the sum of the pieces of a genotype is its
+#' percentage without the split. The title gives the share of each origin.
+#'
+#' @param obj A `ScIGMA_object` with protein clusters (`seurat_clusters`).
+#' @param variant_ids Ids of the variants (row names of the DNA assays).
+#' @param use_compass Logical. Count the genotypes that COMPASS inferred (the
+#'   native calls when COMPASS has not been run, with a warning).
+#' @param show_origin Logical. Split the genotypes by origin and give their source
+#'   in the title. `FALSE` draws one bar per cluster and variant with the
+#'   genotypes alone.
+#' @param cluster_subset Clusters to show, or `NULL` for all.
+#' @param cells Barcodes to count, or `NULL` for all the cells of the clusters.
+#' @return A plotly figure.
+#' @examples
+#' \dontrun{
+#' generate_multi_barplot_variant_genotype(scigma, rownames(scigma$variants.filtered))
+#' }
+#' @export
+generate_multi_barplot_variant_genotype <- function(
+    obj,
+    variant_ids,
+    use_compass = TRUE,
+    show_origin = TRUE,
+    cluster_subset = NULL,
+    cells = NULL
+) {
+    if (
+        is.null(obj$seurat_object) ||
+            !"seurat_clusters" %in% colnames(obj$seurat_object@meta.data)
+    ) {
+        stop("Clusters not computed.")
+    }
+
+    clusters <- obj$seurat_object@meta.data$seurat_clusters
+    names(clusters) <- rownames(obj$seurat_object@meta.data)
+    if (!is.null(cluster_subset)) {
+        clusters <- clusters[as.character(clusters) %in% as.character(cluster_subset)]
+    }
+    if (!is.null(cells)) {
+        clusters <- clusters[names(clusters) %in% cells]
+    }
+
+    bars <- genotype_bar_data(
+        obj,
+        variant_ids = variant_ids,
+        cells = names(clusters),
+        cluster = clusters,
+        use_compass = use_compass,
+        show_origin = show_origin
+    )
+    if (nrow(bars) == 0L) {
+        stop("None of the cells has a genotype in the data.")
+    }
+
+    plot_df_joined <- bars |>
         dplyr::arrange(as.numeric(Cluster), Variant) |>
         dplyr::mutate(
             X_Axis_Label = paste0(
@@ -373,10 +582,11 @@ generate_multi_barplot_variant_genotype <- function(
         ) |>
         tidyr::complete(
             tidyr::nesting(X_Axis_Label, Cluster, Variant),
-            Variant_Genotype,
+            Key,
             fill = list(Percentage = 0, Count = 0)
         ) |>
-        dplyr::arrange(X_Axis_Label, Variant_Genotype)
+        dplyr::arrange(X_Axis_Label, Key) |>
+        genotype_from_key()
 
     prism_axis_style <- list(
         showline = TRUE,
@@ -391,41 +601,70 @@ generate_multi_barplot_variant_genotype <- function(
         tickfont = list(size = 12, color = "black", family = "Arial")
     )
 
-    p <- plotly::plot_ly(
-        data = plot_df_joined,
-        x = ~X_Axis_Label,
-        y = ~Percentage,
-        color = ~Variant_Genotype,
-        colors = variant_colors,
-        type = "bar",
-        height = 700,
-        text = ~ ifelse(
-            Percentage >= 5,
-            paste0(round(Percentage, 1), "%"),
-            ""
-        ),
-        textposition = "inside",
-        insidetextanchor = "middle",
-        textfont = list(size = 11, color = "black", family = "Arial"),
-        constraintext = "none",
-        hovertext = ~ paste0(
-            "<b>Cluster:</b> ",
-            Cluster,
-            "<br>",
-            "<b>Variant:</b> ",
-            Variant,
-            "<br>",
-            "<b>Genotype:</b> ",
-            Variant_Genotype,
-            "<br>",
-            "<b>Frequency:</b> ",
-            round(Percentage, 1),
-            "% (n=",
-            Count,
-            ")"
-        ),
-        hoverinfo = "text"
-    ) |>
+    palette <- genotype_origin_palette()
+    # One trace per key, in the order of the legend: the pieces of a genotype are stacked together
+    keys <- levels(plot_df_joined$Key)
+    keys <- keys[vapply(
+        keys,
+        function(key) sum(plot_df_joined$Count[plot_df_joined$Key == key]) > 0,
+        logical(1)
+    )]
+    p <- plotly::plot_ly(height = 700)
+    for (key in keys) {
+        # Without the empty pieces: an outline on a bar of height 0 would draw a line
+        piece <- plot_df_joined[
+            plot_df_joined$Key == key & plot_df_joined$Count > 0,
+            ,
+            drop = FALSE
+        ]
+        p <- plotly::add_trace(
+            p,
+            data = piece,
+            x = ~X_Axis_Label,
+            y = ~Percentage,
+            type = "bar",
+            name = key,
+            marker = list(
+                color = palette[[key]],
+                line = list(
+                    color = "black",
+                    width = if (endsWith(key, "| contradicted")) 1.5 else 0
+                )
+            ),
+            text = ~ ifelse(
+                Percentage >= 5,
+                paste0(round(Percentage, 1), "%"),
+                ""
+            ),
+            textposition = "inside",
+            insidetextanchor = "middle",
+            textfont = list(
+                size = 11,
+                color = text_colour_for(palette[[key]]),
+                family = "Arial"
+            ),
+            constraintext = "none",
+            hovertext = ~ paste0(
+                "<b>Cluster:</b> ",
+                Cluster,
+                "<br>",
+                "<b>Variant:</b> ",
+                Variant,
+                "<br>",
+                "<b>Genotype:</b> ",
+                Variant_Genotype,
+                ifelse(is.na(Origin), "", paste0(" (", Origin, ")")),
+                "<br>",
+                "<b>Frequency:</b> ",
+                round(Percentage, 1),
+                "% (n=",
+                Count,
+                ")"
+            ),
+            hoverinfo = "text"
+        )
+    }
+    p <- p |>
         plotly::layout(
             barmode = "stack",
             xaxis = c(
@@ -436,24 +675,65 @@ generate_multi_barplot_variant_genotype <- function(
                 list(title = "<b>Frequency (%)</b>", range = c(0, 105)),
                 prism_axis_style
             ),
-            legend = list(title = list(text = "<b>Genotype</b>")),
+            legend = list(
+                title = list(
+                    text = if (any(!is.na(plot_df_joined$Origin))) {
+                        "<b>Genotype | origin</b>"
+                    } else {
+                        "<b>Genotype</b>"
+                    }
+                )
+            ),
             margin = list(b = 140, t = 50)
-        ) |>
-        plotly::config(displaylogo = FALSE)
+        )
+    if (isTRUE(show_origin)) {
+        p <- plotly::layout(
+            p,
+            title = list(
+                text = genotype_source_caption(
+                    obj,
+                    use_compass = use_compass,
+                    cells = names(clusters),
+                    variants = variant_ids
+                ),
+                x = 0,
+                xanchor = "left",
+                font = list(size = 12, family = "Arial")
+            )
+        )
+    }
+    p <- plotly::config(p, displaylogo = FALSE)
 
     return(p)
 }
 
 #' Generate Multiomics Barplot of Gating Subpopulation Genotype vs Variants
-#' @return See function documentation for details.
+#'
+#' For each variant, one column per genotype (WT, HET, HOM, missing). With
+#' `show_origin` each column is stacked by where the genotypes come from (lighter
+#' for imputed by COMPASS, darker with an outline for native calls that COMPASS
+#' contradicted); the pieces of a column add up to the percentage without the
+#' split.
+#'
+#' @param obj A `ScIGMA_object` with protein gates.
+#' @param variant_ids Ids of the variants (row names of the DNA assays).
+#' @param use_compass Logical. Count the genotypes that COMPASS inferred (the
+#'   native calls when COMPASS has not been run, with a warning).
+#' @param target_gate Name of the gate, or `"All"`.
+#' @param show_origin Logical. Split the genotypes by origin and give their source
+#'   in the caption. `FALSE` draws one column per genotype, as before.
+#' @return A ggplot.
 #' @examples
-#' x <- 1
+#' \dontrun{
+#' generate_multi_barplot_gating_genotype(scigma, rownames(scigma$variants.filtered))
+#' }
 #' @export
 generate_multi_barplot_gating_genotype <- function(
     obj,
     variant_ids,
     use_compass = TRUE,
-    target_gate = "All"
+    target_gate = "All",
+    show_origin = TRUE
 ) {
     if (is.null(obj$protein_gates)) {
         stop("No protein gates defined.")
@@ -470,67 +750,74 @@ generate_multi_barplot_gating_genotype <- function(
     gate_assignment <- rep(target_gate, length(gate_cells))
     names(gate_assignment) <- gate_cells
 
-    stats_df <- compute_population_genotype_distribution(
-        mae_data = obj$mae,
+    bars <- genotype_bar_data(
+        obj,
         variant_ids = variant_ids,
-        cell_barcodes = names(gate_assignment),
+        cells = names(gate_assignment),
+        cluster = gate_assignment,
         use_compass = use_compass,
-        seurat_cluster = gate_assignment
-    ) |>
-        as.data.frame()
-
-    # Join with variant information to get clean names
-    variants_filtered_tmp <- obj$variants.filtered |>
-        dplyr::select(-dplyr::any_of("variant_id")) |>
-        tibble::rownames_to_column("Variant_ID")
-
-    plot_df <- dplyr::left_join(
-        stats_df,
-        variants_filtered_tmp,
-        by = "Variant_ID"
+        show_origin = show_origin
     )
+    if (nrow(bars) == 0L) {
+        stop("None of the cells has a genotype in the data.")
+    }
 
-    plot_df <- plot_df |>
-        dplyr::mutate(
-            cdna_clean = ifelse(is.na(cdna) | cdna == "", "Unknown", cdna),
-            Variant = paste(gene, cdna_clean, sep = " - ")
-        ) |>
-        dplyr::group_by(Variant) |>
-        dplyr::mutate(n_variants = dplyr::n_distinct(Variant_ID)) |>
-        dplyr::ungroup() |>
-        dplyr::mutate(
-            Variant = ifelse(
-                n_variants > 1,
-                paste0(Variant, " [", Variant_ID, "]"),
-                Variant
-            )
-        ) |>
-        tidyr::complete(
-            Variant,
-            Variant_Genotype,
-            fill = list(Percentage = 0, Count = 0)
-        )
+    # One column per genotype, side by side; the origins of a genotype are stacked in it.
+    # Only the pieces that exist: an outline on a bar of height 0 would draw a line.
+    plot_df <- bars[bars$Count > 0, , drop = FALSE]
+    offsets <- c("WT" = -0.3, "HET" = -0.1, "HOM" = 0.1, "Missing/ADO" = 0.3)
+    variant_levels <- unique(bars$Variant)
+    plot_df$x_position <- match(plot_df$Variant, variant_levels) +
+        offsets[as.character(plot_df$Variant_Genotype)]
+    plot_df$Contradicted <- if ("Origin" %in% colnames(plot_df)) {
+        !is.na(plot_df$Origin) & plot_df$Origin == "contradicted"
+    } else {
+        FALSE
+    }
+    has_origin <- "Origin" %in% colnames(plot_df)
 
     p <- ggplot2::ggplot(
         plot_df,
-        ggplot2::aes(x = Variant, y = Percentage, fill = Variant_Genotype)
+        ggplot2::aes(
+            x = x_position,
+            y = Percentage,
+            fill = Key,
+            colour = Contradicted,
+            group = interaction(Variant, Variant_Genotype)
+        )
     ) +
-        ggplot2::geom_bar(stat = "identity", position = "dodge") +
+        ggplot2::geom_col(width = 0.18, position = "stack", linewidth = 0.6) +
+        ggplot2::scale_x_continuous(
+            breaks = seq_along(variant_levels),
+            labels = variant_levels
+        ) +
+        ggplot2::scale_colour_manual(
+            values = c("TRUE" = "black", "FALSE" = NA),
+            guide = "none"
+        ) +
         ggplot2::ylab("Percentage (%)") +
         ggplot2::xlab(NULL) +
         ggprism::theme_prism(base_size = 14, base_fontface = "bold") +
         ggplot2::scale_fill_manual(
-            values = c(
-                "WT" = "#d3d3d3",
-                "HET" = "#f39c12",
-                "HOM" = "#c0392b",
-                "Missing/ADO" = "#e0e0e0"
-            ),
-            drop = FALSE
+            values = genotype_origin_palette(),
+            drop = TRUE,
+            name = if (has_origin) "Genotype | origin" else "Genotype"
         ) +
         ggplot2::theme(
-            axis.text.x = ggplot2::element_text(angle = 45, hjust = 1)
+            axis.text.x = ggplot2::element_text(angle = 45, hjust = 1, vjust = 1)
         )
+    if (isTRUE(show_origin)) {
+        p <- p +
+            ggplot2::labs(
+                caption = genotype_source_caption(
+                    obj,
+                    use_compass = use_compass,
+                    cells = names(gate_assignment),
+                    variants = variant_ids
+                )
+            ) +
+            figure_caption_theme()
+    }
 
     return(p)
 }

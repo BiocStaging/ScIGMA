@@ -4,14 +4,43 @@
 \alias{generate_multi_barplot_variant_genotype}
 \title{Generate Multiomics Barplot of DNA Variants vs Protein Clusters}
 \usage{
-generate_multi_barplot_variant_genotype(obj, variant_ids, use_compass = TRUE)
+generate_multi_barplot_variant_genotype(
+  obj,
+  variant_ids,
+  use_compass = TRUE,
+  show_origin = TRUE,
+  cluster_subset = NULL,
+  cells = NULL
+)
+}
+\arguments{
+\item{obj}{A `ScIGMA_object` with protein clusters (`seurat_clusters`).}
+
+\item{variant_ids}{Ids of the variants (row names of the DNA assays).}
+
+\item{use_compass}{Logical. Count the genotypes that COMPASS inferred (the
+native calls when COMPASS has not been run, with a warning).}
+
+\item{show_origin}{Logical. Split the genotypes by origin and give their source
+in the title. `FALSE` draws one bar per cluster and variant with the
+genotypes alone.}
+
+\item{cluster_subset}{Clusters to show, or `NULL` for all.}
+
+\item{cells}{Barcodes to count, or `NULL` for all the cells of the clusters.}
 }
 \value{
-See function documentation for details.
+A plotly figure.
 }
 \description{
-Generate Multiomics Barplot of DNA Variants vs Protein Clusters
+Stacked bars of the genotypes of the variants in each cluster. With
+`show_origin` each genotype is split by where it comes from (a lighter colour
+for a genotype that COMPASS imputed, a darker colour and an outline for a native
+call that COMPASS contradicted); the sum of the pieces of a genotype is its
+percentage without the split. The title gives the share of each origin.
 }
 \examples{
-x <- 1
+\dontrun{
+generate_multi_barplot_variant_genotype(scigma, rownames(scigma$variants.filtered))
+}
 }
