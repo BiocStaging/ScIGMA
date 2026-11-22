@@ -93,11 +93,12 @@ mod_analysis_overview_server <- function(id, ScIGMA_data) {
                 html = spin_double_bounce(),
                 color = "rgba(255, 255, 255, 0.5)" # Fond blanc semi-transparent (pas de bloc blanc opaque)
             )
-            w$show()
-            if (!file.exists(filePath)) {
-                stop("File path doesn't exist\n")
-            }
-            temp_scigma_obj <- tryCatch(
+            # The waiter is shown and always hidden by the step; a failure is
+            # reported in a persistent notification instead of ending the session
+            temp_scigma_obj <- scigma_run_step(w, "Loading the H5 file", {
+                if (!file.exists(filePath)) {
+                    stop("File path doesn't exist: ", filePath)
+                }
                 ScIGMA_profile(
                     "1. Load data (File)",
                     {
@@ -108,12 +109,10 @@ mod_analysis_overview_server <- function(id, ScIGMA_data) {
                         )
                     },
                     filepath = filePath
-                ),
-                error = function(e) {
-                    message("Failed during loadH5")
-                    stop(e$message)
-                }
-            )
+                )
+            })
+            req(!is.null(temp_scigma_obj))
+
             ScIGMA_data$mae <- temp_scigma_obj$mae
             ScIGMA_data$mae_raw <- temp_scigma_obj$mae
             ScIGMA_data$filetype <- temp_scigma_obj$filetype
@@ -123,7 +122,6 @@ mod_analysis_overview_server <- function(id, ScIGMA_data) {
             init_metrics$init_number_cell <- NULL
             init_metrics$init_number_dna_variant <- NULL
 
-            w$hide()
             message(whereami::whereami())
 
             trigger("dataLoaded")
@@ -335,23 +333,27 @@ mod_analysis_overview_server <- function(id, ScIGMA_data) {
                 html = spin_loaders(1, color = "black"),
                 color = "rgba(255, 255, 255, 0.5)" # Fond blanc semi-transparent (pas de bloc blanc opaque)
             )
-            w$show()
 
-            # Reset pipeline to raw data to prevent recursive subsetting overhead
-            ScIGMA_data$reset_analysis()
-
-            # Store initial cell and DNA variant info (Using MAE_RAW)
-            init_metrics$init_number_cell <- ncol(ScIGMA_data$mae)
-            init_metrics$init_number_dna_variant <- nrow(ScIGMA_data$mae[[
-                "dna_variants"
-            ]])
-
-            message(whereami::whereami())
-
-            # Execute Pipeline: Filter + Annotate + Proportions
-            temp_scigma_obj <- tryCatch(
+            # The waiter is shown and always hidden by the step: before, an error
+            # left the overlay on screen while its notification disappeared
+            # after 10 s.
+            step_done <- scigma_run_step(
+                w,
+                "DNA variant filtering and annotation",
                 {
-                    filter_and_annotate_variants(
+                    # Reset pipeline to raw data to prevent recursive subsetting overhead
+                    ScIGMA_data$reset_analysis()
+
+                    # Store initial cell and DNA variant info (Using MAE_RAW)
+                    init_metrics$init_number_cell <- ncol(ScIGMA_data$mae)
+                    init_metrics$init_number_dna_variant <- nrow(ScIGMA_data$mae[[
+                        "dna_variants"
+                    ]])
+
+                    message(whereami::whereami())
+
+                    # Execute Pipeline: Filter + Annotate + Proportions
+                    temp_scigma_obj <- filter_and_annotate_variants(
                         obj = ScIGMA_data,
                         min_dp = overview_preprocess_minDp,
                         min_gq = overview_preprocess_minGq,
@@ -361,33 +363,22 @@ mod_analysis_overview_server <- function(id, ScIGMA_data) {
                         min_cell_pt = overview_preprocess_minCellPt,
                         min_mut_cell_pt = overview_preprocess_minMutCellPt
                     )
-                },
-                error = function(e) {
-                    remove_modal_spinner()
-                    # print(e)
-                    message("DNA variant filtering and annotation failed")
-                    shiny::showNotification(
-                        e$message,
-                        type = "error",
-                        duration = 10
-                    )
-                    req(FALSE)
+
+                    # Update Global R6 Reference
+                    ScIGMA_data$mae <- temp_scigma_obj$mae
+
+                    # Sanitize MAE
+                    ScIGMA_data$mae <- sanitize_mae_strings(ScIGMA_data$mae)
+
+                    ScIGMA_data$cnv_dp_filtered <- NULL
+                    TRUE
                 }
             )
-
-            # Update Global R6 Reference
-            ScIGMA_data$mae <- temp_scigma_obj$mae
-
-            # Sanitize MAE
-            ScIGMA_data$mae <- sanitize_mae_strings(ScIGMA_data$mae)
-
-
-            ScIGMA_data$cnv_dp_filtered <- NULL
+            req(isTRUE(step_done))
 
             message(whereami::whereami())
 
             # Trigger downstream modules
-            w$hide()
             trigger("dnaVariant_filtered")
             trigger("launch_umap")
         })
