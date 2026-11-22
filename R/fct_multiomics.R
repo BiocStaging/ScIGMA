@@ -220,6 +220,28 @@ generate_multi_umap_dna_genotype <- function(
     return(p)
 }
 
+#' Clone of each cell, with "Missing" for the cells that have none
+#'
+#' Assigning "Missing" into a factor does not work (R generates `NA` and a
+#' warning when "Missing" is not a level, even when there is no `NA` to
+#' replace), so the labels are built as characters and turned back into a
+#' factor that keeps the order of the clones and puts "Missing" last.
+#'
+#' @param clones Named factor (or character vector) of clones, by barcode.
+#' @param cells Character vector of barcodes.
+#' @return A factor with one value per cell. "Missing" is the last level.
+#' @noRd
+clone_labels_with_missing <- function(clones, cells) {
+    labels <- as.character(clones[cells])
+    labels[is.na(labels)] <- "Missing"
+    clone_levels <- if (is.factor(clones)) {
+        levels(clones)
+    } else {
+        sort(unique(as.character(clones)))
+    }
+    factor(labels, levels = c(setdiff(clone_levels, "Missing"), "Missing"))
+}
+
 #' Generate Multiomics Barplot of DNA Clones vs Unsupervised Clusters
 #' @return See function documentation for details.
 #' @examples
@@ -238,8 +260,7 @@ generate_multi_barplot_clones_per_cluster <- function(obj) {
 
     clusters <- obj$seurat_object@meta.data$seurat_clusters
     names(clusters) <- rownames(obj$seurat_object@meta.data)
-    clones <- obj$dna.clones[names(clusters)]
-    clones[is.na(clones)] <- "Missing"
+    clones <- clone_labels_with_missing(obj$dna.clones, names(clusters))
 
     plot_df <- data.frame(Cluster = clusters, Clone = clones) |>
         dplyr::group_by(Cluster, Clone) |>
@@ -537,8 +558,7 @@ generate_multi_barplot_clones_per_gate <- function(obj) {
         gate_assignment[gate_cells] <- gate_name
     }
 
-    clones <- obj$dna.clones[names(gate_assignment)]
-    clones[is.na(clones)] <- "Missing"
+    clones <- clone_labels_with_missing(obj$dna.clones, names(gate_assignment))
 
     plot_df <- data.frame(Gate = gate_assignment, Clone = clones) |>
         dplyr::group_by(Gate, Clone) |>

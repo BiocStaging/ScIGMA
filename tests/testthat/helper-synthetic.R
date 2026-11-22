@@ -268,3 +268,29 @@ protein_heatmap_object <- function(with_normalized = FALSE, extra_proteins = 0L)
     )
     obj
 }
+
+# Seurat object with clusters, in an ScIGMA object, for the clone barplots.
+# 12 cells in two clusters; the clones are known for cells 1 to 9 only.
+barplot_test_object <- function() {
+    cells <- paste0("cell", 1:12)
+    counts <- Matrix::Matrix(
+        1,
+        nrow = 3,
+        ncol = 12,
+        sparse = TRUE,
+        dimnames = list(paste0("P", 1:3), cells)
+    )
+    seurat <- Seurat::CreateSeuratObject(counts = counts)
+    seurat$seurat_clusters <- factor(rep(c("0", "1"), each = 6), levels = c("0", "1"))
+    obj <- ScIGMA_object$new()
+    obj$seurat_object <- seurat
+    obj$dna.clones <- stats::setNames(
+        factor(
+            c(rep("clone_01", 4), rep("clone_02", 2), rep("clone_01", 2), "clone_02"),
+            levels = c("clone_01", "clone_02")
+        ),
+        cells[1:9]
+    )
+    obj$dna_clone_colors <- c(clone_01 = "#112233", clone_02 = "#445566")
+    obj
+}
