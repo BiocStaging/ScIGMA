@@ -52,7 +52,6 @@ run_scigma_pipeline <- function(h5_path, params, manual_gates) {
         use_imputed = TRUE
     )
 
-    message("ht_res computeted")
     active_clones <- ht_res$clones
     ScIGMA_data$cnv.active.clones <- active_clones
 

@@ -32,8 +32,6 @@ extract_variant_genotypes <- function(mae_data, variant_id, use_compass) {
         as.data.frame() |>
         rownames_to_column("cell_barcode")
     colnames(extracted_df) <- c("cell_barcode", "variant_vector")
-    message("inside extract_variant before mutate variant_vector")
-    message("\n")
 
     extracted_df <- extracted_df %>%
         dplyr::mutate(
@@ -51,8 +49,6 @@ extract_variant_genotypes <- function(mae_data, variant_id, use_compass) {
     colnames(extracted_df)[
         colnames(extracted_df) == "cell_barcode"
     ] <- "Barcode"
-    message("inside extract_variant after mutate variant_vector")
-    message("\n")
 
     return(extracted_df)
 }
