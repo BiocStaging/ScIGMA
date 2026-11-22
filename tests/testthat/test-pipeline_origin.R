@@ -87,3 +87,21 @@ test_that("the CNV analysis of the pipeline leaves out the cells below the minim
     kept <- ScIGMA:::cnv_active_clones(obj, origin_clones(), 50)
     expect_identical(names(kept), paste0("c", c(1:5, 7)))
 })
+
+test_that("the pipeline depends on the version of ScIGMA, and has the table of the origin", {
+    skip_if_not(file.exists(pipeline_file("_targets.R")), "the reproducibility folder is not there")
+    skip_if_not_installed("targets")
+    withr::local_dir(pipeline_file(""))
+    manifest <- targets::tar_manifest(callr_function = NULL)
+    expect_true(all(c("scigma_version", "ScIGMA_obj", "tbl_genotype_origin", "session_info_file") %in% manifest$name))
+    # The analysis takes the version as an input, so a new build of the package rebuilds it
+    expect_match(manifest$command[manifest$name == "ScIGMA_obj"], "scigma_version", fixed = TRUE)
+    expect_match(manifest$command[manifest$name == "scigma_version"], "packageVersion", fixed = TRUE)
+    # The figures follow from the analysis
+    figures <- manifest$name[startsWith(manifest$name, "fig_")]
+    expect_gt(length(figures), 15L)
+    # The version is read at each run, and rebuilds what follows only when it changes
+    network <- targets::tar_network(callr_function = NULL, targets_only = TRUE)
+    edges <- network$edges
+    expect_true(any(edges$from == "scigma_version" & edges$to == "ScIGMA_obj"))
+})

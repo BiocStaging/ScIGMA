@@ -1,9 +1,17 @@
 #' Run ScIGMA pipeline on the downloaded dataset
 #' @param h5_path Path to the raw .h5 file
 #' @param params Parsed YAML configuration list
+#' @param manual_gates Manual scADT-seq gates (see `data/manual_gates.rds`)
+#' @param scigma_version Version of the ScIGMA package that runs the analysis
+#'   (makes this step, and the figures, depend on it)
 #' @return A processed data object
-run_scigma_pipeline <- function(h5_path, params, manual_gates) {
-    message("Running analytical pipeline on: ", h5_path)
+run_scigma_pipeline <- function(
+    h5_path,
+    params,
+    manual_gates,
+    scigma_version = as.character(utils::packageVersion("ScIGMA"))
+) {
+    message("Running analytical pipeline on: ", h5_path, " (ScIGMA ", scigma_version, ")")
 
     # 1. High-Fidelity Data Ingestion
     message("Loading HDF5 matrix...")

@@ -42,9 +42,16 @@ list(
     format = "file"
   ),
 
+  # targets does not track the code of the ScIGMA package: its version does, so that a new
+  # build rebuilds the analysis and the figures (the cue re-reads the version at each run)
+  tar_target(
+    scigma_version,
+    as.character(utils::packageVersion("ScIGMA")),
+    cue = tar_cue(mode = "always")
+  ),
   tar_target(
     ScIGMA_obj,
-    run_scigma_pipeline(raw_h5_file, params, manual_gates)
+    run_scigma_pipeline(raw_h5_file, params, manual_gates, scigma_version)
   ),
   tar_target(
     session_info_file,
