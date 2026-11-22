@@ -6,8 +6,8 @@
 #' @param id Module id.
 #' @param current Named list of the values that the controls had before the
 #'   interface was rebuilt (names: `mode`, `cluster_proteins`, `cluster_within`,
-#'   `cluster_clones`, `unassigned`, `clip`, `max_cells`); missing entries get
-#'   the defaults.
+#'   `cluster_clones`, `unassigned`, `show_origin`, `clip`, `max_cells`); missing
+#'   entries get the defaults.
 #'
 #' @noRd
 mod_protein_heatmap_ui <- function(id, current = list()) {
@@ -61,6 +61,11 @@ mod_protein_heatmap_ui <- function(id, current = list()) {
                     ns("unassigned"),
                     "Show the unassigned cells",
                     value = value("unassigned", FALSE)
+                ),
+                shiny::checkboxInput(
+                    ns("show_origin"),
+                    "Show the native share of each clone and cell",
+                    value = value("show_origin", TRUE)
                 ),
                 shiny::numericInput(
                     ns("clip"),
@@ -160,6 +165,7 @@ mod_protein_heatmap_server <- function(id, ScIGMA_data) {
                     cluster_within_clones = isTRUE(or_default(input$cluster_within, TRUE)),
                     cluster_clones = isTRUE(or_default(input$cluster_clones, TRUE)),
                     include_unassigned = isTRUE(or_default(input$unassigned, FALSE)),
+                    show_origin = !isFALSE(input$show_origin),
                     max_cells_per_clone = per_clone,
                     clip = bound
                 ),

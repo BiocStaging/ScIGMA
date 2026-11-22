@@ -63,10 +63,10 @@ mod_analysis_multiomics_server <- function(id, ScIGMA_data) {
             compass_exists <- has_compass(ScIGMA_data)
 
             # "Show genotype origin ?": on by default, only with COMPASS genotypes
-            origin_switch_ui <- function(id) {
+            origin_switch_ui <- function(id, label = "Show genotype origin (native / imputed) ?") {
                 switch <- shinyWidgets::materialSwitch(
                     inputId = ns(id),
-                    label = "Show genotype origin (native / imputed) ?",
+                    label = label,
                     value = TRUE,
                     status = "success"
                 )
@@ -135,7 +135,8 @@ mod_analysis_multiomics_server <- function(id, ScIGMA_data) {
                                     3,
                                     bslib::card(
                                         shiny::h3("Projection Controls"),
-                                        shiny::div(compass_switch_ui_ptnUMAP_DNA, align = "left")
+                                        shiny::div(compass_switch_ui_ptnUMAP_DNA, align = "left"),
+                                        origin_switch_ui("show_origin_clones", "Show the genotype origin behind the clones ?")
                                     )
                                 ),
                                 shiny::column(
@@ -357,16 +358,24 @@ mod_analysis_multiomics_server <- function(id, ScIGMA_data) {
 
             shiny::req(dna_clones_to_use)
 
+            show_origin <- !isFALSE(input$show_origin_clones)
+            clone_labels <- clone_support_labels(ScIGMA_data, dna_clones_to_use, use_compass, show_origin)
+
             ptnUmap_dna_df <- as.data.frame(ScIGMA_data$seurat_object@reductions$umap@cell.embeddings)
             ptnUmap_dna_df$dna_clones <- as.character(dna_clones_to_use[rownames(ptnUmap_dna_df)])
             ptnUmap_dna_df$dna_clones[is.na(ptnUmap_dna_df$dna_clones)] <- "Missing"
+            ptnUmap_dna_df$dna_clones <- ifelse(
+                ptnUmap_dna_df$dna_clones %in% names(clone_labels),
+                clone_labels[ptnUmap_dna_df$dna_clones],
+                ptnUmap_dna_df$dna_clones
+            )
 
             p <- plot_ly(
                 data = ptnUmap_dna_df,
                 x = ~umap_1, y = ~umap_2,
                 type = "scattergl", mode = "markers",
                 color = ~dna_clones,
-                colors = ScIGMA_data$dna_clone_colors, # R6 palette utilization
+                colors = relabel_clone_colors(ScIGMA_data$dna_clone_colors, clone_labels), # R6 palette utilization
                 marker = list(size = 5, opacity = 0.8),
                 text = ~ paste("<b>DNA clones</b>:", dna_clones),
                 hoverinfo = "text"
@@ -374,6 +383,7 @@ mod_analysis_multiomics_server <- function(id, ScIGMA_data) {
                 layout(
                     xaxis = c(list(title = "<b>UMAP 1</b>"), prism_axis_style),
                     yaxis = c(list(title = "<b>UMAP 2</b>"), prism_axis_style),
+                    title = genotype_figure_title(if (show_origin) clone_source_caption(ScIGMA_data, use_compass)),
                     legend = list(title = list(text = "<b>Clones</b>"))
                 ) %>%
                 config(displaylogo = FALSE)
@@ -522,6 +532,11 @@ mod_analysis_multiomics_server <- function(id, ScIGMA_data) {
             df_all <- do.call(rbind, df_list)
             df_all$Clone <- as.character(df_all$Clone)
             df_all$Clone[is.na(df_all$Clone)] <- "Missing"
+
+            use_compass <- isTRUE(input$use_compass_biplot)
+            show_origin <- !isFALSE(input$show_origin_biplot)
+            clone_labels <- clone_support_labels(ScIGMA_data, dna_clones_to_use, use_compass, show_origin)
+            df_all$Clone <- ifelse(df_all$Clone %in% names(clone_labels), clone_labels[df_all$Clone], df_all$Clone)
             
             # Reorder Gate based on original tree order
             gate_levels <- vapply(ScIGMA_data$protein_gating_tree$meta_list, \(x) as.character(x$name), character(1))
@@ -558,6 +573,7 @@ mod_analysis_multiomics_server <- function(id, ScIGMA_data) {
                     barmode = "group",
                     xaxis = c(list(title = "", tickangle = 45), prism_axis_style),
                     yaxis = c(list(title = "<b>Frequency (%)</b>", range = c(0, 125)), prism_axis_style),
+                    title = genotype_figure_title(if (show_origin) clone_source_caption(ScIGMA_data, use_compass)),
                     legend = list(title = list(text = "<b>Clone</b>")),
                     margin = list(b = 100, t = 50)
                 ) |>
@@ -589,6 +605,16 @@ mod_analysis_multiomics_server <- function(id, ScIGMA_data) {
             )
 
             dna_clones_clusters_df$Clone <- forcats::fct_na_value_to_level(dna_clones_clusters_df$Clone, level = "Missing")
+
+            use_compass <- isTRUE(input$clusterPtn_DNA_compass_choice)
+            show_origin <- !isFALSE(input$show_origin_cluster)
+            clone_labels <- clone_support_labels(ScIGMA_data, dna_clones_to_use, use_compass, show_origin)
+            dna_clones_clusters_df$Clone <- as.character(dna_clones_clusters_df$Clone)
+            dna_clones_clusters_df$Clone <- ifelse(
+                dna_clones_clusters_df$Clone %in% names(clone_labels),
+                clone_labels[dna_clones_clusters_df$Clone],
+                dna_clones_clusters_df$Clone
+            )
 
             if (!is.null(input$selected_clusters_multiomics) && length(input$selected_clusters_multiomics) > 0) {
                 dna_clones_clusters_df <- dna_clones_clusters_df |> dplyr::filter(as.character(Cluster) %in% input$selected_clusters_multiomics)
@@ -624,7 +650,8 @@ mod_analysis_multiomics_server <- function(id, ScIGMA_data) {
                     # xaxis = c(list(title = "<b>DNA Variants</b>"), prism_axis_style),
                     xaxis = c(list(title = ""), prism_axis_style),
                     yaxis = c(list(title = "<b>Frequency (%)</b>", range = c(0, 125)), prism_axis_style),
-                    legend = list(title = list(text = "<b>Genotype</b>")),
+                    title = genotype_figure_title(if (show_origin) clone_source_caption(ScIGMA_data, use_compass)),
+                    legend = list(title = list(text = "<b>Clone</b>")),
                     margin = list(b = 100, t = 50)
                 ) |>
                 plotly::config(displaylogo = FALSE)

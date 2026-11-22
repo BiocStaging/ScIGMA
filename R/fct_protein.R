@@ -452,6 +452,11 @@ protein_heatmap_clone_colors <- function(obj, clone_levels) {
 #'   `getOption("ScIGMA.seed")` and otherwise the default seed, 42. It is
 #'   recorded in `obj$seed_log` when a subsampling happens. The random state of
 #'   the session is left untouched.
+#' @param show_origin Logical. After COMPASS the clones come from the genotypes
+#'   that it inferred: give, in the title of each clone, the share of the genotype
+#'   calls of its cells that are native, and add a strip of the share of native
+#'   calls of each cell (mode `"cells"`) or of each clone (mode `"clones"`).
+#'   `FALSE` draws the clones alone.
 #'
 #' @return A `ComplexHeatmap::Heatmap`; draw it with `ComplexHeatmap::draw()`.
 #' @examples
@@ -470,7 +475,8 @@ generate_protein_heatmap <- function(
     exclude = "small",
     max_cells_per_clone = 2000,
     clip = 3,
-    seed = NULL
+    seed = NULL,
+    show_origin = TRUE
 ) {
     mode <- match.arg(mode)
     if (is.null(obj$dna.clones)) {
@@ -519,6 +525,23 @@ generate_protein_heatmap <- function(
     )
     n_cells <- lengths(cells_by_clone)
     colors <- protein_heatmap_clone_colors(obj, clone_levels)
+
+    # The share of native genotype calls behind each clone and each cell
+    support <- NULL
+    if (isTRUE(show_origin) && has_compass(obj)) {
+        support <- list(
+            clone = summarise_genotype_origin(obj, by = "clone", clones = obj$dna.clones),
+            cell = summarise_genotype_origin(obj, by = "cell")
+        )
+    }
+    native_share_text <- vapply(clone_levels, function(level) {
+        row <- support$clone[support$clone$Clone == level, , drop = FALSE]
+        if (is.null(support) || nrow(row) != 1L || is.na(row$Pct_Native)) {
+            return("")
+        }
+        sprintf("; %.0f%% native", row$Pct_Native)
+    }, character(1))
+    native_ramp <- circlize::colorRamp2(c(0, 100), c("#F7F7F7", "#252525"))
     palette <- function(limit) {
         circlize::colorRamp2(
             c(-limit, 0, limit),
@@ -547,10 +570,19 @@ generate_protein_heatmap <- function(
         }
         groups <- factor(rep(clone_levels, shown), levels = clone_levels)
         titles <- sprintf(
-            "%s\nn = %s",
+            "%s\nn = %s%s",
             clone_levels,
-            ifelse(shown < n_cells, paste0(shown, " of ", n_cells), n_cells)
+            ifelse(shown < n_cells, paste0(shown, " of ", n_cells), n_cells),
+            native_share_text
         )
+        annotations <- list(Clone = as.character(groups))
+        if (!is.null(support)) {
+            annotations[["Native (%)"]] <- ComplexHeatmap::anno_simple(
+                support$cell$Pct_Native[match(colnames(zscores), support$cell$Barcode)],
+                col = native_ramp,
+                na_col = "white"
+            )
+        }
         ComplexHeatmap::Heatmap(
             zscores,
             name = "z-score",
@@ -560,11 +592,16 @@ generate_protein_heatmap <- function(
             column_title = titles,
             column_title_gp = grid::gpar(fontsize = 9),
             column_title_rot = if (length(clone_levels) > 6L) 90 else 0,
-            top_annotation = ComplexHeatmap::HeatmapAnnotation(
-                Clone = as.character(groups),
-                col = list(Clone = colors),
-                annotation_name_side = "left",
-                show_legend = TRUE
+            top_annotation = do.call(
+                ComplexHeatmap::HeatmapAnnotation,
+                c(
+                    annotations,
+                    list(
+                        col = list(Clone = colors),
+                        annotation_name_side = "left",
+                        show_legend = TRUE
+                    )
+                )
             ),
             cluster_rows = cluster_rows,
             clustering_method_rows = "ward.D2",
@@ -595,21 +632,36 @@ generate_protein_heatmap <- function(
         if (!is.finite(limit) || limit == 0) {
             limit <- 1
         }
+        annotations <- list(
+            Clone = clone_levels,
+            Cells = ComplexHeatmap::anno_barplot(
+                as.integer(n_cells),
+                gp = grid::gpar(fill = unname(colors), col = NA),
+                height = grid::unit(2, "cm")
+            )
+        )
+        if (!is.null(support)) {
+            annotations[["Native (%)"]] <- ComplexHeatmap::anno_simple(
+                support$clone$Pct_Native[match(clone_levels, support$clone$Clone)],
+                col = native_ramp,
+                na_col = "white"
+            )
+        }
         ComplexHeatmap::Heatmap(
             pseudo_bulk,
             name = "z-score",
             col = palette(limit),
             heatmap_legend_param = list(at = protein_heatmap_legend_ticks(limit)),
-            top_annotation = ComplexHeatmap::HeatmapAnnotation(
-                Clone = clone_levels,
-                Cells = ComplexHeatmap::anno_barplot(
-                    as.integer(n_cells),
-                    gp = grid::gpar(fill = unname(colors), col = NA),
-                    height = grid::unit(2, "cm")
-                ),
-                col = list(Clone = colors),
-                annotation_name_side = "left",
-                show_legend = TRUE
+            top_annotation = do.call(
+                ComplexHeatmap::HeatmapAnnotation,
+                c(
+                    annotations,
+                    list(
+                        col = list(Clone = colors),
+                        annotation_name_side = "left",
+                        show_legend = TRUE
+                    )
+                )
             ),
             cluster_rows = cluster_rows,
             clustering_method_rows = "ward.D2",
@@ -651,9 +703,15 @@ generate_protein_barplot <- function(obj, title = "Protein Percentage Distributi
 #' @param logy Boolean. Apply log1p on the Y axis. Default FALSE.
 #' @param color_genotype Character vector indicating the clones to color (e.g., "1", "2"). If NULL or "None", uniform coloring.
 #' @param title The plot title.
+#' @param show_origin Logical. With clones, name each one with its size and the
+#'   share of the genotype calls of its cells that are native (after COMPASS the
+#'   clones come from genotypes that it inferred) and give the source of the clones
+#'   under the title. `FALSE` names the clones only.
 #' @return An interactive Plotly object.
 #' @examples
-#' x <- 1
+#' \dontrun{
+#' generate_protein_biplot(scigma, "CD19", "CD33", color_genotype = c("clone_01", "clone_02"))
+#' }
 #' @export
 generate_protein_biplot <- function(
     obj, 
@@ -662,7 +720,8 @@ generate_protein_biplot <- function(
     logx = FALSE, 
     logy = FALSE, 
     color_genotype = NULL,
-    title = "Protein Biplot"
+    title = "Protein Biplot",
+    show_origin = TRUE
 ) {
     if (!"proteins" %in% names(obj$mae)) {
         stop("The 'proteins' matrix is missing from the MAE object.")
@@ -707,6 +766,7 @@ generate_protein_biplot <- function(
     color_formula <- NULL
     color_palette <- NULL
     marker_config <- list(size = 5, opacity = 0.8, color = "#2c3e50")
+    source_caption <- NULL
 
     if (!is.null(color_genotype) && !identical(color_genotype, "None")) {
         if (is.null(obj$dna.clones)) stop("Missing clonal assignment (obj$dna.clones).")
@@ -721,10 +781,31 @@ generate_protein_biplot <- function(
             "Other"
         )
 
+        # The clones with their size and their share of native genotype calls
+        clone_labels <- clone_support_labels(
+            obj,
+            obj$dna.clones,
+            use_compass = TRUE,
+            show_origin = show_origin
+        )
+        shown_labels <- ifelse(
+            color_genotype %in% names(clone_labels),
+            clone_labels[color_genotype],
+            color_genotype
+        )
+        plot_df$Genotype <- ifelse(
+            plot_df$Genotype %in% color_genotype,
+            shown_labels[match(plot_df$Genotype, color_genotype)],
+            plot_df$Genotype
+        )
+        if (isTRUE(show_origin)) {
+            source_caption <- clone_source_caption(obj, use_compass = TRUE)
+        }
+
         # Locking Z-Indexing ("Other" at the bottom)
         plot_df$Genotype <- factor(
             plot_df$Genotype,
-            levels = c("Other", color_genotype)
+            levels = c("Other", unname(shown_labels))
         )
         plot_df <- plot_df[order(plot_df$Genotype), ]
 
@@ -732,7 +813,10 @@ generate_protein_biplot <- function(
 
         # Merging palettes
         if (!is.null(obj$dna_clone_colors)) {
-            color_palette <- c(obj$dna_clone_colors, "Other" = "#e0e0e033")
+            color_palette <- c(
+                relabel_clone_colors(obj$dna_clone_colors, clone_labels),
+                "Other" = "#e0e0e033"
+            )
         } else {
             warning("obj$dna_clone_colors not found, using the default palette.")
             color_palette <- "Set1" 
@@ -754,7 +838,10 @@ generate_protein_biplot <- function(
     ) %>%
         plotly::layout(
             title = list(
-                text = paste("<b>", title, "</b>"),
+                text = paste0(
+                    "<b>", title, "</b>",
+                    if (!is.null(source_caption)) paste0("<br><sup>", source_caption, "</sup>")
+                ),
                 font = list(family = "Arial", size = 18)
             ),
             plot_bgcolor = "white",
@@ -773,8 +860,8 @@ generate_protein_biplot <- function(
                 ),
                 prism_axis_style
             ),
-            legend = list(title = list(text = "<b>Genotype</b>")),
-            margin = list(l = 60, r = 30, b = 60, t = 50)
+            legend = list(title = list(text = "<b>Clones</b>")),
+            margin = list(l = 60, r = 30, b = 60, t = if (is.null(source_caption)) 50 else 70)
         ) %>%
         plotly::config(displaylogo = FALSE)
 

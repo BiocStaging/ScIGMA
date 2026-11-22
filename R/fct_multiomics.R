@@ -201,25 +201,45 @@ compute_population_genotype_distribution <- function(
 }
 
 #' Generate Multiomics UMAP with DNA Clones
-#' @return See function documentation for details.
+#'
+#' After COMPASS the clones come from the genotypes that it inferred. With
+#' `show_origin` each clone is labelled with its size and the share of the
+#' genotype calls of its cells that are native, and the caption says where the
+#' clones come from.
+#'
+#' @param obj A `ScIGMA_object` with a UMAP and DNA clones.
+#' @param use_compass Logical. Show the COMPASS clones (the clones built from the
+#'   native calls when COMPASS has not been run).
+#' @param show_origin Logical. Give the native share of each clone and the source
+#'   of the clones. `FALSE` draws the clones alone.
+#' @return A ggplot.
 #' @examples
-#' x <- 1
+#' \dontrun{
+#' generate_multi_umap_dna_clones(scigma)
+#' }
 #' @export
-generate_multi_umap_dna_clones <- function(obj, use_compass = TRUE) {
+generate_multi_umap_dna_clones <- function(obj, use_compass = TRUE, show_origin = TRUE) {
     if (
         is.null(obj$seurat_object) || is.null(obj$seurat_object@reductions$umap)
     ) {
         stop("UMAP not computed.")
     }
-    if (is.null(obj$dna.clones)) {
+    clones <- select_dna_clones(obj, use_compass)
+    if (is.null(clones)) {
         stop("DNA clones not assigned.")
     }
+    labels <- clone_support_labels(obj, clones, use_compass, show_origin)
 
     umap_df <- as.data.frame(obj$seurat_object@reductions$umap@cell.embeddings)
     umap_df$barcode <- rownames(umap_df)
 
-    umap_df$dna_clones <- as.character(obj$dna.clones[umap_df$barcode])
+    umap_df$dna_clones <- as.character(clones[umap_df$barcode])
     umap_df$dna_clones[is.na(umap_df$dna_clones)] <- "Missing"
+    umap_df$dna_clones <- ifelse(
+        umap_df$dna_clones %in% names(labels),
+        labels[umap_df$dna_clones],
+        umap_df$dna_clones
+    )
 
     p <- ggplot2::ggplot(
         umap_df,
@@ -233,8 +253,13 @@ generate_multi_umap_dna_clones <- function(obj, use_compass = TRUE) {
     if (!is.null(obj$dna_clone_colors)) {
         p <- p +
             ggplot2::scale_color_manual(
-                values = c(obj$dna_clone_colors, "Missing" = "#e0e0e0")
+                values = c(relabel_clone_colors(obj$dna_clone_colors, labels), "Missing" = "#e0e0e0")
             )
+    }
+    if (isTRUE(show_origin)) {
+        p <- p +
+            ggplot2::labs(caption = clone_source_caption(obj, use_compass)) +
+            figure_caption_theme()
     }
     return(p)
 }
@@ -366,24 +391,40 @@ clone_labels_with_missing <- function(clones, cells) {
 }
 
 #' Generate Multiomics Barplot of DNA Clones vs Unsupervised Clusters
-#' @return See function documentation for details.
+#'
+#' @param obj A `ScIGMA_object` with protein clusters and DNA clones.
+#' @param use_compass Logical. Show the COMPASS clones (the clones built from the
+#'   native calls when COMPASS has not been run).
+#' @param show_origin Logical. Give the native share of each clone and the source
+#'   of the clones in the caption. `FALSE` draws the clones alone.
+#' @return A ggplot.
 #' @examples
-#' x <- 1
+#' \dontrun{
+#' generate_multi_barplot_clones_per_cluster(scigma)
+#' }
 #' @export
-generate_multi_barplot_clones_per_cluster <- function(obj) {
+generate_multi_barplot_clones_per_cluster <- function(obj, use_compass = TRUE, show_origin = TRUE) {
     if (
         is.null(obj$seurat_object) ||
             !"seurat_clusters" %in% colnames(obj$seurat_object@meta.data)
     ) {
         stop("Clusters not computed.")
     }
-    if (is.null(obj$dna.clones)) {
+    dna_clones <- select_dna_clones(obj, use_compass)
+    if (is.null(dna_clones)) {
         stop("DNA clones not assigned.")
     }
+    labels <- c(
+        clone_support_labels(obj, dna_clones, use_compass, show_origin),
+        Missing = "Missing"
+    )
 
     clusters <- obj$seurat_object@meta.data$seurat_clusters
     names(clusters) <- rownames(obj$seurat_object@meta.data)
-    clones <- clone_labels_with_missing(obj$dna.clones, names(clusters))
+    clones <- relabel_clones(
+        clone_labels_with_missing(dna_clones, names(clusters)),
+        labels
+    )
 
     plot_df <- data.frame(Cluster = clusters, Clone = clones) |>
         dplyr::group_by(Cluster, Clone) |>
@@ -404,8 +445,13 @@ generate_multi_barplot_clones_per_cluster <- function(obj) {
     if (!is.null(obj$dna_clone_colors)) {
         p <- p +
             ggplot2::scale_fill_manual(
-                values = c(obj$dna_clone_colors, "Missing" = "#e0e0e0")
+                values = c(relabel_clone_colors(obj$dna_clone_colors, labels), "Missing" = "#e0e0e0")
             )
+    }
+    if (isTRUE(show_origin)) {
+        p <- p +
+            ggplot2::labs(caption = clone_source_caption(obj, use_compass, names(clusters))) +
+            figure_caption_theme()
     }
     return(p)
 }
@@ -771,17 +817,30 @@ generate_multi_barplot_gating_genotype <- function(
 }
 
 #' Generate Multiomics Barplot of DNA Clones vs Gating Subpopulations
-#' @return See function documentation for details.
+#'
+#' @param obj A `ScIGMA_object` with protein gates and DNA clones.
+#' @param use_compass Logical. Show the COMPASS clones (the clones built from the
+#'   native calls when COMPASS has not been run).
+#' @param show_origin Logical. Give the native share of each clone and the source
+#'   of the clones in the caption. `FALSE` draws the clones alone.
+#' @return A ggplot.
 #' @examples
-#' x <- 1
+#' \dontrun{
+#' generate_multi_barplot_clones_per_gate(scigma)
+#' }
 #' @export
-generate_multi_barplot_clones_per_gate <- function(obj) {
+generate_multi_barplot_clones_per_gate <- function(obj, use_compass = TRUE, show_origin = TRUE) {
     if (is.null(obj$protein_gates)) {
         stop("No protein gates defined.")
     }
-    if (is.null(obj$dna.clones)) {
+    dna_clones <- select_dna_clones(obj, use_compass)
+    if (is.null(dna_clones)) {
         stop("DNA clones not assigned.")
     }
+    labels <- c(
+        clone_support_labels(obj, dna_clones, use_compass, show_origin),
+        Missing = "Missing"
+    )
 
     all_cells <- unique(unlist(obj$protein_gates))
     # We assign cells to their last defined gate if overlapping
@@ -793,7 +852,10 @@ generate_multi_barplot_clones_per_gate <- function(obj) {
         gate_assignment[gate_cells] <- gate_name
     }
 
-    clones <- clone_labels_with_missing(obj$dna.clones, names(gate_assignment))
+    clones <- relabel_clones(
+        clone_labels_with_missing(dna_clones, names(gate_assignment)),
+        labels
+    )
 
     plot_df <- data.frame(Gate = gate_assignment, Clone = clones) |>
         dplyr::group_by(Gate, Clone) |>
@@ -814,8 +876,13 @@ generate_multi_barplot_clones_per_gate <- function(obj) {
     if (!is.null(obj$dna_clone_colors)) {
         p <- p +
             ggplot2::scale_fill_manual(
-                values = c(obj$dna_clone_colors, "Missing" = "#e0e0e0")
+                values = c(relabel_clone_colors(obj$dna_clone_colors, labels), "Missing" = "#e0e0e0")
             )
+    }
+    if (isTRUE(show_origin)) {
+        p <- p +
+            ggplot2::labs(caption = clone_source_caption(obj, use_compass, names(gate_assignment))) +
+            figure_caption_theme()
     }
     return(p)
 }

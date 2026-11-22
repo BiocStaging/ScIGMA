@@ -4,14 +4,29 @@
 \alias{generate_multi_barplot_clones_per_gate}
 \title{Generate Multiomics Barplot of DNA Clones vs Gating Subpopulations}
 \usage{
-generate_multi_barplot_clones_per_gate(obj)
+generate_multi_barplot_clones_per_gate(
+  obj,
+  use_compass = TRUE,
+  show_origin = TRUE
+)
+}
+\arguments{
+\item{obj}{A `ScIGMA_object` with protein gates and DNA clones.}
+
+\item{use_compass}{Logical. Show the COMPASS clones (the clones built from the
+native calls when COMPASS has not been run).}
+
+\item{show_origin}{Logical. Give the native share of each clone and the source
+of the clones in the caption. `FALSE` draws the clones alone.}
 }
 \value{
-See function documentation for details.
+A ggplot.
 }
 \description{
 Generate Multiomics Barplot of DNA Clones vs Gating Subpopulations
 }
 \examples{
-x <- 1
+\dontrun{
+generate_multi_barplot_clones_per_gate(scigma)
+}
 }

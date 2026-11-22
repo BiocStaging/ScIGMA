@@ -125,6 +125,7 @@ mod_analysis_Protein_server <- function(id, ScIGMA_data) {
                         cluster_within = "cluster_within",
                         cluster_clones = "cluster_clones",
                         unassigned = "unassigned",
+                        show_origin = "show_origin",
                         clip = "clip",
                         max_cells = "max_cells"
                     ),
@@ -267,6 +268,11 @@ mod_analysis_Protein_server <- function(id, ScIGMA_data) {
                                             "None",
                                             levels(ScIGMA_data$dna.clones)
                                         )
+                                    ),
+                                    checkboxInput(
+                                        ns("biplot_show_origin"),
+                                        "Show the native share of each clone",
+                                        TRUE
                                     ),
                                     hr(),
                                     h4("Gating"),
@@ -701,17 +707,35 @@ mod_analysis_Protein_server <- function(id, ScIGMA_data) {
                     "Other"
                 )
 
+                # The clones with their size and their share of native genotype calls
+                clone_labels <- clone_support_labels(
+                    ScIGMA_data,
+                    ScIGMA_data$dna.clones,
+                    use_compass = TRUE,
+                    show_origin = !isFALSE(input$biplot_show_origin)
+                )
+                shown_labels <- ifelse(
+                    input$color_genotype %in% names(clone_labels),
+                    clone_labels[input$color_genotype],
+                    input$color_genotype
+                )
+                plot_df$Genotype <- ifelse(
+                    plot_df$Genotype %in% input$color_genotype,
+                    shown_labels[match(plot_df$Genotype, input$color_genotype)],
+                    plot_df$Genotype
+                )
+
                 # 3. Factorial locking (Z-Indexing): By placing "Other" first, Plotly will draw the gray points in the background
                 plot_df$Genotype <- factor(
                     plot_df$Genotype,
-                    levels = c("Other", input$color_genotype)
+                    levels = c("Other", unname(shown_labels))
                 )
                 plot_df <- plot_df[order(plot_df$Genotype), ]
 
                 color_formula <- ~Genotype
 
                 color_palette <- c(
-                    ScIGMA_data$dna_clone_colors,
+                    relabel_clone_colors(ScIGMA_data$dna_clone_colors, clone_labels),
                     "Other" = "#e0e0e033"
                 )
 

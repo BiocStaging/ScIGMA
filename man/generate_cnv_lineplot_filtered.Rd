@@ -8,7 +8,8 @@ generate_cnv_lineplot_filtered(
   obj,
   features = NULL,
   projection_type = "Genes+amplicons",
-  clone = NULL
+  clone = NULL,
+  show_origin = TRUE
 )
 }
 \arguments{
@@ -19,6 +20,10 @@ generate_cnv_lineplot_filtered(
 \item{projection_type}{"Position" or "Genes+amplicons".}
 
 \item{clone}{The name of the clone to display (default is the first available).}
+
+\item{show_origin}{Logical. Give, in the title, the size of the clone and the
+share of the genotype calls of its cells that are native (after COMPASS the
+clones come from genotypes that it inferred).}
 }
 \value{
 A plot object (Plotly or standard depending on plot_cnv_genome).
@@ -28,5 +33,7 @@ API function to generate the Ploidy profile lineplot in the same
 way as in the Shiny module `mod_analysis_CNV`.
 }
 \examples{
-x <- 1
+\dontrun{
+generate_cnv_lineplot_filtered(scigma, features = "chr17", clone = "clone_01")
+}
 }

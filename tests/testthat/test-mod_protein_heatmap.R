@@ -16,7 +16,8 @@ test_that("the controls keep the values they had before the interface was rebuil
     expect_match(html, 'value="cells"[^>]*checked')
     expect_match(html, 'id="h-clip"[^>]*value="3"')
     expect_match(html, 'id="h-max_cells"[^>]*value="2000"')
-    for (control in c("mode", "cluster_proteins", "cluster_within", "cluster_clones", "unassigned", "clip", "max_cells", "plot", "download")) {
+    expect_match(html, 'id="h-show_origin"[^>]*type="checkbox"[^>]*checked|checked[^>]*id="h-show_origin"') # on by default
+    for (control in c("mode", "cluster_proteins", "cluster_within", "cluster_clones", "unassigned", "show_origin", "clip", "max_cells", "plot", "download")) {
         expect_match(html, paste0("h-", control), fixed = TRUE)
     }
 
@@ -29,6 +30,9 @@ test_that("the controls keep the values they had before the interface was rebuil
     expect_match(html, 'id="h-clip"[^>]*value="2"')
     expect_match(html, 'id="h-unassigned"[^>]*type="checkbox"[^>]*checked|checked[^>]*id="h-unassigned"')
     expect_no_match(html, 'id="h-cluster_clones"[^>]*checked')
+
+    off <- as.character(mod_protein_heatmap_ui("h", current = list(show_origin = FALSE)))
+    expect_no_match(off, 'id="h-show_origin"[^>]*checked')
 })
 
 test_that("without variant clusters the module says so and draws nothing", {
@@ -227,4 +231,26 @@ test_that("the protein tab offers the heatmap next to the ridge plot and keeps t
             expect_match(html, 'id="[^"]*abundance_heatmap-clip"[^>]*value="2"')
         }
     ), warning = muffle_plotly_events)
+})
+
+test_that("after COMPASS the heatmap gives the native share of each clone, and the checkbox removes it", {
+    obj <- origin_module_object()
+    shiny::testServer(
+        mod_protein_heatmap_server,
+        args = list(ScIGMA_data = obj),
+        {
+            do.call(gargoyle::init, as.list(heatmap_flags))
+            session$flushReact()
+            expect_match(as.character(output$message$html), "COMPASS clones")
+            expect_match(as.character(heatmap_object()@column_title[1]), "75% native", fixed = TRUE)
+            expect_true("Native (%)" %in% names(heatmap_object()@top_annotation@anno_list))
+
+            session$setInputs(show_origin = FALSE)
+            expect_identical(as.character(heatmap_object()@column_title[1]), "clone_01\nn = 3")
+            expect_false("Native (%)" %in% names(heatmap_object()@top_annotation@anno_list))
+
+            session$setInputs(show_origin = TRUE, mode = "clones")
+            expect_true("Native (%)" %in% names(heatmap_object()@top_annotation@anno_list))
+        }
+    )
 })

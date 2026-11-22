@@ -84,6 +84,11 @@ mod_analysis_CNV_server <- function(id, ScIGMA_data) {
                                         label = "Use COMPASS imputed clones",
                                         value = FALSE,
                                         status = "primary"
+                                    ),
+                                    checkboxInput(
+                                        ns("cnv_show_origin"),
+                                        "Show the native share of each clone",
+                                        TRUE
                                     )
                                 ),
                                 column(
@@ -488,7 +493,8 @@ mod_analysis_CNV_server <- function(id, ScIGMA_data) {
                         generate_cnv_heatmap_filtered(
                             obj = ScIGMA_data,
                             features = cnv_xAxis,
-                            projection_type = input$cnv_xAxis_projection
+                            projection_type = input$cnv_xAxis_projection,
+                            show_origin = !isFALSE(input$cnv_show_origin)
                         ),
                         error = function(e) {
                             shiny::showNotification(
@@ -514,7 +520,8 @@ mod_analysis_CNV_server <- function(id, ScIGMA_data) {
                             obj = ScIGMA_data,
                             features = cnv_xAxis,
                             projection_type = input$cnv_xAxis_projection,
-                            clone = input$cnv_lineplot_cluster
+                            clone = input$cnv_lineplot_cluster,
+                            show_origin = !isFALSE(input$cnv_show_origin)
                         ),
                         error = function(e) {
                             shiny::showNotification(

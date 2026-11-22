@@ -14,7 +14,8 @@ generate_protein_heatmap(
   exclude = "small",
   max_cells_per_clone = 2000,
   clip = 3,
-  seed = NULL
+  seed = NULL,
+  show_origin = TRUE
 )
 }
 \arguments{
@@ -46,6 +47,12 @@ default); `NULL` shows them all.}
 `getOption("ScIGMA.seed")` and otherwise the default seed, 42. It is
 recorded in `obj$seed_log` when a subsampling happens. The random state of
 the session is left untouched.}
+
+\item{show_origin}{Logical. After COMPASS the clones come from the genotypes
+that it inferred: give, in the title of each clone, the share of the genotype
+calls of its cells that are native, and add a strip of the share of native
+calls of each cell (mode `"cells"`) or of each clone (mode `"clones"`).
+`FALSE` draws the clones alone.}
 }
 \value{
 A `ComplexHeatmap::Heatmap`; draw it with `ComplexHeatmap::draw()`.

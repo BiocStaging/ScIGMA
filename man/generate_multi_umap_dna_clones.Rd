@@ -4,14 +4,28 @@
 \alias{generate_multi_umap_dna_clones}
 \title{Generate Multiomics UMAP with DNA Clones}
 \usage{
-generate_multi_umap_dna_clones(obj, use_compass = TRUE)
+generate_multi_umap_dna_clones(obj, use_compass = TRUE, show_origin = TRUE)
+}
+\arguments{
+\item{obj}{A `ScIGMA_object` with a UMAP and DNA clones.}
+
+\item{use_compass}{Logical. Show the COMPASS clones (the clones built from the
+native calls when COMPASS has not been run).}
+
+\item{show_origin}{Logical. Give the native share of each clone and the source
+of the clones. `FALSE` draws the clones alone.}
 }
 \value{
-See function documentation for details.
+A ggplot.
 }
 \description{
-Generate Multiomics UMAP with DNA Clones
+After COMPASS the clones come from the genotypes that it inferred. With
+`show_origin` each clone is labelled with its size and the share of the
+genotype calls of its cells that are native, and the caption says where the
+clones come from.
 }
 \examples{
-x <- 1
+\dontrun{
+generate_multi_umap_dna_clones(scigma)
+}
 }

@@ -15,15 +15,6 @@ run_multiomics <- function(obj, code) {
         }
     )
 }
-# What a rendered plotly output holds, as text (JSON escapes "/" and the angle brackets)
-widget_text <- function(widget) {
-    text <- paste(unlist(widget), collapse = " ")
-    text <- gsub("\\/", "/", text, fixed = TRUE)
-    text <- gsub("\\u003c", "<", text, fixed = TRUE)
-    text <- gsub("\\u003e", ">", text, fixed = TRUE)
-    gsub("\\u0026", "&", text, fixed = TRUE)
-}
-
 test_that("the genotypes per protein cluster come from the API figure, with or without the origin", {
     obj <- origin_module_object()
     run_multiomics(obj, function(env) {
@@ -119,7 +110,7 @@ test_that("the tab offers the switches of the origin, only usable once COMPASS h
     run_multiomics(obj, function(env) {
         with(env, {
             html <- as.character(output$multiomics_main_ui$html)
-            for (id in c("show_origin_variant", "show_origin_cluster", "show_origin_biplot")) {
+            for (id in c("show_origin_variant", "show_origin_cluster", "show_origin_biplot", "show_origin_clones")) {
                 expect_match(html, id, fixed = TRUE)
             }
             expect_false(grepl("pointer-events: none", html, fixed = TRUE)) # nothing is disabled
@@ -132,8 +123,49 @@ test_that("the tab offers the switches of the origin, only usable once COMPASS h
         with(env, {
             html <- as.character(output$multiomics_main_ui$html)
             expect_match(html, "show_origin_cluster", fixed = TRUE)
-            # The four switches of the matrix and the three of the origin are disabled
-            expect_length(regmatches(html, gregexpr("pointer-events: none", html, fixed = TRUE))[[1]], 7L)
+            # The four switches of the matrix and the four of the origin are disabled
+            expect_length(regmatches(html, gregexpr("pointer-events: none", html, fixed = TRUE))[[1]], 8L)
+        })
+    })
+})
+
+test_that("the figures of clones give the native share of each clone, and the switch removes it", {
+    obj <- origin_module_object()
+    # The clones per cluster read the normalised proteins, as the app has them at this stage
+    proteins <- obj$mae[["proteins"]]
+    SummarizedExperiment::assay(proteins, "normalized") <- SummarizedExperiment::assay(proteins, "counts")
+    obj$mae[["proteins"]] <- proteins
+    run_multiomics(obj, function(env) {
+        with(env, {
+            # UMAP of the clones
+            session$setInputs(ptnUMAP_DNA_acc_gtMtx_choice = TRUE, show_origin_clones = TRUE)
+            umap <- widget_text(output$ptnUMAP_DNA_acc_dnaClones_plot)
+            expect_match(umap, "clone_01 (n = 3; 75% native)", fixed = TRUE)
+            expect_match(umap, "clone_03 (n = 2; 50% native)", fixed = TRUE)
+            expect_match(umap, "Clones: COMPASS", fixed = TRUE)
+            session$setInputs(show_origin_clones = FALSE)
+            umap_plain <- widget_text(output$ptnUMAP_DNA_acc_dnaClones_plot)
+            expect_false(grepl("native)", umap_plain, fixed = TRUE))
+            expect_false(grepl("Clones: COMPASS", umap_plain, fixed = TRUE))
+
+            # Clones per protein cluster
+            session$setInputs(
+                clusterPtn_DNA_compass_choice = TRUE,
+                show_origin_cluster = TRUE,
+                selected_clusters_multiomics = c("0", "1")
+            )
+            per_cluster <- widget_text(output$plot_clust_clones)
+            expect_match(per_cluster, "clone_02 (n = 3; 67% native)", fixed = TRUE)
+            expect_match(per_cluster, "Clones: COMPASS", fixed = TRUE)
+            session$setInputs(show_origin_cluster = FALSE)
+            expect_false(grepl("native)", widget_text(output$plot_clust_clones), fixed = TRUE))
+
+            # Clones per gate
+            session$setInputs(use_compass_biplot = TRUE, show_origin_biplot = TRUE)
+            per_gate <- widget_text(output$biplot_dna_clone_distribution_plot)
+            expect_match(per_gate, "clone_01 (n = 3; 75% native)", fixed = TRUE)
+            session$setInputs(show_origin_biplot = FALSE)
+            expect_false(grepl("native)", widget_text(output$biplot_dna_clone_distribution_plot), fixed = TRUE))
         })
     })
 })

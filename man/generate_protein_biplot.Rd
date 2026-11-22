@@ -11,7 +11,8 @@ generate_protein_biplot(
   logx = FALSE,
   logy = FALSE,
   color_genotype = NULL,
-  title = "Protein Biplot"
+  title = "Protein Biplot",
+  show_origin = TRUE
 )
 }
 \arguments{
@@ -28,6 +29,11 @@ generate_protein_biplot(
 \item{color_genotype}{Character vector indicating the clones to color (e.g., "1", "2"). If NULL or "None", uniform coloring.}
 
 \item{title}{The plot title.}
+
+\item{show_origin}{Logical. With clones, name each one with its size and the
+share of the genotype calls of its cells that are native (after COMPASS the
+clones come from genotypes that it inferred) and give the source of the clones
+under the title. `FALSE` names the clones only.}
 }
 \value{
 An interactive Plotly object.
@@ -38,5 +44,7 @@ two protein markers outside the Shiny context, with the possibility to color
 by a specific genotype/clone.
 }
 \examples{
-x <- 1
+\dontrun{
+generate_protein_biplot(scigma, "CD19", "CD33", color_genotype = c("clone_01", "clone_02"))
+}
 }

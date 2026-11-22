@@ -1,0 +1,91 @@
+# The share of native genotypes behind each clone, in labels and captions.
+
+test_that("a clone is labelled with its size and its share of native calls", {
+    obj <- compass_origin_object()
+    expect_identical(
+        clone_support_labels(obj),
+        c(
+            clone_01 = "clone_01 (n = 3; 75% native)",
+            clone_02 = "clone_02 (n = 3; 67% native)", # 8 of 12 calls
+            clone_03 = "clone_03 (n = 2; 50% native)"
+        )
+    )
+    # Clones given by the caller, here without the cell c8 and with a clone that has no call
+    partial <- stats::setNames(
+        factor(c("clone_01", "clone_01", "clone_03", "Missing"), levels = c("clone_01", "clone_03", "Missing")),
+        c("c1", "c2", "c7", "nobody")
+    )
+    labels <- clone_support_labels(obj, partial)
+    expect_identical(names(labels), c("clone_01", "clone_03", "Missing"))
+    expect_identical(labels[["clone_01"]], "clone_01 (n = 2; 75% native)") # c1 four native, c2 two of four
+    expect_identical(labels[["clone_03"]], "clone_03 (n = 1; 100% native)") # c7 only
+    expect_identical(labels[["Missing"]], "Missing") # no call to count
+
+    # Clones renamed by the user: the labels follow the names that are there now
+    renamed <- origin_clones()
+    levels(renamed) <- c("tumour", "subclone", "rare")
+    expect_identical(unname(clone_support_labels(obj, renamed))[1], "tumour (n = 3; 75% native)")
+})
+
+test_that("the labels are the names of the clones when there is nothing to say", {
+    obj <- compass_origin_object()
+    plain <- c(clone_01 = "clone_01", clone_02 = "clone_02", clone_03 = "clone_03")
+    expect_identical(clone_support_labels(obj, show_origin = FALSE), plain)
+    expect_identical(clone_support_labels(obj, use_compass = FALSE), plain)
+    expect_identical(clone_support_labels(obj, use_compass = NULL), plain)
+    # No COMPASS results
+    S4Vectors::metadata(obj$mae)$compass <- NULL
+    expect_identical(clone_support_labels(obj), plain)
+    # Character clones
+    expect_identical(clone_support_labels(obj, c(a = "x", b = "y")), c(x = "x", y = "y"))
+})
+
+test_that("the caption says where the clones come from", {
+    obj <- compass_origin_object()
+    expect_identical(
+        clone_source_caption(obj),
+        "Clones: COMPASS, from genotypes that are native 66%, imputed 28%, contradicted 6% (32 calls)"
+    )
+    # For some cells only: c1 and c8, four calls each, native 4 and imputed 4
+    expect_identical(
+        clone_source_caption(obj, cells = c("c1", "c8")),
+        "Clones: COMPASS, from genotypes that are native 50%, imputed 50%, contradicted 0% (8 calls)"
+    )
+    expect_match(clone_source_caption(obj, use_compass = FALSE), "native calls of the cells whose genotypes are all there", fixed = TRUE)
+    expect_match(clone_source_caption(ScIGMA_object$new()), "native calls", fixed = TRUE)
+    expect_identical(clone_source_caption(obj, cells = "nobody"), "Clones: COMPASS (no inferred call)")
+})
+
+test_that("the shares of the origins are percentages of the inferred calls", {
+    shares <- origin_shares(expected_origin())
+    expect_identical(shares$calls, 32L)
+    expect_equal(c(shares$native, shares$imputed, shares$contradicted), 100 * c(21, 9, 2) / 32)
+    expect_identical(shares$variants, 4L)
+    none <- origin_shares(matrix(0L, nrow = 2, ncol = 3))
+    expect_identical(none$calls, 0L)
+    expect_true(is.na(none$native))
+    expect_identical(none$variants, 0L)
+
+    # A variant that COMPASS was not given (row of 0) is not a call: 4 calls in 6 cells
+    mixed <- matrix(c(1L, 2L, 0L, 0L, 1L, 3L), nrow = 2, byrow = TRUE)
+    partial <- origin_shares(mixed)
+    expect_identical(partial$calls, 4L)
+    expect_equal(c(partial$native, partial$imputed, partial$contradicted), c(50, 25, 25))
+    expect_identical(partial$variants, 2L)
+})
+
+test_that("the clones and their colours can be renamed by their labels", {
+    clones <- stats::setNames(factor(c("clone_02", "clone_01", "clone_02")), c("a", "b", "c"))
+    labels <- c(clone_01 = "clone_01 (n = 1)", clone_02 = "clone_02 (n = 2)")
+    renamed <- relabel_clones(clones, labels)
+    expect_identical(levels(renamed), c("clone_01 (n = 1)", "clone_02 (n = 2)"))
+    expect_identical(as.character(renamed), c("clone_02 (n = 2)", "clone_01 (n = 1)", "clone_02 (n = 2)"))
+    expect_identical(names(renamed), c("a", "b", "c"))
+
+    colors <- c(clone_01 = "#111111", clone_02 = "#222222", Missing = "#e0e0e0")
+    expect_identical(
+        relabel_clone_colors(colors, labels),
+        c("clone_01 (n = 1)" = "#111111", "clone_02 (n = 2)" = "#222222", Missing = "#e0e0e0")
+    )
+    expect_null(relabel_clone_colors(NULL, labels))
+})

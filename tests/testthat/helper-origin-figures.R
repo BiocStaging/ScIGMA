@@ -29,6 +29,9 @@ origin_figure_object <- function(with_origin = FALSE) {
         assay = "RNA"
     )
     obj$seurat_object <- seurat
+    obj$dna_clone_colors <- c(
+        clone_01 = "#112233", clone_02 = "#445566", clone_03 = "#778899", Missing = "#e0e0e0"
+    )
     obj$protein_gates <- list(
         G1 = c("c1", "c2", "c3", "c4", "c5"),
         G2 = c("c5", "c6", "c7", "c8")
@@ -39,15 +42,33 @@ origin_figure_object <- function(with_origin = FALSE) {
 # The figure fixture with a protein experiment and a gating tree, for the
 # multi-omics tab. Gate "G1" is c1-c5 and "G2" is c5-c8 (indices into the barcodes
 # of the proteins); the variants carry a gene, a protein change and a cDNA change.
-origin_module_object <- function(with_origin = FALSE) {
+origin_module_object <- function(with_origin = FALSE, with_cnv = FALSE) {
     obj <- origin_figure_object(with_origin)
     cells <- paste0("c", 1:8)
     proteins <- SummarizedExperiment::SummarizedExperiment(
         assays = list(counts = matrix(1:24, nrow = 3, dimnames = list(paste0("P", 1:3), cells)))
     )
-    experiments <- MultiAssayExperiment::experiments(obj$mae)
+    experiments <- c(
+        as.list(MultiAssayExperiment::experiments(obj$mae)),
+        list(proteins = proteins)
+    )
+    if (with_cnv) {
+        # Eight amplicons on four genes; the ploidy of the clones (amplicons x clones)
+        amplicon_ids <- paste0("amp", 1:8)
+        experiments$amplicons <- SummarizedExperiment::SummarizedExperiment(
+            assays = list(counts = matrix(100L, nrow = 8, ncol = 8, dimnames = list(amplicon_ids, cells))),
+            rowData = S4Vectors::DataFrame(
+                dna_id = amplicon_ids,
+                chrom = c("1", "1", "2", "2", "3", "3", "4", "4"),
+                start_pos = rep(c(100, 900), 4),
+                end_pos = rep(c(200, 1000), 4),
+                symbol = rep(c("KIT", "NRAS", "TP53", "WT1"), each = 2),
+                row.names = amplicon_ids
+            )
+        )
+    }
     mae <- MultiAssayExperiment::MultiAssayExperiment(
-        experiments = c(as.list(experiments), list(proteins = proteins)),
+        experiments = experiments,
         colData = S4Vectors::DataFrame(row.names = cells)
     )
     S4Vectors::metadata(mae) <- S4Vectors::metadata(obj$mae)
@@ -59,5 +80,24 @@ origin_module_object <- function(with_origin = FALSE) {
         meta_list = list(g1 = list(name = "G1"), g2 = list(name = "G2")),
         gates_list = list(g1 = 1:5, g2 = 5:8)
     )
+    if (with_cnv) {
+        obj$ploidy.mtx <- matrix(
+            c(2, 2, 2, 2, 2, 2, 2, 2, # clone_01: diploid
+              2, 2, 1, 1, 2, 2, 2, 2, # clone_02: loses the second chromosome
+              2, 2, 2, 2, 3, 3, 2, 2), # clone_03: gains the third
+            ncol = 3,
+            dimnames = list(paste0("amp", 1:8), levels(origin_clones()))
+        )
+        obj$cnv.active.clones <- origin_clones()
+    }
     obj
+}
+
+# What a rendered plotly output holds, as text (JSON escapes "/" and the angle brackets)
+widget_text <- function(widget) {
+    text <- paste(unlist(widget), collapse = " ")
+    text <- gsub("\\/", "/", text, fixed = TRUE)
+    text <- gsub("\\u003c", "<", text, fixed = TRUE)
+    text <- gsub("\\u003e", ">", text, fixed = TRUE)
+    gsub("\\u0026", "&", text, fixed = TRUE)
 }

@@ -4,14 +4,29 @@
 \alias{generate_multi_barplot_clones_per_cluster}
 \title{Generate Multiomics Barplot of DNA Clones vs Unsupervised Clusters}
 \usage{
-generate_multi_barplot_clones_per_cluster(obj)
+generate_multi_barplot_clones_per_cluster(
+  obj,
+  use_compass = TRUE,
+  show_origin = TRUE
+)
+}
+\arguments{
+\item{obj}{A `ScIGMA_object` with protein clusters and DNA clones.}
+
+\item{use_compass}{Logical. Show the COMPASS clones (the clones built from the
+native calls when COMPASS has not been run).}
+
+\item{show_origin}{Logical. Give the native share of each clone and the source
+of the clones in the caption. `FALSE` draws the clones alone.}
 }
 \value{
-See function documentation for details.
+A ggplot.
 }
 \description{
 Generate Multiomics Barplot of DNA Clones vs Unsupervised Clusters
 }
 \examples{
-x <- 1
+\dontrun{
+generate_multi_barplot_clones_per_cluster(scigma)
+}
 }
