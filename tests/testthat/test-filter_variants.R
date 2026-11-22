@@ -151,3 +151,110 @@ test_that("the filtered genotypes and frequencies are DelayedMatrix objects with
     expect_type(as.matrix(SummarizedExperiment::assay(experiment, "gt")), "integer")
     expect_type(as.matrix(SummarizedExperiment::assay(experiment, "vaf")), "double")
 })
+
+# ---- Pre-selection of the variants ------------------------------------------
+
+# The object restricted to some rows: what the reference sees of a selection
+subset_filter_object <- function(obj, rows) {
+    mae <- obj$mae
+    mae[["dna_variants"]] <- mae[["dna_variants"]][rows, , drop = FALSE]
+    ScIGMA_object$new(mae = mae)
+}
+
+test_that("a pre-selection gives what the reference gives on those variants alone", {
+    data <- filter_test_data(seed = 4)
+    for (backing in c("memory", "hdf5")) {
+        obj <- filter_test_object(data, backing = backing)
+        chosen <- sprintf("v%03d", seq(10, 170, by = 2))
+        rows <- match(chosen, rownames(obj$mae[["dna_variants"]]))
+        expected <- reference_filter_variants(
+            subset_filter_object(obj, rows),
+            min.cell.pt = 30,
+            min.mut.cell.pt = 5
+        )$mae[["dna_variants"]]
+        # Order and duplicates of the request do not matter
+        request <- c(rev(chosen), chosen[1:3])
+
+        actual <- suppressMessages(filter_variant_ScIGMA_mae(
+            obj, variants = request, min.cell.pt = 30, min.mut.cell.pt = 5,
+            block_cells = 64
+        ))$mae[["dna_variants"]]
+
+        expect_gt(nrow(actual), 5)
+        expect_lt(nrow(actual), length(chosen))
+        expect_identical(rownames(actual), rownames(expected))
+        expect_identical(colnames(actual), colnames(expected))
+        for (layer in c("vaf", "gt", "dp", "gq")) {
+            expect_identical(
+                as.matrix(SummarizedExperiment::assay(actual, layer)),
+                as.matrix(SummarizedExperiment::assay(expected, layer)),
+                label = paste(backing, layer)
+            )
+        }
+    }
+})
+
+test_that("keep_selected keeps the chosen variants whatever their prevalence, and nothing else changes", {
+    data <- filter_test_data(seed = 4)
+    obj <- filter_test_object(data)
+    # v001 is never genotyped and v002 never has enough depth
+    chosen <- c("v001", "v002", sprintf("v%03d", 20:60))
+    rows <- match(chosen, rownames(obj$mae[["dna_variants"]]))
+
+    default <- suppressMessages(filter_variant_ScIGMA_mae(obj, variants = chosen))
+    forced <- suppressMessages(filter_variant_ScIGMA_mae(
+        obj, variants = chosen, keep_selected = TRUE
+    ))
+
+    expect_false(any(c("v001", "v002") %in% rownames(default$mae[["dna_variants"]])))
+    forced_experiment <- forced$mae[["dna_variants"]]
+    expect_identical(rownames(forced_experiment), chosen) # all of them, in the order of the table
+    # The cells do not depend on keep_selected
+    expect_identical(colnames(forced_experiment), colnames(default$mae[["dna_variants"]]))
+
+    forced_gt <- as.matrix(SummarizedExperiment::assay(forced_experiment, "gt"))
+    forced_vaf <- as.matrix(SummarizedExperiment::assay(forced_experiment, "vaf"))
+    expect_true(all(forced_gt["v001", ] == 3L)) # never genotyped: missing everywhere
+    expect_true(all(forced_vaf["v001", ] == -1))
+    # The quality filters of the genotypes still apply to the kept variants
+    cells <- match(colnames(forced_experiment), colnames(obj$mae[["dna_variants"]]))
+    expected <- mask_variant_calls(
+        dp = data$dp[rows, cells], gq = data$gq[rows, cells],
+        vaf = data$vaf[rows, cells], gt = data$gt[rows, cells],
+        min.dp = 10, min.gq = 30, vaf.ref = 5, vaf.hom = 95, vaf.het = 35
+    )
+    expect_identical(unname(forced_gt), unname(expected$gt))
+    expect_identical(unname(forced_vaf), unname(expected$vaf))
+
+    # Without a selection keep_selected has nothing to keep
+    all_default <- suppressMessages(filter_variant_ScIGMA_mae(obj))
+    all_forced <- suppressMessages(filter_variant_ScIGMA_mae(obj, keep_selected = TRUE))
+    expect_identical(
+        rownames(all_forced$mae[["dna_variants"]]),
+        rownames(all_default$mae[["dna_variants"]])
+    )
+})
+
+test_that("the selection is recorded, and an unusable selection is refused", {
+    obj <- filter_test_object(filter_test_data(seed = 4))
+    chosen <- sprintf("v%03d", 30:80)
+    filtered <- suppressMessages(filter_variant_ScIGMA_mae(
+        obj, variants = rev(chosen), keep_selected = TRUE
+    ))
+    record <- S4Vectors::metadata(filtered$mae)$variant_preselection
+    expect_identical(record$n_selected, length(chosen))
+    expect_identical(record$n_kept, length(chosen))
+    expect_true(record$keep_selected)
+    expect_identical(record$ids, chosen) # in the order of the table
+
+    # No selection, no record
+    expect_null(S4Vectors::metadata(
+        suppressMessages(filter_variant_ScIGMA_mae(obj))$mae
+    )$variant_preselection)
+
+    expect_error(
+        filter_variant_ScIGMA_mae(obj, variants = c("v001", "nope", "chr9:1:A/C")),
+        "Unknown variants in the selection \\(2\\): nope, chr9:1:A/C"
+    )
+    expect_error(filter_variant_ScIGMA_mae(obj, variants = character()), "empty")
+})

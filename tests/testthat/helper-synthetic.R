@@ -151,7 +151,7 @@ filter_test_object <- function(data, backing = c("memory", "hdf5")) {
                 file, "/layer",
                 dims = dim(values),
                 storage.mode = storage_mode,
-                chunk = c(64, 64),
+                chunk = pmin(c(64, 64), dim(values)),
                 level = 4
             )
             rhdf5::h5write(values, file, "/layer")

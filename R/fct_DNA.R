@@ -73,7 +73,9 @@ filter_variant_ScIGMA_mae <- function(
     vaf.het = 35,
     min.cell.pt = 50,
     min.mut.cell.pt = 1,
-    block_cells = NULL
+    block_cells = NULL,
+    variants = NULL,
+    keep_selected = FALSE
 ) {
     message("Filtering variants and cells (Matrix: Features x Cells)...")
     if (!inherits(obj, "ScIGMA_object")) {
@@ -86,8 +88,36 @@ filter_variant_ScIGMA_mae <- function(
     dp_mtx <- SummarizedExperiment::assay(obj$mae[["dna_variants"]], "dp")
     gq_mtx <- SummarizedExperiment::assay(obj$mae[["dna_variants"]], "gq")
 
-    num_variants <- nrow(gt_mtx)
     num_cells <- ncol(gt_mtx)
+
+    # ---- Optional pre-selection: only these rows are read and filtered ----
+    # `variants` (identifiers, as in the row names) restricts the filtering to the
+    # variants chosen by the user: the coverage of each cell is then measured on
+    # them, and with `keep_selected` they are kept whatever their prevalence.
+    selected_rows <- NULL
+    if (!is.null(variants)) {
+        variants <- unique(as.character(variants))
+        if (length(variants) == 0L) {
+            stop("The variant selection is empty.", call. = FALSE)
+        }
+        unknown <- setdiff(variants, rownames(gt_mtx))
+        if (length(unknown) > 0L) {
+            stop(
+                "Unknown variants in the selection (",
+                length(unknown),
+                "): ",
+                paste(utils::head(unknown, 5L), collapse = ", "),
+                if (length(unknown) > 5L) ", ..." else "",
+                call. = FALSE
+            )
+        }
+        selected_rows <- sort(match(variants, rownames(gt_mtx)))
+    }
+    num_variants <- if (is.null(selected_rows)) {
+        nrow(gt_mtx)
+    } else {
+        length(selected_rows)
+    }
 
     # Calls of `variants` x `cells` (NULL = all variants), filtered, in memory
     filtered_calls <- function(variants, cells) {
@@ -134,7 +164,7 @@ filter_variant_ScIGMA_mae <- function(
     mut_cells_per_variant <- numeric(num_variants)
     variant_cover_per_cell <- numeric(num_cells)
     for (cells in cell_blocks) {
-        calls <- filtered_calls(NULL, cells)
+        calls <- filtered_calls(selected_rows, cells)
         genotyped <- calls$gt != 3L
         cell_cover_per_variant <- cell_cover_per_variant + rowSums(genotyped)
         mut_cells_per_variant <- mut_cells_per_variant +
@@ -145,21 +175,32 @@ filter_variant_ScIGMA_mae <- function(
     variant_keep_tf <- (cell_cover_per_variant >
         num_cells * (min.cell.pt / 100)) &
         (mut_cells_per_variant > num_cells * (min.mut.cell.pt / 100))
+    if (!is.null(selected_rows) && isTRUE(keep_selected)) {
+        variant_keep_tf <- variant_keep_tf | TRUE
+    }
 
     cell_keep_tf <- variant_cover_per_cell > num_variants * (min.cell.pt / 100)
+
+    # Back to the rows of the raw table, in their order
+    if (!is.null(selected_rows)) {
+        variant_keep_rows <- rep(FALSE, nrow(gt_mtx))
+        variant_keep_rows[selected_rows] <- variant_keep_tf
+    } else {
+        variant_keep_rows <- variant_keep_tf
+    }
 
     # ---- 3. MAE Subsetting ----
     mae_filtered <- obj$mae[, cell_keep_tf, drop = FALSE]
 
     mae_filtered[["dna_variants"]] <- mae_filtered[["dna_variants"]][
-        variant_keep_tf,
+        variant_keep_rows,
         ,
         drop = FALSE
     ]
 
     # The filtered genotypes and frequencies are only built for the variants and
     # cells that are kept: the other layers (depth, quality, mask) stay on disk.
-    kept_variants <- which(variant_keep_tf)
+    kept_variants <- which(variant_keep_rows)
     kept_cells <- which(cell_keep_tf)
     kept_dimnames <- list(
         rownames(gt_mtx)[kept_variants],
@@ -210,6 +251,19 @@ filter_variant_ScIGMA_mae <- function(
 
     removed_cells <- num_cells - sum(cell_keep_tf)
     removed_variants <- num_variants - sum(variant_keep_tf)
+    if (!is.null(selected_rows)) {
+        S4Vectors::metadata(filtered_obj$mae)$variant_preselection <- list(
+            n_selected = num_variants,
+            n_kept = sum(variant_keep_tf),
+            keep_selected = isTRUE(keep_selected),
+            ids = rownames(gt_mtx)[selected_rows]
+        )
+        message(sprintf(
+            "Pre-selection: %d of %d variants (cells are filtered on these variants only).",
+            num_variants,
+            nrow(gt_mtx)
+        ))
+    }
     message(sprintf(
         "Filtered out: %d cells and %d variants.",
         removed_cells,

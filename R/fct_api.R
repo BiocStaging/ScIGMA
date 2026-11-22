@@ -275,6 +275,12 @@ unannotated_variant_rowdata <- function(rowdata) {
 #' @param vaf_het Numeric. Maximum VAF for heterozygous call.
 #' @param min_cell_pt Numeric. Minimum percentage of cells covering a variant.
 #' @param min_mut_cell_pt Numeric. Minimum percentage of mutated cells.
+#' @param variants Character vector of variant identifiers (row names of the
+#'   `dna_variants` experiment) or `NULL` (all variants). Only these variants are
+#'   read, filtered and annotated; the coverage of each cell is measured on them.
+#' @param keep_selected Logical. With `variants`, keep them whatever their
+#'   prevalence (`min_cell_pt`, `min_mut_cell_pt`); the quality filters of the
+#'   genotypes still apply.
 #' @return Filtered and annotated ScIGMA_object.
 #' @noRd
 filter_and_annotate_variants <- function(
@@ -285,7 +291,9 @@ filter_and_annotate_variants <- function(
     vaf_hom = 95,
     vaf_het = 30,
     min_cell_pt = 10,
-    min_mut_cell_pt = 10
+    min_mut_cell_pt = 10,
+    variants = NULL,
+    keep_selected = FALSE
 ) {
     # 1. Pipeline execution: Filtering
     obj <- filter_variant_ScIGMA_mae(
@@ -296,7 +304,9 @@ filter_and_annotate_variants <- function(
         vaf.hom = vaf_hom,
         vaf.het = vaf_het,
         min.cell.pt = min_cell_pt,
-        min.mut.cell.pt = min_mut_cell_pt
+        min.mut.cell.pt = min_mut_cell_pt,
+        variants = variants,
+        keep_selected = keep_selected
     )
 
     message("Fetching and injecting annotations...")
