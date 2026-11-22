@@ -165,7 +165,8 @@ int run_compass_inference_cpp(
         int chain_length = 5000,
         bool use_cna = true,
         std::string sex = "female",
-        int seed = 42
+        int seed = 42,
+        std::string progress_prefix = ""   // "" = no progress report
 ) {
     try {
         if ( seed < 0 ) {
@@ -230,6 +231,12 @@ int run_compass_inference_cpp(
                 static_cast<std::uint32_t>(i)
             );
             Inference infer{"", 10.0, i};
+            // One report file per chain: the chains never share a file
+            if (!progress_prefix.empty()) {
+                infer.set_progress(
+                    progress_prefix + "_progress_" + std::to_string(i) + ".txt"
+                );
+            }
             best_trees[i] = infer.find_best_tree(use_cna, chain_length, burn_in);
             results[i] = best_trees[i].log_score;
         }

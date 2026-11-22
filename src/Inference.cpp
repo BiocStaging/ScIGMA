@@ -1,7 +1,9 @@
 #include <Rcpp.h>
 #include <random>
 #include "Random.h"
+#include <algorithm>
 #include <cfloat>
+#include <fstream>
 #include <iostream>
 #include <string>
 
@@ -44,6 +46,18 @@ Inference::~Inference(){
     delete cache_scores;
 }
 
+void Inference::set_progress(const std::string& path){
+    progress_path = path;
+}
+
+void Inference::write_progress(int phase, int step, int total, bool done){
+    if (progress_path.empty()) return;
+    std::ofstream out(progress_path, std::ios::trunc);
+    if (!out) return;
+    if (done) out << "done" << std::endl;
+    else out << phase << " " << step << " " << total << std::endl;
+}
+
 Tree Inference::find_best_tree(bool use_CNA, int nb_steps, int burn_in){
 
     //First, find the best tree without CNA.
@@ -55,6 +69,7 @@ Tree Inference::find_best_tree(bool use_CNA, int nb_steps, int burn_in){
     mcmc(false, nb_steps,burn_in);
     if (!use_CNA){
         if (tree_name!="") best_tree.to_dot(tree_name+".gv",false);
+        write_progress(0, 0, 0, true);
         return best_tree;
     }
 
@@ -62,6 +77,7 @@ Tree Inference::find_best_tree(bool use_CNA, int nb_steps, int burn_in){
     if (!best_tree.contains_candidate_regions()){
         //If cannot find candidate regions which might contain a CNV (or if not cells are attached to the root), return now
         if (tree_name!="") best_tree.to_dot(tree_name+".gv",false);
+        write_progress(0, 0, 0, true);
         return best_tree;
     }
     
@@ -79,7 +95,7 @@ Tree Inference::find_best_tree(bool use_CNA, int nb_steps, int burn_in){
     mcmc(true, nb_steps,0);
     if (tree_name!="") best_tree.to_dot(tree_name+".gv",false);
 
-
+    write_progress(0, 0, 0, true);
     return best_tree;
 }
 
@@ -88,7 +104,9 @@ void Inference::mcmc(bool use_CNA, int nb_steps,int burn_in){
     double best_log_score = -DBL_MAX;
     int move_id;
     int n_best_tree=0;
+    const int report_every = std::max(1, nb_steps / 100);
     for (int step=0;step<nb_steps;step++){
+        if (step % report_every == 0) write_progress(use_CNA ? 2 : 1, step, nb_steps, false);
         if (parameters.verbose) Rcpp::Rcout<<"MCMC step " <<step<<"  ----------------------------------------"<<std::endl;
 
         int max_move_index=4;

@@ -11,8 +11,8 @@ Rcpp::Rostream<false>& Rcpp::Rcerr = Rcpp::Rcpp_cerr_get();
 #endif
 
 // run_compass_inference_cpp
-int run_compass_inference_cpp(Rcpp::IntegerMatrix ref_counts, Rcpp::IntegerMatrix alt_counts, Rcpp::IntegerMatrix genotypes, Rcpp::IntegerVector locus_region_mapping, Rcpp::IntegerMatrix region_counts, Rcpp::StringVector locus_names, Rcpp::StringVector locus_chromosomes, Rcpp::StringVector region_names, Rcpp::StringVector region_chromosomes, Rcpp::StringVector cell_names, std::string output_prefix, int n_chains, int chain_length, bool use_cna, std::string sex, int seed);
-RcppExport SEXP _ScIGMA_run_compass_inference_cpp(SEXP ref_countsSEXP, SEXP alt_countsSEXP, SEXP genotypesSEXP, SEXP locus_region_mappingSEXP, SEXP region_countsSEXP, SEXP locus_namesSEXP, SEXP locus_chromosomesSEXP, SEXP region_namesSEXP, SEXP region_chromosomesSEXP, SEXP cell_namesSEXP, SEXP output_prefixSEXP, SEXP n_chainsSEXP, SEXP chain_lengthSEXP, SEXP use_cnaSEXP, SEXP sexSEXP, SEXP seedSEXP) {
+int run_compass_inference_cpp(Rcpp::IntegerMatrix ref_counts, Rcpp::IntegerMatrix alt_counts, Rcpp::IntegerMatrix genotypes, Rcpp::IntegerVector locus_region_mapping, Rcpp::IntegerMatrix region_counts, Rcpp::StringVector locus_names, Rcpp::StringVector locus_chromosomes, Rcpp::StringVector region_names, Rcpp::StringVector region_chromosomes, Rcpp::StringVector cell_names, std::string output_prefix, int n_chains, int chain_length, bool use_cna, std::string sex, int seed, std::string progress_prefix);
+RcppExport SEXP _ScIGMA_run_compass_inference_cpp(SEXP ref_countsSEXP, SEXP alt_countsSEXP, SEXP genotypesSEXP, SEXP locus_region_mappingSEXP, SEXP region_countsSEXP, SEXP locus_namesSEXP, SEXP locus_chromosomesSEXP, SEXP region_namesSEXP, SEXP region_chromosomesSEXP, SEXP cell_namesSEXP, SEXP output_prefixSEXP, SEXP n_chainsSEXP, SEXP chain_lengthSEXP, SEXP use_cnaSEXP, SEXP sexSEXP, SEXP seedSEXP, SEXP progress_prefixSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::traits::input_parameter< Rcpp::IntegerMatrix >::type ref_counts(ref_countsSEXP);
@@ -31,13 +31,14 @@ BEGIN_RCPP
     Rcpp::traits::input_parameter< bool >::type use_cna(use_cnaSEXP);
     Rcpp::traits::input_parameter< std::string >::type sex(sexSEXP);
     Rcpp::traits::input_parameter< int >::type seed(seedSEXP);
-    rcpp_result_gen = Rcpp::wrap(run_compass_inference_cpp(ref_counts, alt_counts, genotypes, locus_region_mapping, region_counts, locus_names, locus_chromosomes, region_names, region_chromosomes, cell_names, output_prefix, n_chains, chain_length, use_cna, sex, seed));
+    Rcpp::traits::input_parameter< std::string >::type progress_prefix(progress_prefixSEXP);
+    rcpp_result_gen = Rcpp::wrap(run_compass_inference_cpp(ref_counts, alt_counts, genotypes, locus_region_mapping, region_counts, locus_names, locus_chromosomes, region_names, region_chromosomes, cell_names, output_prefix, n_chains, chain_length, use_cna, sex, seed, progress_prefix));
     return rcpp_result_gen;
 END_RCPP
 }
 
 static const R_CallMethodDef CallEntries[] = {
-    {"_ScIGMA_run_compass_inference_cpp", (DL_FUNC) &_ScIGMA_run_compass_inference_cpp, 16},
+    {"_ScIGMA_run_compass_inference_cpp", (DL_FUNC) &_ScIGMA_run_compass_inference_cpp, 17},
     {NULL, NULL, 0}
 };
 

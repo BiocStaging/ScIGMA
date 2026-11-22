@@ -17,6 +17,7 @@ Imports:
     httr,
     jsonlite, 
     bslib,
+    callr,
     circlize,
     colorBlindness,
     ComplexHeatmap,

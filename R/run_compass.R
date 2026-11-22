@@ -20,6 +20,9 @@ NULL
 #'   generator seeded with `(seed, i)`, independent of R's RNG and of thread
 #'   scheduling, so a run is reproducible for a given seed. `NULL` selects the
 #'   default seed (see `scigma_seed()`).
+#' @param progress_prefix Character or `NULL`. When given, each chain writes its
+#'   progress in `<progress_prefix>_progress_<chain>.txt` (see
+#'   `compass_job_progress()`); the report does not change the results.
 #'
 #' @return Named list of the output file paths, with the seed used in the
 #'   attribute `seed`.
@@ -37,7 +40,8 @@ run_compass_mcmc <- function(variant_matrices,
                             chain_length = 5000L,
                             patient_sex = "female",
                             use_cna = TRUE,
-                            seed = NULL) {
+                            seed = NULL,
+                            progress_prefix = NULL) {
     # Automatic barcode extraction if not provided
     if (is.null(cell_names)) {
         cell_names <- colnames(variant_matrices$REF)
@@ -83,7 +87,8 @@ run_compass_mcmc <- function(variant_matrices,
                 chain_length = as.integer(chain_length),
                 use_cna = use_cna,
                 sex = patient_sex,
-                seed = seed
+                seed = seed,
+                progress_prefix = if (is.null(progress_prefix)) "" else progress_prefix
             )
         },
         error = function(e) {
