@@ -35,3 +35,29 @@ origin_figure_object <- function(with_origin = FALSE) {
     )
     obj
 }
+
+# The figure fixture with a protein experiment and a gating tree, for the
+# multi-omics tab. Gate "G1" is c1-c5 and "G2" is c5-c8 (indices into the barcodes
+# of the proteins); the variants carry a gene, a protein change and a cDNA change.
+origin_module_object <- function(with_origin = FALSE) {
+    obj <- origin_figure_object(with_origin)
+    cells <- paste0("c", 1:8)
+    proteins <- SummarizedExperiment::SummarizedExperiment(
+        assays = list(counts = matrix(1:24, nrow = 3, dimnames = list(paste0("P", 1:3), cells)))
+    )
+    experiments <- MultiAssayExperiment::experiments(obj$mae)
+    mae <- MultiAssayExperiment::MultiAssayExperiment(
+        experiments = c(as.list(experiments), list(proteins = proteins)),
+        colData = S4Vectors::DataFrame(row.names = cells)
+    )
+    S4Vectors::metadata(mae) <- S4Vectors::metadata(obj$mae)
+    obj$mae <- mae
+    selected <- obj$variants.filtered
+    selected$protein <- c("p.Lys1Glu", "p.Asn2Ile", "p.Gly3Arg", "p.Cys4Tyr")
+    obj$variants.filtered <- selected
+    obj$protein_gating_tree <- list(
+        meta_list = list(g1 = list(name = "G1"), g2 = list(name = "G2")),
+        gates_list = list(g1 = 1:5, g2 = 5:8)
+    )
+    obj
+}

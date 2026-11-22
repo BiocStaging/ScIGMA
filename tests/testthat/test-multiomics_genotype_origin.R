@@ -165,6 +165,11 @@ test_that("the barplot by cluster stacks the origins of each genotype and keeps 
         c("WT | native", "WT | imputed", "WT | contradicted", "HET | native", "HET | imputed", "HET | contradicted")
     )
     expect_identical(built$x$layout$barmode, "stack")
+    # The bars keep the order of the clusters and variants, whichever piece comes first
+    order <- built$x$layout$xaxis$categoryarray
+    expect_identical(order[1:2], c("<b>C0</b> | KIT - c.1A>G", "<b>C0</b> | NRAS - c.2C>T"))
+    expect_identical(order[3:4], c("<b>C1</b> | KIT - c.1A>G", "<b>C1</b> | NRAS - c.2C>T"))
+    expect_identical(built$x$layout$xaxis$categoryorder, "array")
     expect_match(built$x$layout$title$text, "Genotypes: COMPASS (native 56%, imputed 31%, contradicted 12% of 16 calls; 2 variants)", fixed = TRUE)
     expect_match(built$x$layout$legend$title$text, "Genotype | origin", fixed = TRUE)
 

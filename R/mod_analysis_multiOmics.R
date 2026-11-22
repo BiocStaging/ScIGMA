@@ -60,7 +60,24 @@ mod_analysis_multiomics_server <- function(id, ScIGMA_data) {
 
             tabs <- list()
 
-            compass_exists <- !is.null(S4Vectors::metadata(ScIGMA_data$mae)$compass)
+            compass_exists <- has_compass(ScIGMA_data)
+
+            # "Show genotype origin ?": on by default, only with COMPASS genotypes
+            origin_switch_ui <- function(id) {
+                switch <- shinyWidgets::materialSwitch(
+                    inputId = ns(id),
+                    label = "Show genotype origin (native / imputed) ?",
+                    value = TRUE,
+                    status = "success"
+                )
+                if (!compass_exists) {
+                    switch <- shiny::div(
+                        style = "pointer-events: none; opacity: 0.5;",
+                        switch
+                    )
+                }
+                shiny::div(switch, align = "left")
+            }
 
             # Panel 1 : Protein UMAP x SNV
             if (has_dna && has_umap) {
@@ -146,7 +163,8 @@ mod_analysis_multiomics_server <- function(id, ScIGMA_data) {
                                         ),
                                         shiny::div(compass_switch_ui_ptnUMAP_DNA_acc_dnaVariants,
                                             align = "left"
-                                        )
+                                        ),
+                                        origin_switch_ui("show_origin_variant")
                                     )
                                 ),
                                 shiny::column(
@@ -201,7 +219,8 @@ mod_analysis_multiomics_server <- function(id, ScIGMA_data) {
                                     multiple = TRUE,
                                     options = list(`actions-box` = TRUE)
                                 ),
-                                shiny::div(compass_switch_ui_clusterPtn_DNA, align = "left")
+                                shiny::div(compass_switch_ui_clusterPtn_DNA, align = "left"),
+                                origin_switch_ui("show_origin_cluster")
                             )
                         ),
                         shiny::column(
@@ -273,7 +292,8 @@ mod_analysis_multiomics_server <- function(id, ScIGMA_data) {
                                     ),
                                     options = list(`live-search` = TRUE)
                                 ),
-                                shiny::div(compass_switch_ui_use_compass_biplot, align = "left")
+                                shiny::div(compass_switch_ui_use_compass_biplot, align = "left"),
+                                origin_switch_ui("show_origin_biplot")
                             )
                         ),
                         shiny::column(
@@ -330,16 +350,10 @@ mod_analysis_multiomics_server <- function(id, ScIGMA_data) {
             # FIX: Use isTRUE to prevent crashes if input is NULL during UI rebuild
             use_compass <- isTRUE(input$ptnUMAP_DNA_acc_gtMtx_choice)
 
-            if (use_compass) {
-                if (is.null(S4Vectors::metadata(ScIGMA_data$mae)$compass)) {
-                    shiny::showNotification("COMPASS not run. Displaying raw clones.", type = "warning")
-                    dna_clones_to_use <- ScIGMA_data$dna.clones_pre_compass
-                } else {
-                    dna_clones_to_use <- ScIGMA_data$dna.clones
-                }
-            } else {
-                dna_clones_to_use <- ScIGMA_data$dna.clones_pre_compass
+            if (use_compass && !has_compass(ScIGMA_data)) {
+                shiny::showNotification("COMPASS not run. Displaying raw clones.", type = "warning")
             }
+            dna_clones_to_use <- select_dna_clones(ScIGMA_data, use_compass)
 
             shiny::req(dna_clones_to_use)
 
@@ -400,70 +414,27 @@ mod_analysis_multiomics_server <- function(id, ScIGMA_data) {
             # FIX: Ensure targeted variant still exists after filtering
             shiny::req(input$selected_variant %in% ScIGMA_data$variants.filtered$label)
 
-            umap_df <- as.data.frame(ScIGMA_data$seurat_object@reductions$umap@cell.embeddings)
-            umap_df$Barcode <- rownames(umap_df)
-
             tmp_selected_variant <- rownames(ScIGMA_data$variants.filtered)[ScIGMA_data$variants.filtered$label == input$selected_variant]
+            use_compass <- isTRUE(input$use_compass_variant)
+            show_origin <- !isFALSE(input$show_origin_variant)
 
-            geno_df <- extract_variant_genotypes(
-                mae_data = ScIGMA_data$mae,
-                # variant_id = input$selected_variant,
+            plot_df <- genotype_umap_data(
+                ScIGMA_data,
                 variant_id = tmp_selected_variant,
-                use_compass = input$use_compass_variant
+                use_compass = use_compass,
+                show_origin = show_origin
             )
-            plot_df <- merge(umap_df, geno_df, by = "Barcode", all.x = TRUE)
-
-            # 5. Clinical nomenclature
-            geno_map <- c(
-                "0" = "WT",
-                "1" = "HET",
-                "2" = "HOM",
-                "3" = "Missing/ADO",
-                "Missing/ADO" = "Missing/ADO"
+            p <- genotype_umap_plotly(
+                plot_df,
+                caption = if (show_origin) {
+                    genotype_source_caption(
+                        ScIGMA_data,
+                        use_compass = use_compass,
+                        cells = plot_df$Barcode,
+                        variants = tmp_selected_variant
+                    )
+                }
             )
-
-            # plot_df$Variant_Genotype <- geno_map[as.character(plot_df$Variant_Genotype)]
-            plot_df$Variant_Genotype[is.na(plot_df$Variant_Genotype)] <- "Unknown"
-
-            plot_df$Variant_Genotype <- factor(
-                plot_df$Variant_Genotype,
-                levels = c("WT", "HET", "HOM", "Missing/ADO", "Unknown")
-            )
-
-            variant_colors <- c(
-                "WT" = "#440154", # Violet profond
-                "HET" = "#21918c", # Sarcelle
-                "HOM" = "#fde725", # Jaune brillant
-                "Missing/ADO" = "#e0e0e0", # Gris clair (Inerte)
-                "Unknown" = "#000000" # Noir (Anomalie)
-            )
-
-            # 7. Plotly Rendering (Hardware Accelerated via scattergl)
-            p <- plotly::plot_ly(
-                data = plot_df,
-                x = ~umap_1,
-                y = ~umap_2,
-                type = "scattergl", # CRITICAL: Single-Cell Performance
-                mode = "markers",
-                color = ~Variant_Genotype,
-                colors = variant_colors,
-                marker = list(size = 5, opacity = 0.8),
-                # Clean interactive tooltip
-                text = ~ paste("<b>Genotype</b>:", Variant_Genotype),
-                hoverinfo = "text"
-            ) |>
-                plotly::layout(
-                    plot_bgcolor = "white",
-                    paper_bgcolor = "white",
-                    xaxis = list(visible = FALSE),
-                    yaxis = list(visible = FALSE),
-                    legend = list(
-                        title = list(text = "<b>Genotype</b>", font = list(family = "Arial", color = "black")),
-                        font = list(family = "Arial", size = 12, color = "black")
-                    ),
-                    margin = list(l = 60, r = 30, b = 10, t = 30)
-                ) |>
-                plotly::config(displaylogo = FALSE)
 
             w$hide()
             return(p)
@@ -488,60 +459,39 @@ mod_analysis_multiomics_server <- function(id, ScIGMA_data) {
             assay_colnames <- SummarizedExperiment::assay(ScIGMA_data$mae[["proteins"]], assay_to_use) |> colnames()
             cel_barcode <- assay_colnames[ScIGMA_data$protein_gating_tree$gates_list[[selected_biplot_gate_ids]]]
 
-            plot_df <- compute_population_genotype_distribution(
-                mae_data = ScIGMA_data$mae,
-                variant_ids = rownames(ScIGMA_data$variants.filtered),
-                cell_barcodes = cel_barcode,
-                use_compass = input$use_compass_biplot
-            ) |> as.data.frame()
+            use_compass <- isTRUE(input$use_compass_biplot)
+            show_origin <- !isFALSE(input$show_origin_biplot)
+            variant_ids <- rownames(ScIGMA_data$variants.filtered)
 
-            variant_colors <- c(
-                "WT" = "#440154", "HET" = "#21918c",
-                "HOM" = "#fde725", "Missing/ADO" = "#e0e0e0"
+            bars <- genotype_bar_data(
+                ScIGMA_data,
+                variant_ids = variant_ids,
+                cells = cel_barcode,
+                use_compass = use_compass,
+                show_origin = show_origin
             )
-
-            # Merge plot_df with variant ScIGMA_data$variants.filtered
-
-            variants.filtered_tmp <- ScIGMA_data$variants.filtered |>
-                select(-variant_id) |>
-                rownames_to_column("Variant_ID")
-
-            plot_df_joined <- left_join(plot_df, variants.filtered_tmp,
-                by = "Variant_ID"
-            )
-
-            plot_df_joined$protein_or_gene <- ifelse(is.na(plot_df_joined$protein) | plot_df_joined$protein == "NA",
-                plot_df_joined$gene,
-                plot_df_joined$protein
-            )
-            plot_df_joined$Variant <- paste(plot_df_joined$protein_or_gene,
-                plot_df_joined$cdna,
+            shiny::validate(shiny::need(
+                nrow(bars) > 0,
+                "None of the cells of this population has a genotype."
+            ))
+            # The axis names the protein change when there is one
+            bars$Variant <- paste(
+                ifelse(is.na(bars$protein) | bars$protein == "NA", bars$gene, bars$protein),
+                bars$cdna,
                 sep = "<br>"
             )
 
-            plotly::plot_ly(
-                data = plot_df_joined,
-                x = ~Variant,
-                y = ~Percentage,
-                color = ~Variant_Genotype,
-                colors = variant_colors,
-                type = "bar",
-                text = ~ paste0(round(Percentage, 1), "% (n=", Count, ")"),
-                textposition = "outside",
-                textangle = -90,
-                textfont = list(size = 12, color = "black", family = "Arial"),
-                constraintext = "none",
-                hoverinfo = "text"
-            ) |>
-                plotly::layout(
-                    barmode = "group",
-                    # xaxis = c(list(title = "<b>DNA Variants</b>"), prism_axis_style),
-                    xaxis = c(list(title = "", tickangle = 45), prism_axis_style),
-                    yaxis = c(list(title = "<b>Frequency (%)</b>", range = c(0, 125)), prism_axis_style),
-                    legend = list(title = list(text = "<b>Genotype</b>")),
-                    margin = list(b = 100, t = 50)
-                ) |>
-                plotly::config(displaylogo = FALSE)
+            genotype_gate_bars_plotly(
+                bars,
+                caption = if (show_origin) {
+                    genotype_source_caption(
+                        ScIGMA_data,
+                        use_compass = use_compass,
+                        cells = cel_barcode,
+                        variants = variant_ids
+                    )
+                }
+            )
         })
 
         output$biplot_dna_clone_distribution_plot <- plotly::renderPlotly({
@@ -551,15 +501,7 @@ mod_analysis_multiomics_server <- function(id, ScIGMA_data) {
 
             shiny::req(ScIGMA_data$protein_gating_tree$gates_list)
 
-            if (isTRUE(input$use_compass_biplot)) {
-                if (is.null(S4Vectors::metadata(ScIGMA_data$mae)$compass)) {
-                    dna_clones_to_use <- ScIGMA_data$dna.clones_pre_compass
-                } else {
-                    dna_clones_to_use <- ScIGMA_data$dna.clones
-                }
-            } else {
-                dna_clones_to_use <- ScIGMA_data$dna.clones_pre_compass
-            }
+            dna_clones_to_use <- select_dna_clones(ScIGMA_data, isTRUE(input$use_compass_biplot))
             shiny::req(dna_clones_to_use)
 
             assay_to_use <- ifelse("normalized" %in% SummarizedExperiment::assayNames(ScIGMA_data$mae[["proteins"]]), "normalized", "counts")
@@ -630,16 +572,10 @@ mod_analysis_multiomics_server <- function(id, ScIGMA_data) {
 
             shiny::req(ScIGMA_data$seurat_object)
 
-            if (isTRUE(input$clusterPtn_DNA_compass_choice)) {
-                if (is.null(S4Vectors::metadata(ScIGMA_data$mae)$compass)) {
-                    shiny::showNotification("COMPASS not run. Displaying raw clones.", type = "warning")
-                    dna_clones_to_use <- ScIGMA_data$dna.clones_pre_compass
-                } else {
-                    dna_clones_to_use <- ScIGMA_data$dna.clones
-                }
-            } else {
-                dna_clones_to_use <- ScIGMA_data$dna.clones_pre_compass
+            if (isTRUE(input$clusterPtn_DNA_compass_choice) && !has_compass(ScIGMA_data)) {
+                shiny::showNotification("COMPASS not run. Displaying raw clones.", type = "warning")
             }
+            dna_clones_to_use <- select_dna_clones(ScIGMA_data, isTRUE(input$clusterPtn_DNA_compass_choice))
 
             shiny::req(dna_clones_to_use)
 
@@ -715,118 +651,15 @@ mod_analysis_multiomics_server <- function(id, ScIGMA_data) {
                 assay_to_use
             ) |> colnames()
 
-            plot_df <- compute_population_genotype_distribution(
-                mae_data = ScIGMA_data$mae,
+            selected_clusters <- input$selected_clusters_multiomics
+            generate_multi_barplot_variant_genotype(
+                ScIGMA_data,
                 variant_ids = rownames(ScIGMA_data$variants.filtered),
-                cell_barcodes = assay_colnames,
                 use_compass = isTRUE(input$clusterPtn_DNA_compass_choice),
-                seurat_cluster = ScIGMA_data$seurat_object$seurat_clusters
-            ) |> as.data.frame()
-
-            variant_colors <- c(
-                "WT" = "#440154",
-                "HET" = "#21918c",
-                "HOM" = "#fde725",
-                "Missing/ADO" = "#e0e0e0"
+                show_origin = !isFALSE(input$show_origin_cluster),
+                cluster_subset = if (length(selected_clusters) > 0) selected_clusters,
+                cells = assay_colnames
             )
-
-            variants_filtered_tmp <- ScIGMA_data$variants.filtered |>
-                dplyr::select(-dplyr::any_of("variant_id")) |>
-                tibble::rownames_to_column("Variant_ID")
-
-            plot_df_joined <- dplyr::left_join(
-                plot_df,
-                variants_filtered_tmp,
-                by = "Variant_ID"
-            )
-
-            id_mapping <- plot_df_joined |>
-                dplyr::select(Variant_ID, gene, cdna) |>
-                dplyr::distinct() |>
-                dplyr::mutate(
-                    cdna_clean = ifelse(is.na(cdna) | cdna == "", "Unknown", cdna),
-                    Variant_Base = paste(gene, cdna_clean, sep = " - ")
-                ) |>
-                dplyr::group_by(Variant_Base) |>
-                dplyr::mutate(n_variants = dplyr::n()) |>
-                dplyr::ungroup() |>
-                dplyr::mutate(
-                    Variant = ifelse(
-                        n_variants > 1,
-                        paste0(Variant_Base, " [", Variant_ID, "]"),
-                        Variant_Base
-                    )
-                )
-
-            plot_df_joined <- plot_df_joined |>
-                dplyr::left_join(
-                    id_mapping |> dplyr::select(Variant_ID, Variant),
-                    by = "Variant_ID"
-                )
-                
-            if (!is.null(input$selected_clusters_multiomics) && length(input$selected_clusters_multiomics) > 0) {
-                plot_df_joined <- plot_df_joined |> dplyr::filter(as.character(Cluster) %in% input$selected_clusters_multiomics)
-                plot_df_joined$Cluster <- droplevels(plot_df_joined$Cluster)
-            }
-                
-            plot_df_joined <- plot_df_joined |>
-                dplyr::arrange(as.numeric(Cluster), Variant) |>
-                dplyr::mutate(
-                    X_Axis_Label = paste0(
-                        "<b>C", Cluster, "</b> | ", Variant
-                    ),
-                    X_Axis_Label = factor(
-                        X_Axis_Label,
-                        levels = unique(X_Axis_Label)
-                    )
-                ) |>
-                tidyr::complete(
-                    tidyr::nesting(X_Axis_Label, Cluster, Variant),
-                    Variant_Genotype,
-                    fill = list(Percentage = 0, Count = 0)
-                ) |>
-                dplyr::arrange(X_Axis_Label, Variant_Genotype)
-
-            plotly::plot_ly(
-                data = plot_df_joined,
-                x = ~X_Axis_Label,
-                y = ~Percentage,
-                color = ~Variant_Genotype,
-                colors = variant_colors,
-                type = "bar",
-                text = ~ ifelse(
-                    Percentage >= 5,
-                    paste0(round(Percentage, 1), "%"),
-                    ""
-                ),
-                textposition = "inside",
-                insidetextanchor = "middle",
-                textfont = list(size = 11, color = "black", family = "Arial"),
-                constraintext = "none",
-                hovertext = ~ paste0(
-                    "<b>Cluster:</b> ", Cluster, "<br>",
-                    "<b>Variant:</b> ", Variant, "<br>",
-                    "<b>Genotype:</b> ", Variant_Genotype, "<br>",
-                    "<b>Frequency:</b> ", round(Percentage, 1),
-                    "% (n=", Count, ")"
-                ),
-                hoverinfo = "text"
-            ) |>
-                plotly::layout(
-                    barmode = "stack",
-                    height = 700,
-                    xaxis = c(
-                        list(title = "", tickangle = -45, automargin = TRUE),
-                        prism_axis_style
-                    ),
-                    yaxis = c(
-                        list(title = "<b>Frequency (%)</b>", range = c(0, 105)),
-                        prism_axis_style
-                    ),
-                    legend = list(title = list(text = "<b>Genotype</b>")),
-                    margin = list(b = 140, t = 50)
-                ) |>
-                plotly::config(displaylogo = FALSE)
         })
     })
 }

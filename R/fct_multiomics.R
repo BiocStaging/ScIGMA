@@ -588,92 +588,45 @@ generate_multi_barplot_variant_genotype <- function(
         dplyr::arrange(X_Axis_Label, Key) |>
         genotype_from_key()
 
-    prism_axis_style <- list(
-        showline = TRUE,
-        linewidth = 2,
-        linecolor = "black",
-        ticks = "outside",
-        tickwidth = 2,
-        tickcolor = "black",
-        ticklen = 5,
-        mirror = FALSE,
-        titlefont = list(size = 14, color = "black", family = "Arial"),
-        tickfont = list(size = 12, color = "black", family = "Arial")
-    )
-
-    palette <- genotype_origin_palette()
-    # One trace per key, in the order of the legend: the pieces of a genotype are stacked together
-    keys <- levels(plot_df_joined$Key)
-    keys <- keys[vapply(
-        keys,
-        function(key) sum(plot_df_joined$Count[plot_df_joined$Key == key]) > 0,
-        logical(1)
-    )]
-    p <- plotly::plot_ly(height = 700)
-    for (key in keys) {
-        # Without the empty pieces: an outline on a bar of height 0 would draw a line
-        piece <- plot_df_joined[
-            plot_df_joined$Key == key & plot_df_joined$Count > 0,
-            ,
-            drop = FALSE
-        ]
-        p <- plotly::add_trace(
-            p,
-            data = piece,
-            x = ~X_Axis_Label,
-            y = ~Percentage,
-            type = "bar",
-            name = key,
-            marker = list(
-                color = palette[[key]],
-                line = list(
-                    color = "black",
-                    width = if (endsWith(key, "| contradicted")) 1.5 else 0
-                )
-            ),
-            text = ~ ifelse(
-                Percentage >= 5,
-                paste0(round(Percentage, 1), "%"),
-                ""
-            ),
-            textposition = "inside",
-            insidetextanchor = "middle",
-            textfont = list(
-                size = 11,
-                color = text_colour_for(palette[[key]]),
-                family = "Arial"
-            ),
-            constraintext = "none",
-            hovertext = ~ paste0(
-                "<b>Cluster:</b> ",
-                Cluster,
-                "<br>",
-                "<b>Variant:</b> ",
-                Variant,
-                "<br>",
-                "<b>Genotype:</b> ",
-                Variant_Genotype,
-                ifelse(is.na(Origin), "", paste0(" (", Origin, ")")),
-                "<br>",
-                "<b>Frequency:</b> ",
-                round(Percentage, 1),
-                "% (n=",
-                Count,
-                ")"
-            ),
-            hoverinfo = "text"
+    hover <- function(piece) {
+        paste0(
+            "<b>Cluster:</b> ",
+            piece$Cluster,
+            "<br><b>Variant:</b> ",
+            piece$Variant,
+            "<br><b>Genotype:</b> ",
+            piece$Variant_Genotype,
+            ifelse(is.na(piece$Origin), "", paste0(" (", piece$Origin, ")")),
+            "<br><b>Frequency:</b> ",
+            round(piece$Percentage, 1),
+            "% (n=",
+            piece$Count,
+            ")"
         )
     }
+    # One trace per key, in the order of the legend: the pieces of a genotype are stacked together
+    p <- add_genotype_bar_traces(
+        plotly::plot_ly(height = 700),
+        plot_df_joined,
+        x = "X_Axis_Label",
+        hover = hover
+    )
     p <- p |>
         plotly::layout(
             barmode = "stack",
             xaxis = c(
-                list(title = "", tickangle = -45, automargin = TRUE),
-                prism_axis_style
+                list(
+                    title = "",
+                    tickangle = -45,
+                    automargin = TRUE,
+                    categoryorder = "array",
+                    categoryarray = levels(plot_df_joined$X_Axis_Label)
+                ),
+                genotype_prism_axis_style()
             ),
             yaxis = c(
                 list(title = "<b>Frequency (%)</b>", range = c(0, 105)),
-                prism_axis_style
+                genotype_prism_axis_style()
             ),
             legend = list(
                 title = list(
@@ -689,17 +642,12 @@ generate_multi_barplot_variant_genotype <- function(
     if (isTRUE(show_origin)) {
         p <- plotly::layout(
             p,
-            title = list(
-                text = genotype_source_caption(
-                    obj,
-                    use_compass = use_compass,
-                    cells = names(clusters),
-                    variants = variant_ids
-                ),
-                x = 0,
-                xanchor = "left",
-                font = list(size = 12, family = "Arial")
-            )
+            title = genotype_figure_title(genotype_source_caption(
+                obj,
+                use_compass = use_compass,
+                cells = names(clusters),
+                variants = variant_ids
+            ))
         )
     }
     p <- plotly::config(p, displaylogo = FALSE)
