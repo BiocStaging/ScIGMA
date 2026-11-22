@@ -103,6 +103,7 @@ ScIGMA relies on a robust ecosystem of R packages for single-cell multi-omics in
 |grid|4.5.2|Base R|Data Visualization|Low-level graphics system for plotting primitives and viewports.|
 |BiocParallel|1.42.2|Bioconductor|Parallel Computing & Async|Parallel execution framework designed for Bioconductor computations.|
 |future|1.70.0|CRAN|Parallel Computing & Async|Unified parallel and distributed processing framework for R.|
+|callr|3.8.0|CRAN|Parallel Computing & Async|Run R code in background R processes: the COMPASS job that can be followed and cancelled.|
 |parallel|4.5.2|Base R|Parallel Computing & Async|Support for parallel computation via multicore or socket clusters.|
 |config|0.3.2|CRAN|Development & Core|Manage environment-specific configuration files in YAML format.|
 |httr2|1.2.2|CRAN|Development & Core|Modern HTTP client for sending requests and parsing API responses.|
