@@ -269,6 +269,49 @@ protein_heatmap_object <- function(with_normalized = FALSE, extra_proteins = 0L)
     obj
 }
 
+# Object with only a protein experiment (proteins x cells), for the protein PCA.
+# With `with_empty_drops`, the metadata hold a matrix of empty droplets so that
+# DSB can run.
+protein_pca_object <- function(n_cells = 120, with_empty_drops = FALSE) {
+    # Two kinds of cells that differ on some proteins, above the background of the
+    # empty droplets (lambda 6) so that DSB keeps positive means, and low enough for
+    # the DSB values to stay below the clipping of ScaleData (10)
+    set.seed(1)
+    lambda <- c(9, 12, 15, 20, 25, 30, 40, 50)
+    other_kind <- c(2, 1, 1, 0.5, 1, 1, 2, 1)
+    kind <- rep(c(1, 2), length.out = n_cells)
+    # plus a variation of each protein in each cell, so that no direction is degenerate
+    counts <- vapply(
+        kind,
+        function(k) {
+            mean_counts <- lambda * (if (k == 1) 1 else other_kind) * exp(stats::rnorm(8, 0, 0.35))
+            stats::rpois(8, mean_counts)
+        },
+        numeric(8)
+    )
+    dimnames(counts) <- list(paste0("AB", 1:8), paste0("cell", seq_len(n_cells)))
+    metadata <- list()
+    if (with_empty_drops) {
+        set.seed(2)
+        empty <- matrix(
+            stats::rpois(8 * 200, lambda = 6),
+            nrow = 8,
+            dimnames = list(rownames(counts), paste0("empty", 1:200))
+        )
+        metadata$empty_drops_mtx <- empty
+    }
+    mae <- MultiAssayExperiment::MultiAssayExperiment(
+        experiments = list(
+            proteins = SummarizedExperiment::SummarizedExperiment(
+                assays = list(counts = counts)
+            )
+        ),
+        colData = S4Vectors::DataFrame(row.names = colnames(counts)),
+        metadata = metadata
+    )
+    ScIGMA_object$new(mae = mae, filetype = "DNA & Protein")
+}
+
 # Seurat object with clusters, in an ScIGMA object, for the clone barplots.
 # 12 cells in two clusters; the clones are known for cells 1 to 9 only.
 barplot_test_object <- function() {

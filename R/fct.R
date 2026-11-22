@@ -120,12 +120,20 @@ protein_run_pca <- function(
     max_npcs <- min(nrow(seurat_obj) - 1, ncol(seurat_obj) - 1, 50)
 
     scigma_log_seed("Protein PCA", seed, ScIGMA_data)
+    # There are only a handful of proteins (rows), nearly as many as the
+    # components asked for: the approximate truncated SVD (irlba, the default)
+    # then does not converge and its components can be invalid. The exact SVD is
+    # cheap here. `center = FALSE` keeps what the approximate SVD computed, the
+    # decomposition of the scaled matrix as it is (DSB is deliberately not
+    # centered; the other methods are centered by ScaleData already).
     seurat_obj <- Seurat::RunPCA(
         seurat_obj,
         features = Seurat::VariableFeatures(object = seurat_obj),
         npcs = max_npcs,
         verbose = FALSE,
-        seed.use = seed
+        seed.use = seed,
+        approx = FALSE,
+        center = FALSE
     )
 
     seurat_obj <- Seurat::FindNeighbors(
