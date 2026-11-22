@@ -89,3 +89,80 @@ test_that("the clones and their colours can be renamed by their labels", {
     )
     expect_null(relabel_clone_colors(NULL, labels))
 })
+
+test_that("the values typed in the controls are read as a threshold and a mode", {
+    expect_identical(native_pct_value(50), 50)
+    expect_identical(native_pct_value("35"), 35)
+    expect_identical(native_pct_value(250), 100)
+    for (bad in list(NULL, NA, -1, "abc", c(1, 2), numeric(0))) {
+        expect_identical(native_pct_value(bad), 0)
+    }
+    expect_identical(native_mode_value("remove"), "remove")
+    expect_identical(native_mode_value("grey"), "grey")
+    expect_identical(native_mode_value(NULL), "grey")
+    expect_identical(native_mode_value("anything"), "grey")
+})
+
+test_that("the colours of the clones follow their labels, with a grey for the cells below the threshold", {
+    colors <- c(clone_01 = "#111111", clone_02 = "#222222")
+    labels <- c(clone_01 = "clone_01 (n = 1)", clone_02 = "clone_02 (n = 2)")
+    expect_null(clone_colour_values(NULL, labels, c("a", "Missing")))
+    expect_identical(
+        clone_colour_values(colors, labels, names(labels)),
+        c("clone_01 (n = 1)" = "#111111", "clone_02 (n = 2)" = "#222222", Missing = "#e0e0e0")
+    )
+    # A "Missing" colour of the object is kept, not doubled
+    with_missing <- clone_colour_values(c(colors, Missing = "#fafafa"), labels, names(labels))
+    expect_identical(names(with_missing), c("clone_01 (n = 1)", "clone_02 (n = 2)", "Missing"))
+    expect_identical(with_missing[["Missing"]], "#fafafa")
+    greyed <- clone_colour_values(colors, labels, names(labels), "Below 50% native (n = 3)")
+    expect_identical(greyed[["Below 50% native (n = 3)"]], "#b0b0b0")
+    # Without colours for the clones: default hues for them, the grey for the cells below
+    default <- clone_colour_values(NULL, labels, c(unname(labels), "Missing", "Below 50% native (n = 3)"), "Below 50% native (n = 3)")
+    expect_identical(names(default), c("clone_01 (n = 1)", "clone_02 (n = 2)", "Missing", "Below 50% native (n = 3)"))
+    expect_identical(unname(default[c("Missing", "Below 50% native (n = 3)")]), c("#e0e0e0", "#b0b0b0"))
+    expect_length(unique(default[1:2]), 2L)
+})
+
+test_that("the clones of the CNV analysis keep how many cells were left out", {
+    obj <- compass_origin_object()
+    none <- cnv_active_clones(obj, origin_clones(), 0)
+    expect_identical(none, origin_clones())
+    expect_null(attr(none, "native_filter"))
+    obj$cnv.active.clones <- none
+    expect_null(cnv_native_note(obj))
+
+    kept <- cnv_active_clones(obj, origin_clones(), 50)
+    expect_identical(names(kept), paste0("c", c(1:5, 7)))
+    expect_identical(attr(kept, "native_filter"), list(min_native_pct = 50, n_below = 2L))
+    obj$cnv.active.clones <- kept
+    expect_identical(cnv_native_note(obj), "Cells below 50% native genotype calls: left out (n = 2)")
+    expect_identical(cnv_native_note(ScIGMA_object$new()), NULL)
+    expect_error(cnv_active_clones(obj, origin_clones(), 100.5), "No cell has at least 100.5%")
+})
+
+test_that("the caption says what the threshold left out, whether or not the origin is shown", {
+    obj <- compass_origin_object()
+    restriction <- restrict_clones_by_native_support(obj, origin_clones(), TRUE, 50)
+    # The calls of the six cells that stay: 20 native, 3 imputed, 1 contradicted of 24
+    both <- clone_figure_caption(obj, TRUE, NULL, TRUE, restriction)
+    expect_identical(
+        both,
+        paste0(
+            "Clones: COMPASS, from genotypes that are native 83%, imputed 12%, contradicted 4% (24 calls)\n",
+            "Cells below 50% native genotype calls: left out (n = 2)"
+        )
+    )
+    expect_identical(
+        clone_figure_caption(obj, TRUE, NULL, FALSE, restriction),
+        "Cells below 50% native genotype calls: left out (n = 2)"
+    )
+    # Cells given: those of the figure, without the cells left out (c6 is out): c3 has 3 native and 1
+    # contradicted call, c5 has 3 native and 1 imputed call, so 6 native calls of 8
+    shown <- clone_figure_caption(obj, TRUE, c("c3", "c5", "c6"), TRUE, restriction)
+    expect_match(shown, "native 75%", fixed = TRUE)
+    expect_match(shown, "(8 calls)", fixed = TRUE)
+    none <- restrict_clones_by_native_support(obj, origin_clones(), TRUE, 0)
+    expect_identical(clone_figure_caption(obj, TRUE, NULL, TRUE, none), clone_source_caption(obj, TRUE, NULL))
+    expect_null(clone_figure_caption(obj, TRUE, NULL, FALSE, none))
+})

@@ -7,7 +7,8 @@
 generate_multi_barplot_clones_per_gate(
   obj,
   use_compass = TRUE,
-  show_origin = TRUE
+  show_origin = TRUE,
+  min_native_pct = 0
 )
 }
 \arguments{
@@ -18,6 +19,11 @@ native calls when COMPASS has not been run).}
 
 \item{show_origin}{Logical. Give the native share of each clone and the source
 of the clones in the caption. `FALSE` draws the clones alone.}
+
+\item{min_native_pct}{Numeric, 0 to 100. Cells whose share of native genotype
+calls is below it are left out of the bars (and said in the caption); 0
+keeps every cell. It does not apply to the native clones
+(`use_compass = FALSE`).}
 }
 \value{
 A ggplot.
@@ -28,5 +34,6 @@ Generate Multiomics Barplot of DNA Clones vs Gating Subpopulations
 \examples{
 \dontrun{
 generate_multi_barplot_clones_per_gate(scigma)
+generate_multi_barplot_clones_per_gate(scigma, min_native_pct = 50)
 }
 }

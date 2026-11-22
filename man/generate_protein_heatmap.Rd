@@ -15,7 +15,8 @@ generate_protein_heatmap(
   max_cells_per_clone = 2000,
   clip = 3,
   seed = NULL,
-  show_origin = TRUE
+  show_origin = TRUE,
+  min_native_pct = 0
 )
 }
 \arguments{
@@ -53,6 +54,12 @@ that it inferred: give, in the title of each clone, the share of the genotype
 calls of its cells that are native, and add a strip of the share of native
 calls of each cell (mode `"cells"`) or of each clone (mode `"clones"`).
 `FALSE` draws the clones alone.}
+
+\item{min_native_pct}{Numeric, 0 to 100. Cells whose share of native genotype
+calls is below it are left out of the heatmap (the title of the legend says
+how many); 0 keeps every cell. The z-scores are still computed over all the
+cells, and the size and native share of each clone are those of the cells
+that stay.}
 }
 \value{
 A `ComplexHeatmap::Heatmap`; draw it with `ComplexHeatmap::draw()`.

@@ -327,7 +327,28 @@ mod_analysis_multiomics_server <- function(id, ScIGMA_data) {
             }
 
             if (length(tabs) > 0) {
-                do.call(bslib::navset_card_underline, c(list(id = ns("multiomics_tabs")), tabs))
+                shiny::tagList(
+                    if (compass_exists) {
+                        bslib::card(
+                            bslib::card_header("Clones: native support"),
+                            native_support_ui(
+                                ns,
+                                ScIGMA_data,
+                                slider_id = "min_native_pct",
+                                mode_id = "below_native",
+                                value = shiny::isolate(input$min_native_pct),
+                                mode = shiny::isolate(input$below_native),
+                                help = paste(
+                                    "Applies to the figures of clones (UMAP, per cluster, per gate), not to",
+                                    "the genotypes of a variant. A cell below the minimum has a COMPASS clone",
+                                    "made mostly of imputed genotypes. The UMAP greys these cells or leaves",
+                                    "them out; the barplots always leave them out. 0 keeps every cell."
+                                )
+                            )
+                        )
+                    },
+                    do.call(bslib::navset_card_underline, c(list(id = ns("multiomics_tabs")), tabs))
+                )
             } else {
                 return(
                     shiny::div(
@@ -359,23 +380,43 @@ mod_analysis_multiomics_server <- function(id, ScIGMA_data) {
             shiny::req(dna_clones_to_use)
 
             show_origin <- !isFALSE(input$show_origin_clones)
-            clone_labels <- clone_support_labels(ScIGMA_data, dna_clones_to_use, use_compass, show_origin)
+            below_threshold <- native_mode_value(input$below_native)
+            restriction <- restrict_clones_by_native_support(
+                ScIGMA_data, dna_clones_to_use, use_compass,
+                native_pct_value(input$min_native_pct), below_threshold
+            )
+            if (!is.null(native_support_message(restriction))) {
+                shiny::validate(native_support_message(restriction))
+            }
+            clone_labels <- clone_support_labels(ScIGMA_data, restriction$kept, use_compass, show_origin)
 
             ptnUmap_dna_df <- as.data.frame(ScIGMA_data$seurat_object@reductions$umap@cell.embeddings)
-            ptnUmap_dna_df$dna_clones <- as.character(dna_clones_to_use[rownames(ptnUmap_dna_df)])
+            if (restriction$active && identical(below_threshold, "remove")) {
+                ptnUmap_dna_df <- ptnUmap_dna_df[!rownames(ptnUmap_dna_df) %in% restriction$below, , drop = FALSE]
+            }
+            ptnUmap_dna_df$dna_clones <- as.character(restriction$clones[rownames(ptnUmap_dna_df)])
             ptnUmap_dna_df$dna_clones[is.na(ptnUmap_dna_df$dna_clones)] <- "Missing"
+            greyed <- ptnUmap_dna_df$dna_clones == below_native_level
             ptnUmap_dna_df$dna_clones <- ifelse(
                 ptnUmap_dna_df$dna_clones %in% names(clone_labels),
                 clone_labels[ptnUmap_dna_df$dna_clones],
                 ptnUmap_dna_df$dna_clones
             )
+            grey_label <- if (restriction$active) native_threshold_label(restriction) else below_native_level
+            ptnUmap_dna_df$dna_clones[greyed] <- grey_label
+            caption <- clone_figure_caption(ScIGMA_data, use_compass, NULL, show_origin, restriction)
 
             p <- plot_ly(
                 data = ptnUmap_dna_df,
                 x = ~umap_1, y = ~umap_2,
                 type = "scattergl", mode = "markers",
                 color = ~dna_clones,
-                colors = relabel_clone_colors(ScIGMA_data$dna_clone_colors, clone_labels), # R6 palette utilization
+                # R6 palette utilization
+                colors = clone_colour_values(
+                    ScIGMA_data$dna_clone_colors, clone_labels,
+                    unique(ptnUmap_dna_df$dna_clones),
+                    if (any(greyed)) grey_label
+                ),
                 marker = list(size = 5, opacity = 0.8),
                 text = ~ paste("<b>DNA clones</b>:", dna_clones),
                 hoverinfo = "text"
@@ -383,7 +424,7 @@ mod_analysis_multiomics_server <- function(id, ScIGMA_data) {
                 layout(
                     xaxis = c(list(title = "<b>UMAP 1</b>"), prism_axis_style),
                     yaxis = c(list(title = "<b>UMAP 2</b>"), prism_axis_style),
-                    title = genotype_figure_title(if (show_origin) clone_source_caption(ScIGMA_data, use_compass)),
+                    title = genotype_figure_title(if (!is.null(caption)) gsub("\n", "<br>", caption, fixed = TRUE)),
                     legend = list(title = list(text = "<b>Clones</b>"))
                 ) %>%
                 config(displaylogo = FALSE)
@@ -514,6 +555,15 @@ mod_analysis_multiomics_server <- function(id, ScIGMA_data) {
             dna_clones_to_use <- select_dna_clones(ScIGMA_data, isTRUE(input$use_compass_biplot))
             shiny::req(dna_clones_to_use)
 
+            restriction <- restrict_clones_by_native_support(
+                ScIGMA_data, dna_clones_to_use, isTRUE(input$use_compass_biplot),
+                native_pct_value(input$min_native_pct), "remove"
+            )
+            if (!is.null(native_support_message(restriction))) {
+                shiny::validate(native_support_message(restriction))
+            }
+            dna_clones_to_use <- restriction$kept
+
             assay_to_use <- ifelse("normalized" %in% SummarizedExperiment::assayNames(ScIGMA_data$mae[["proteins"]]), "normalized", "counts")
             assay_colnames <- SummarizedExperiment::assay(ScIGMA_data$mae[["proteins"]], assay_to_use) |> colnames()
 
@@ -521,7 +571,7 @@ mod_analysis_multiomics_server <- function(id, ScIGMA_data) {
             for (gate_id in names(ScIGMA_data$protein_gating_tree$gates_list)) {
                 gate_name <- ScIGMA_data$protein_gating_tree$meta_list[[gate_id]]$name
                 cel_indices <- ScIGMA_data$protein_gating_tree$gates_list[[gate_id]]
-                cel_barcodes <- assay_colnames[cel_indices]
+                cel_barcodes <- setdiff(assay_colnames[cel_indices], restriction$below) # not the cells left out
                 
                 clones_in_gate <- dna_clones_to_use[cel_barcodes]
                 df_list[[gate_id]] <- data.frame(
@@ -536,6 +586,7 @@ mod_analysis_multiomics_server <- function(id, ScIGMA_data) {
             use_compass <- isTRUE(input$use_compass_biplot)
             show_origin <- !isFALSE(input$show_origin_biplot)
             clone_labels <- clone_support_labels(ScIGMA_data, dna_clones_to_use, use_compass, show_origin)
+            caption <- clone_figure_caption(ScIGMA_data, use_compass, NULL, show_origin, restriction)
             df_all$Clone <- ifelse(df_all$Clone %in% names(clone_labels), clone_labels[df_all$Clone], df_all$Clone)
             
             # Reorder Gate based on original tree order
@@ -573,7 +624,7 @@ mod_analysis_multiomics_server <- function(id, ScIGMA_data) {
                     barmode = "group",
                     xaxis = c(list(title = "", tickangle = 45), prism_axis_style),
                     yaxis = c(list(title = "<b>Frequency (%)</b>", range = c(0, 125)), prism_axis_style),
-                    title = genotype_figure_title(if (show_origin) clone_source_caption(ScIGMA_data, use_compass)),
+                    title = genotype_figure_title(if (!is.null(caption)) gsub("\n", "<br>", caption, fixed = TRUE)),
                     legend = list(title = list(text = "<b>Clone</b>")),
                     margin = list(b = 100, t = 50)
                 ) |>
@@ -595,8 +646,18 @@ mod_analysis_multiomics_server <- function(id, ScIGMA_data) {
 
             shiny::req(dna_clones_to_use)
 
+            restriction <- restrict_clones_by_native_support(
+                ScIGMA_data, dna_clones_to_use, isTRUE(input$clusterPtn_DNA_compass_choice),
+                native_pct_value(input$min_native_pct), "remove"
+            )
+            if (!is.null(native_support_message(restriction))) {
+                shiny::validate(native_support_message(restriction))
+            }
+            dna_clones_to_use <- restriction$kept
+
             cell_barcodes <- SummarizedExperiment::assay(ScIGMA_data$mae[["proteins"]], "normalized") |>
                 colnames()
+            cell_barcodes <- setdiff(cell_barcodes, restriction$below) # not the cells left out
 
             dna_clones_clusters_df <- data.frame(
                 "Barcode" = cell_barcodes,
@@ -609,6 +670,7 @@ mod_analysis_multiomics_server <- function(id, ScIGMA_data) {
             use_compass <- isTRUE(input$clusterPtn_DNA_compass_choice)
             show_origin <- !isFALSE(input$show_origin_cluster)
             clone_labels <- clone_support_labels(ScIGMA_data, dna_clones_to_use, use_compass, show_origin)
+            caption <- clone_figure_caption(ScIGMA_data, use_compass, NULL, show_origin, restriction)
             dna_clones_clusters_df$Clone <- as.character(dna_clones_clusters_df$Clone)
             dna_clones_clusters_df$Clone <- ifelse(
                 dna_clones_clusters_df$Clone %in% names(clone_labels),
@@ -650,7 +712,7 @@ mod_analysis_multiomics_server <- function(id, ScIGMA_data) {
                     # xaxis = c(list(title = "<b>DNA Variants</b>"), prism_axis_style),
                     xaxis = c(list(title = ""), prism_axis_style),
                     yaxis = c(list(title = "<b>Frequency (%)</b>", range = c(0, 125)), prism_axis_style),
-                    title = genotype_figure_title(if (show_origin) clone_source_caption(ScIGMA_data, use_compass)),
+                    title = genotype_figure_title(if (!is.null(caption)) gsub("\n", "<br>", caption, fixed = TRUE)),
                     legend = list(title = list(text = "<b>Clone</b>")),
                     margin = list(b = 100, t = 50)
                 ) |>

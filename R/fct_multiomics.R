@@ -212,13 +212,28 @@ compute_population_genotype_distribution <- function(
 #'   native calls when COMPASS has not been run).
 #' @param show_origin Logical. Give the native share of each clone and the source
 #'   of the clones. `FALSE` draws the clones alone.
+#' @param min_native_pct Numeric, 0 to 100. Smallest share of native genotype
+#'   calls (boundary included) that a cell needs to keep its COMPASS clone; 0
+#'   keeps every cell. It does not apply to the clones built from the native
+#'   calls (`use_compass = FALSE`), which are native by construction.
+#' @param below_threshold `"grey"` draws the cells below `min_native_pct` in
+#'   grey, with their number in the legend; `"remove"` leaves them out. The sizes
+#'   and the native shares of the clones are those of the cells that stay.
 #' @return A ggplot.
 #' @examples
 #' \dontrun{
 #' generate_multi_umap_dna_clones(scigma)
+#' generate_multi_umap_dna_clones(scigma, min_native_pct = 50, below_threshold = "remove")
 #' }
 #' @export
-generate_multi_umap_dna_clones <- function(obj, use_compass = TRUE, show_origin = TRUE) {
+generate_multi_umap_dna_clones <- function(
+    obj,
+    use_compass = TRUE,
+    show_origin = TRUE,
+    min_native_pct = 0,
+    below_threshold = c("grey", "remove")
+) {
+    below_threshold <- match.arg(below_threshold)
     if (
         is.null(obj$seurat_object) || is.null(obj$seurat_object@reductions$umap)
     ) {
@@ -228,18 +243,30 @@ generate_multi_umap_dna_clones <- function(obj, use_compass = TRUE, show_origin 
     if (is.null(clones)) {
         stop("DNA clones not assigned.")
     }
-    labels <- clone_support_labels(obj, clones, use_compass, show_origin)
+    restriction <- restrict_clones_by_native_support(
+        obj, clones, use_compass, min_native_pct, below_threshold
+    )
+    if (!is.null(native_support_message(restriction))) {
+        stop(native_support_message(restriction))
+    }
+    labels <- clone_support_labels(obj, restriction$kept, use_compass, show_origin)
 
     umap_df <- as.data.frame(obj$seurat_object@reductions$umap@cell.embeddings)
     umap_df$barcode <- rownames(umap_df)
+    if (restriction$active && identical(below_threshold, "remove")) {
+        umap_df <- umap_df[!umap_df$barcode %in% restriction$below, , drop = FALSE]
+    }
 
-    umap_df$dna_clones <- as.character(clones[umap_df$barcode])
+    umap_df$dna_clones <- as.character(restriction$clones[umap_df$barcode])
     umap_df$dna_clones[is.na(umap_df$dna_clones)] <- "Missing"
+    greyed <- umap_df$dna_clones == below_native_level
     umap_df$dna_clones <- ifelse(
         umap_df$dna_clones %in% names(labels),
         labels[umap_df$dna_clones],
         umap_df$dna_clones
     )
+    grey_label <- if (restriction$active) native_threshold_label(restriction) else below_native_level
+    umap_df$dna_clones[greyed] <- grey_label
 
     p <- ggplot2::ggplot(
         umap_df,
@@ -250,15 +277,19 @@ generate_multi_umap_dna_clones <- function(obj, use_compass = TRUE, show_origin 
         ggplot2::ylab("UMAP 2") +
         ggprism::theme_prism(base_size = 14, base_fontface = "bold")
 
-    if (!is.null(obj$dna_clone_colors)) {
-        p <- p +
-            ggplot2::scale_color_manual(
-                values = c(relabel_clone_colors(obj$dna_clone_colors, labels), "Missing" = "#e0e0e0")
-            )
+    values <- clone_colour_values(
+        obj$dna_clone_colors,
+        labels,
+        unique(umap_df$dna_clones),
+        if (any(greyed)) grey_label
+    )
+    if (!is.null(values)) {
+        p <- p + ggplot2::scale_color_manual(values = values)
     }
-    if (isTRUE(show_origin)) {
+    caption <- clone_figure_caption(obj, use_compass, NULL, show_origin, restriction)
+    if (!is.null(caption)) {
         p <- p +
-            ggplot2::labs(caption = clone_source_caption(obj, use_compass)) +
+            ggplot2::labs(caption = caption) +
             figure_caption_theme()
     }
     return(p)
@@ -397,13 +428,23 @@ clone_labels_with_missing <- function(clones, cells) {
 #'   native calls when COMPASS has not been run).
 #' @param show_origin Logical. Give the native share of each clone and the source
 #'   of the clones in the caption. `FALSE` draws the clones alone.
+#' @param min_native_pct Numeric, 0 to 100. Cells whose share of native genotype
+#'   calls is below it are left out of the bars (and said in the caption); 0
+#'   keeps every cell. It does not apply to the native clones
+#'   (`use_compass = FALSE`).
 #' @return A ggplot.
 #' @examples
 #' \dontrun{
 #' generate_multi_barplot_clones_per_cluster(scigma)
+#' generate_multi_barplot_clones_per_cluster(scigma, min_native_pct = 50)
 #' }
 #' @export
-generate_multi_barplot_clones_per_cluster <- function(obj, use_compass = TRUE, show_origin = TRUE) {
+generate_multi_barplot_clones_per_cluster <- function(
+    obj,
+    use_compass = TRUE,
+    show_origin = TRUE,
+    min_native_pct = 0
+) {
     if (
         is.null(obj$seurat_object) ||
             !"seurat_clusters" %in% colnames(obj$seurat_object@meta.data)
@@ -414,15 +455,22 @@ generate_multi_barplot_clones_per_cluster <- function(obj, use_compass = TRUE, s
     if (is.null(dna_clones)) {
         stop("DNA clones not assigned.")
     }
+    restriction <- restrict_clones_by_native_support(
+        obj, dna_clones, use_compass, min_native_pct, "remove"
+    )
+    if (!is.null(native_support_message(restriction))) {
+        stop(native_support_message(restriction))
+    }
     labels <- c(
-        clone_support_labels(obj, dna_clones, use_compass, show_origin),
+        clone_support_labels(obj, restriction$kept, use_compass, show_origin),
         Missing = "Missing"
     )
 
     clusters <- obj$seurat_object@meta.data$seurat_clusters
     names(clusters) <- rownames(obj$seurat_object@meta.data)
+    clusters <- clusters[!names(clusters) %in% restriction$below]
     clones <- relabel_clones(
-        clone_labels_with_missing(dna_clones, names(clusters)),
+        clone_labels_with_missing(restriction$kept, names(clusters)),
         labels
     )
 
@@ -448,9 +496,10 @@ generate_multi_barplot_clones_per_cluster <- function(obj, use_compass = TRUE, s
                 values = c(relabel_clone_colors(obj$dna_clone_colors, labels), "Missing" = "#e0e0e0")
             )
     }
-    if (isTRUE(show_origin)) {
+    caption <- clone_figure_caption(obj, use_compass, names(clusters), show_origin, restriction)
+    if (!is.null(caption)) {
         p <- p +
-            ggplot2::labs(caption = clone_source_caption(obj, use_compass, names(clusters))) +
+            ggplot2::labs(caption = caption) +
             figure_caption_theme()
     }
     return(p)
@@ -823,13 +872,23 @@ generate_multi_barplot_gating_genotype <- function(
 #'   native calls when COMPASS has not been run).
 #' @param show_origin Logical. Give the native share of each clone and the source
 #'   of the clones in the caption. `FALSE` draws the clones alone.
+#' @param min_native_pct Numeric, 0 to 100. Cells whose share of native genotype
+#'   calls is below it are left out of the bars (and said in the caption); 0
+#'   keeps every cell. It does not apply to the native clones
+#'   (`use_compass = FALSE`).
 #' @return A ggplot.
 #' @examples
 #' \dontrun{
 #' generate_multi_barplot_clones_per_gate(scigma)
+#' generate_multi_barplot_clones_per_gate(scigma, min_native_pct = 50)
 #' }
 #' @export
-generate_multi_barplot_clones_per_gate <- function(obj, use_compass = TRUE, show_origin = TRUE) {
+generate_multi_barplot_clones_per_gate <- function(
+    obj,
+    use_compass = TRUE,
+    show_origin = TRUE,
+    min_native_pct = 0
+) {
     if (is.null(obj$protein_gates)) {
         stop("No protein gates defined.")
     }
@@ -837,23 +896,29 @@ generate_multi_barplot_clones_per_gate <- function(obj, use_compass = TRUE, show
     if (is.null(dna_clones)) {
         stop("DNA clones not assigned.")
     }
+    restriction <- restrict_clones_by_native_support(
+        obj, dna_clones, use_compass, min_native_pct, "remove"
+    )
+    if (!is.null(native_support_message(restriction))) {
+        stop(native_support_message(restriction))
+    }
     labels <- c(
-        clone_support_labels(obj, dna_clones, use_compass, show_origin),
+        clone_support_labels(obj, restriction$kept, use_compass, show_origin),
         Missing = "Missing"
     )
 
-    all_cells <- unique(unlist(obj$protein_gates))
+    all_cells <- setdiff(unique(unlist(obj$protein_gates)), restriction$below)
     # We assign cells to their last defined gate if overlapping
     gate_assignment <- character(length(all_cells))
     names(gate_assignment) <- all_cells
 
     for (gate_name in names(obj$protein_gates)) {
-        gate_cells <- obj$protein_gates[[gate_name]]
+        gate_cells <- intersect(obj$protein_gates[[gate_name]], all_cells) # not the cells left out
         gate_assignment[gate_cells] <- gate_name
     }
 
     clones <- relabel_clones(
-        clone_labels_with_missing(dna_clones, names(gate_assignment)),
+        clone_labels_with_missing(restriction$kept, names(gate_assignment)),
         labels
     )
 
@@ -879,9 +944,10 @@ generate_multi_barplot_clones_per_gate <- function(obj, use_compass = TRUE, show
                 values = c(relabel_clone_colors(obj$dna_clone_colors, labels), "Missing" = "#e0e0e0")
             )
     }
-    if (isTRUE(show_origin)) {
+    caption <- clone_figure_caption(obj, use_compass, names(gate_assignment), show_origin, restriction)
+    if (!is.null(caption)) {
         p <- p +
-            ggplot2::labs(caption = clone_source_caption(obj, use_compass, names(gate_assignment))) +
+            ggplot2::labs(caption = caption) +
             figure_caption_theme()
     }
     return(p)

@@ -6,11 +6,13 @@
 #' @param id Module id.
 #' @param current Named list of the values that the controls had before the
 #'   interface was rebuilt (names: `mode`, `cluster_proteins`, `cluster_within`,
-#'   `cluster_clones`, `unassigned`, `show_origin`, `clip`, `max_cells`); missing
-#'   entries get the defaults.
+#'   `cluster_clones`, `unassigned`, `show_origin`, `min_native_pct`, `clip`,
+#'   `max_cells`); missing entries get the defaults.
+#' @param compass Whether COMPASS has run: the minimum share of native genotype
+#'   calls per cell is only offered then.
 #'
 #' @noRd
-mod_protein_heatmap_ui <- function(id, current = list()) {
+mod_protein_heatmap_ui <- function(id, current = list(), compass = FALSE) {
     ns <- shiny::NS(id)
     value <- function(name, default) {
         if (is.null(current[[name]])) default else current[[name]]
@@ -67,6 +69,14 @@ mod_protein_heatmap_ui <- function(id, current = list()) {
                     "Show the native share of each clone and cell",
                     value = value("show_origin", TRUE)
                 ),
+                if (isTRUE(compass)) {
+                    native_support_controls(
+                        ns,
+                        "min_native_pct",
+                        value = value("min_native_pct", 0),
+                        help = "Cells below the minimum are left out. 0 keeps every cell."
+                    )
+                },
                 shiny::numericInput(
                     ns("clip"),
                     "Bound the z-score at \u00b1",
@@ -166,6 +176,7 @@ mod_protein_heatmap_server <- function(id, ScIGMA_data) {
                     cluster_clones = isTRUE(or_default(input$cluster_clones, TRUE)),
                     include_unassigned = isTRUE(or_default(input$unassigned, FALSE)),
                     show_origin = !isFALSE(input$show_origin),
+                    min_native_pct = native_pct_value(input$min_native_pct),
                     max_cells_per_clone = per_clone,
                     clip = bound
                 ),

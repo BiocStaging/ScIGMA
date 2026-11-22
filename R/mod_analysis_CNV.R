@@ -89,6 +89,16 @@ mod_analysis_CNV_server <- function(id, ScIGMA_data) {
                                         ns("cnv_show_origin"),
                                         "Show the native share of each clone",
                                         TRUE
+                                    ),
+                                    native_support_ui(
+                                        ns,
+                                        ScIGMA_data,
+                                        slider_id = "cnv_min_native_pct",
+                                        value = shiny::isolate(input$cnv_min_native_pct),
+                                        help = paste(
+                                            "Applied with Apply Filters: the cells below the minimum are left",
+                                            "out of the CNV analysis. 0 keeps every cell."
+                                        )
                                     )
                                 ),
                                 column(
@@ -355,6 +365,32 @@ mod_analysis_CNV_server <- function(id, ScIGMA_data) {
                 } else {
                     req(ScIGMA_data$dna.clones)
                     active_clones <- ScIGMA_data$dna.clones
+                }
+
+                # The cells whose clone rests on too few native genotype calls are left out
+                active_clones <- tryCatch(
+                    cnv_active_clones(
+                        ScIGMA_data,
+                        active_clones,
+                        native_pct_value(input$cnv_min_native_pct)
+                    ),
+                    error = function(e) {
+                        shiny::showNotification(conditionMessage(e), type = "error")
+                        NULL
+                    }
+                )
+                if (is.null(active_clones)) {
+                    return()
+                }
+                if (!is.null(attr(active_clones, "native_filter"))) {
+                    shiny::showNotification(
+                        sprintf(
+                            "%d cells below %s%% native genotype calls are left out of the CNV analysis.",
+                            attr(active_clones, "native_filter")$n_below,
+                            format(attr(active_clones, "native_filter")$min_native_pct, trim = TRUE)
+                        ),
+                        type = "message"
+                    )
                 }
 
                 ScIGMA_data$cnv.active.clones <- active_clones

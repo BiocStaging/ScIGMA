@@ -114,3 +114,30 @@ relabel_clone_colors <- function(colors, labels) {
     renamed <- ifelse(names(colors) %in% names(labels), labels[names(colors)], names(colors))
     stats::setNames(colors, unname(renamed))
 }
+
+#' Caption of a figure of clones
+#'
+#' Says where the clones come from (with `show_origin`) and which cells the
+#' threshold of native support left out; the second line is given whether or
+#' not the origin is shown, because it changes what the figure counts.
+#'
+#' @param obj A `ScIGMA_object` (R6).
+#' @param use_compass Whether the figure shows the COMPASS clones.
+#' @param cells Barcodes of the cells that the figure draws (`NULL` for all).
+#' @param show_origin Whether to say where the clones come from.
+#' @param restriction Output of `restrict_clones_by_native_support()`.
+#' @return A character string (two lines at most), or `NULL`.
+#' @noRd
+clone_figure_caption <- function(obj, use_compass, cells, show_origin, restriction) {
+    if (isTRUE(restriction$active)) {
+        if (is.null(cells)) {
+            cells <- colnames(compass_origin_matrix(obj))
+        }
+        cells <- setdiff(cells, restriction$below)
+    }
+    parts <- c(
+        if (isTRUE(show_origin)) clone_source_caption(obj, use_compass, cells),
+        native_threshold_note(restriction)
+    )
+    if (length(parts) == 0L) NULL else paste(parts, collapse = "\n")
+}

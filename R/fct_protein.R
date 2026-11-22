@@ -457,6 +457,11 @@ protein_heatmap_clone_colors <- function(obj, clone_levels) {
 #'   calls of its cells that are native, and add a strip of the share of native
 #'   calls of each cell (mode `"cells"`) or of each clone (mode `"clones"`).
 #'   `FALSE` draws the clones alone.
+#' @param min_native_pct Numeric, 0 to 100. Cells whose share of native genotype
+#'   calls is below it are left out of the heatmap (the title of the legend says
+#'   how many); 0 keeps every cell. The z-scores are still computed over all the
+#'   cells, and the size and native share of each clone are those of the cells
+#'   that stay.
 #'
 #' @return A `ComplexHeatmap::Heatmap`; draw it with `ComplexHeatmap::draw()`.
 #' @examples
@@ -476,7 +481,8 @@ generate_protein_heatmap <- function(
     max_cells_per_clone = 2000,
     clip = 3,
     seed = NULL,
-    show_origin = TRUE
+    show_origin = TRUE,
+    min_native_pct = 0
 ) {
     mode <- match.arg(mode)
     if (is.null(obj$dna.clones)) {
@@ -503,8 +509,28 @@ generate_protein_heatmap <- function(
         stop("The protein matrix has no cell barcodes.", call. = FALSE)
     }
 
+    # The cells whose genotypes are too little native are left out
+    restriction <- restrict_clones_by_native_support(
+        obj, obj$dna.clones, use_compass = TRUE, min_native_pct, "remove"
+    )
+    if (!is.null(native_support_message(restriction))) {
+        stop(native_support_message(restriction), call. = FALSE)
+    }
+    legend_title <- paste(
+        c(
+            "z-score",
+            if (restriction$active) {
+                c(
+                    sprintf("Cells below %s%% native:", format(restriction$min_native_pct, trim = TRUE)),
+                    sprintf("left out (n = %d)", length(restriction$below))
+                )
+            }
+        ),
+        collapse = "\n"
+    )
+
     # Link the cells to their clone by barcode and order the clones by size
-    clone_of_cell <- as.character(obj$dna.clones[colnames(zscores)])
+    clone_of_cell <- as.character(restriction$kept[colnames(zscores)])
     omitted <- c(exclude, if (!isTRUE(include_unassigned)) "unassigned")
     shown_cells <- which(!is.na(clone_of_cell) & !clone_of_cell %in% omitted)
     if (length(shown_cells) == 0L) {
@@ -530,7 +556,7 @@ generate_protein_heatmap <- function(
     support <- NULL
     if (isTRUE(show_origin) && has_compass(obj)) {
         support <- list(
-            clone = summarise_genotype_origin(obj, by = "clone", clones = obj$dna.clones),
+            clone = summarise_genotype_origin(obj, by = "clone", clones = restriction$kept),
             cell = summarise_genotype_origin(obj, by = "cell")
         )
     }
@@ -587,7 +613,7 @@ generate_protein_heatmap <- function(
             zscores,
             name = "z-score",
             col = palette(clip),
-            heatmap_legend_param = list(at = protein_heatmap_legend_ticks(clip)),
+            heatmap_legend_param = list(title = legend_title, at = protein_heatmap_legend_ticks(clip)),
             column_split = groups,
             column_title = titles,
             column_title_gp = grid::gpar(fontsize = 9),
@@ -651,7 +677,7 @@ generate_protein_heatmap <- function(
             pseudo_bulk,
             name = "z-score",
             col = palette(limit),
-            heatmap_legend_param = list(at = protein_heatmap_legend_ticks(limit)),
+            heatmap_legend_param = list(title = legend_title, at = protein_heatmap_legend_ticks(limit)),
             top_annotation = do.call(
                 ComplexHeatmap::HeatmapAnnotation,
                 c(
@@ -707,6 +733,11 @@ generate_protein_barplot <- function(obj, title = "Protein Percentage Distributi
 #'   share of the genotype calls of its cells that are native (after COMPASS the
 #'   clones come from genotypes that it inferred) and give the source of the clones
 #'   under the title. `FALSE` names the clones only.
+#' @param min_native_pct Numeric, 0 to 100. With clones, the cells whose share of
+#'   native genotype calls is below it are drawn in grey (or left out, see
+#'   `below_threshold`) and counted under the title; 0 keeps every cell.
+#' @param below_threshold `"grey"` draws the cells below `min_native_pct` in grey,
+#'   with their number in the legend; `"remove"` leaves them out.
 #' @return An interactive Plotly object.
 #' @examples
 #' \dontrun{
@@ -721,8 +752,11 @@ generate_protein_biplot <- function(
     logy = FALSE, 
     color_genotype = NULL,
     title = "Protein Biplot",
-    show_origin = TRUE
+    show_origin = TRUE,
+    min_native_pct = 0,
+    below_threshold = c("grey", "remove")
 ) {
+    below_threshold <- match.arg(below_threshold)
     if (!"proteins" %in% names(obj$mae)) {
         stop("The 'proteins' matrix is missing from the MAE object.")
     }
@@ -771,8 +805,18 @@ generate_protein_biplot <- function(
     if (!is.null(color_genotype) && !identical(color_genotype, "None")) {
         if (is.null(obj$dna.clones)) stop("Missing clonal assignment (obj$dna.clones).")
 
+        restriction <- restrict_clones_by_native_support(
+            obj, obj$dna.clones, use_compass = TRUE, min_native_pct, below_threshold
+        )
+        if (!is.null(native_support_message(restriction))) {
+            stop(native_support_message(restriction))
+        }
+        if (restriction$active && identical(below_threshold, "remove")) {
+            plot_df <- plot_df[!rownames(plot_df) %in% restriction$below, , drop = FALSE]
+        }
+
         # Extraction of clones associated with cells
-        plot_df$Genotype <- as.character(obj$dna.clones[rownames(plot_df)])
+        plot_df$Genotype <- as.character(restriction$kept[rownames(plot_df)])
 
         # Grouping of non-targets
         plot_df$Genotype <- ifelse(
@@ -784,7 +828,7 @@ generate_protein_biplot <- function(
         # The clones with their size and their share of native genotype calls
         clone_labels <- clone_support_labels(
             obj,
-            obj$dna.clones,
+            restriction$kept,
             use_compass = TRUE,
             show_origin = show_origin
         )
@@ -798,14 +842,20 @@ generate_protein_biplot <- function(
             shown_labels[match(plot_df$Genotype, color_genotype)],
             plot_df$Genotype
         )
-        if (isTRUE(show_origin)) {
-            source_caption <- clone_source_caption(obj, use_compass = TRUE)
-        }
+        # The cells below the threshold of native support, in grey
+        grey_label <- native_threshold_label(restriction)
+        greyed <- restriction$active &
+            identical(below_threshold, "grey") &
+            rownames(plot_df) %in% restriction$below
+        plot_df$Genotype[greyed] <- grey_label
+        source_caption <- clone_figure_caption(
+            obj, TRUE, rownames(plot_df), show_origin, restriction
+        )
 
         # Locking Z-Indexing ("Other" at the bottom)
         plot_df$Genotype <- factor(
             plot_df$Genotype,
-            levels = c("Other", unname(shown_labels))
+            levels = c("Other", unname(shown_labels), if (any(greyed)) grey_label)
         )
         plot_df <- plot_df[order(plot_df$Genotype), ]
 
@@ -820,6 +870,17 @@ generate_protein_biplot <- function(
         } else {
             warning("obj$dna_clone_colors not found, using the default palette.")
             color_palette <- "Set1" 
+            if (any(greyed)) {
+                # A named palette, to give the grey to the cells below the threshold
+                set1 <- scales::brewer_pal(palette = "Set1")(max(3L, length(shown_labels)))
+                color_palette <- c(
+                    stats::setNames(set1[seq_along(shown_labels)], unname(shown_labels)),
+                    "Other" = "#e0e0e033"
+                )
+            }
+        }
+        if (any(greyed)) {
+            color_palette <- c(color_palette, stats::setNames(below_native_colour, grey_label))
         }
 
         marker_config <- list(size = 5)
@@ -840,7 +901,9 @@ generate_protein_biplot <- function(
             title = list(
                 text = paste0(
                     "<b>", title, "</b>",
-                    if (!is.null(source_caption)) paste0("<br><sup>", source_caption, "</sup>")
+                    if (!is.null(source_caption)) {
+                        paste0("<br><sup>", gsub("\n", "<br>", source_caption, fixed = TRUE), "</sup>")
+                    }
                 ),
                 font = list(family = "Arial", size = 18)
             ),
@@ -861,7 +924,10 @@ generate_protein_biplot <- function(
                 prism_axis_style
             ),
             legend = list(title = list(text = "<b>Clones</b>")),
-            margin = list(l = 60, r = 30, b = 60, t = if (is.null(source_caption)) 50 else 70)
+            margin = list(
+                l = 60, r = 30, b = 60,
+                t = if (is.null(source_caption)) 50 else 70 + 14 * lengths(regmatches(source_caption, gregexpr("\n", source_caption, fixed = TRUE)))
+            )
         ) %>%
         plotly::config(displaylogo = FALSE)
 

@@ -12,7 +12,9 @@ generate_protein_biplot(
   logy = FALSE,
   color_genotype = NULL,
   title = "Protein Biplot",
-  show_origin = TRUE
+  show_origin = TRUE,
+  min_native_pct = 0,
+  below_threshold = c("grey", "remove")
 )
 }
 \arguments{
@@ -34,6 +36,13 @@ generate_protein_biplot(
 share of the genotype calls of its cells that are native (after COMPASS the
 clones come from genotypes that it inferred) and give the source of the clones
 under the title. `FALSE` names the clones only.}
+
+\item{min_native_pct}{Numeric, 0 to 100. With clones, the cells whose share of
+native genotype calls is below it are drawn in grey (or left out, see
+`below_threshold`) and counted under the title; 0 keeps every cell.}
+
+\item{below_threshold}{`"grey"` draws the cells below `min_native_pct` in grey,
+with their number in the legend; `"remove"` leaves them out.}
 }
 \value{
 An interactive Plotly object.

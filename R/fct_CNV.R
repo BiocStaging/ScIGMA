@@ -566,7 +566,7 @@ render_annotation_table <- function(obj, ploidy_data) {
 #' @importFrom stats quantile setNames
 #'
 #' @noRd
-plot_cnv_heatmap <- function(obj, ploidy_data, display_gene = FALSE, clone_labels = NULL) {
+plot_cnv_heatmap <- function(obj, ploidy_data, display_gene = FALSE, clone_labels = NULL, note = NULL) {
     mat_data <- t(ploidy_data)
     mat_data[mat_data > 8] <- 8
 
@@ -617,6 +617,9 @@ plot_cnv_heatmap <- function(obj, ploidy_data, display_gene = FALSE, clone_label
     ComplexHeatmap::Heatmap(
         mat_data,
         name = "Ploidy",
+        heatmap_legend_param = list(
+            title = paste(c("Ploidy", if (!is.null(note)) strwrap(note, width = 26)), collapse = "\n")
+        ),
         col = col_fun,
         column_split = split_vec,
         row_split = rownames(mat_data),
@@ -903,7 +906,9 @@ plot_cnv_genome <- function(
 #' Prepare and generate CNV Heatmap for a specific region
 #'
 #' @description Filters the ploidy matrix of a ScIGMA object on specific
-#' chromosomes or genes, and calls plot_cnv_heatmap().
+#' chromosomes or genes, and calls plot_cnv_heatmap(). When the CNV analysis left
+#' out the cells whose clone rests on too few native genotype calls (the minimum
+#' share of the CNV tab), the legend says how many.
 #'
 #' @param obj A ScIGMA object containing `ploidy.mtx` and `mae`.
 #' @param features Selection vector for the X axis (e.g., c("chr1", "chr2") or c("TP53", "KRAS")). If NULL, displays all.
@@ -980,7 +985,8 @@ generate_cnv_heatmap_filtered <- function(
         obj = obj,
         ploidy_data = filtered_ploidy,
         display_gene = show_genes,
-        clone_labels = cnv_clone_labels(obj, show_origin)
+        clone_labels = cnv_clone_labels(obj, show_origin),
+        note = cnv_native_note(obj)
     )
 }
 
@@ -1008,7 +1014,9 @@ cnv_clone_labels <- function(obj, show_origin = TRUE) {
 #'
 #' @description
 #' API function to generate the Ploidy profile lineplot in the same 
-#' way as in the Shiny module `mod_analysis_CNV`.
+#' way as in the Shiny module `mod_analysis_CNV`. When the CNV analysis left out
+#' the cells whose clone rests on too few native genotype calls (the minimum
+#' share of the CNV tab), the title says how many.
 #'
 #' @param obj A ScIGMA_data object containing the ploidy matrix (obj$ploidy.mtx).
 #' @param features Optional vector of chromosomes (e.g., "chr1") or genes (e.g., "TP53") to filter.
@@ -1087,11 +1095,14 @@ generate_cnv_lineplot_filtered <- function(
         cnv_matrix = mat_data,
         sub_indices = clone,
         gene_annotation = gene_annotation,
-        title = if (!is.na(clone_label) && clone_label != clone) {
-            paste0("Genomic Ploidy Profile: ", clone_label)
-        } else {
-            "Genomic Ploidy Profile"
-        },
+        title = paste0(
+            if (!is.na(clone_label) && clone_label != clone) {
+                paste0("Genomic Ploidy Profile: ", clone_label)
+            } else {
+                "Genomic Ploidy Profile"
+            },
+            if (!is.null(cnv_native_note(obj))) paste0("<br><sup>", cnv_native_note(obj), "</sup>")
+        ),
         lineplot_type = projection_type
     )
 }

@@ -114,6 +114,10 @@ test_that("the tab offers the switches of the origin, only usable once COMPASS h
                 expect_match(html, id, fixed = TRUE)
             }
             expect_false(grepl("pointer-events: none", html, fixed = TRUE)) # nothing is disabled
+            # The threshold of native support of the clones, above the tabs
+            expect_match(html, "min_native_pct", fixed = TRUE)
+            expect_match(html, "below_native", fixed = TRUE)
+            expect_lt(regexpr("min_native_pct", html, fixed = TRUE)[[1]], regexpr("multiomics_tabs", html, fixed = TRUE)[[1]])
         })
     })
 
@@ -123,6 +127,8 @@ test_that("the tab offers the switches of the origin, only usable once COMPASS h
         with(env, {
             html <- as.character(output$multiomics_main_ui$html)
             expect_match(html, "show_origin_cluster", fixed = TRUE)
+            # Before COMPASS every genotype is native: no threshold to set
+            expect_false(grepl("min_native_pct", html, fixed = TRUE))
             # The four switches of the matrix and the four of the origin are disabled
             expect_length(regmatches(html, gregexpr("pointer-events: none", html, fixed = TRUE))[[1]], 8L)
         })
@@ -166,6 +172,68 @@ test_that("the figures of clones give the native share of each clone, and the sw
             expect_match(per_gate, "clone_01 (n = 3; 75% native)", fixed = TRUE)
             session$setInputs(show_origin_biplot = FALSE)
             expect_false(grepl("native)", widget_text(output$biplot_dna_clone_distribution_plot), fixed = TRUE))
+        })
+    })
+})
+
+test_that("the figures of clones follow the threshold of native support", {
+    obj <- origin_module_object()
+    proteins <- obj$mae[["proteins"]]
+    SummarizedExperiment::assay(proteins, "normalized") <- SummarizedExperiment::assay(proteins, "counts")
+    obj$mae[["proteins"]] <- proteins
+    run_multiomics(obj, function(env) {
+        with(env, {
+            session$setInputs(
+                ptnUMAP_DNA_acc_gtMtx_choice = TRUE, show_origin_clones = TRUE,
+                min_native_pct = 50, below_native = "grey"
+            )
+            # c6 and c8 are below 50%: greyed, and the clones are counted without them
+            greyed <- widget_text(output$ptnUMAP_DNA_acc_dnaClones_plot)
+            expect_match(greyed, "Below 50% native (n = 2)", fixed = TRUE)
+            expect_match(greyed, "clone_02 (n = 2; 88% native)", fixed = TRUE)
+            expect_match(greyed, "Cells below 50% native genotype calls: greyed out (n = 2)", fixed = TRUE)
+            expect_match(greyed, "<br>", fixed = TRUE)
+
+            session$setInputs(below_native = "remove")
+            removed <- widget_text(output$ptnUMAP_DNA_acc_dnaClones_plot)
+            expect_false(grepl("Below 50% native", removed, fixed = TRUE))
+            expect_match(removed, "left out (n = 2)", fixed = TRUE)
+
+            session$setInputs(min_native_pct = 0)
+            expect_false(grepl("Cells below", widget_text(output$ptnUMAP_DNA_acc_dnaClones_plot), fixed = TRUE))
+
+            # The barplots always leave the cells out, whatever the choice for the UMAP
+            session$setInputs(
+                min_native_pct = 50, below_native = "grey",
+                clusterPtn_DNA_compass_choice = TRUE, show_origin_cluster = TRUE,
+                selected_clusters_multiomics = c("0", "1"),
+                use_compass_biplot = TRUE, show_origin_biplot = TRUE
+            )
+            per_cluster <- widget_text(output$plot_clust_clones)
+            expect_match(per_cluster, "clone_02 (n = 2; 88% native)", fixed = TRUE)
+            expect_match(per_cluster, "left out (n = 2)", fixed = TRUE)
+            expect_false(grepl("Missing", per_cluster, fixed = TRUE)) # the cells left out are not missing
+            per_gate <- widget_text(output$biplot_dna_clone_distribution_plot)
+            expect_match(per_gate, "clone_03 (n = 1; 100% native)", fixed = TRUE)
+            expect_match(per_gate, "left out (n = 2)", fixed = TRUE)
+            expect_false(grepl("Missing", per_gate, fixed = TRUE))
+
+            # With the origin hidden the figure still says what it left out
+            session$setInputs(show_origin_cluster = FALSE)
+            plain <- widget_text(output$plot_clust_clones)
+            expect_false(grepl("native)", plain, fixed = TRUE))
+            expect_match(plain, "left out (n = 2)", fixed = TRUE)
+
+            # The slider stops at 100%: only the cells with no imputed call stay (c1, c4 and c7)
+            session$setInputs(min_native_pct = 100, show_origin_cluster = TRUE)
+            full <- widget_text(output$plot_clust_clones)
+            expect_match(full, "clone_01 (n = 1; 100% native)", fixed = TRUE)
+            expect_match(full, "left out (n = 5)", fixed = TRUE)
+            # An out-of-range value is a threshold of 100%, a missing one no threshold
+            session$setInputs(min_native_pct = 250)
+            expect_match(widget_text(output$plot_clust_clones), "left out (n = 5)", fixed = TRUE)
+            session$setInputs(min_native_pct = NULL)
+            expect_false(grepl("left out", widget_text(output$plot_clust_clones), fixed = TRUE))
         })
     })
 })

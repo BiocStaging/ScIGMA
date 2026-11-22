@@ -4,7 +4,13 @@
 \alias{generate_multi_umap_dna_clones}
 \title{Generate Multiomics UMAP with DNA Clones}
 \usage{
-generate_multi_umap_dna_clones(obj, use_compass = TRUE, show_origin = TRUE)
+generate_multi_umap_dna_clones(
+  obj,
+  use_compass = TRUE,
+  show_origin = TRUE,
+  min_native_pct = 0,
+  below_threshold = c("grey", "remove")
+)
 }
 \arguments{
 \item{obj}{A `ScIGMA_object` with a UMAP and DNA clones.}
@@ -14,6 +20,15 @@ native calls when COMPASS has not been run).}
 
 \item{show_origin}{Logical. Give the native share of each clone and the source
 of the clones. `FALSE` draws the clones alone.}
+
+\item{min_native_pct}{Numeric, 0 to 100. Smallest share of native genotype
+calls (boundary included) that a cell needs to keep its COMPASS clone; 0
+keeps every cell. It does not apply to the clones built from the native
+calls (`use_compass = FALSE`), which are native by construction.}
+
+\item{below_threshold}{`"grey"` draws the cells below `min_native_pct` in
+grey, with their number in the legend; `"remove"` leaves them out. The sizes
+and the native shares of the clones are those of the cells that stay.}
 }
 \value{
 A ggplot.
@@ -27,5 +42,6 @@ clones come from.
 \examples{
 \dontrun{
 generate_multi_umap_dna_clones(scigma)
+generate_multi_umap_dna_clones(scigma, min_native_pct = 50, below_threshold = "remove")
 }
 }

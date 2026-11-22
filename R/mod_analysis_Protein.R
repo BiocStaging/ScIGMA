@@ -126,6 +126,7 @@ mod_analysis_Protein_server <- function(id, ScIGMA_data) {
                         cluster_clones = "cluster_clones",
                         unassigned = "unassigned",
                         show_origin = "show_origin",
+                        min_native_pct = "min_native_pct",
                         clip = "clip",
                         max_cells = "max_cells"
                     ),
@@ -215,7 +216,8 @@ mod_analysis_Protein_server <- function(id, ScIGMA_data) {
                                     ),
                                     mod_protein_heatmap_ui(
                                         ns("abundance_heatmap"),
-                                        current = heatmap_state
+                                        current = heatmap_state,
+                                        compass = has_compass(ScIGMA_data)
                                     )
                                 )
                             ),
@@ -273,6 +275,15 @@ mod_analysis_Protein_server <- function(id, ScIGMA_data) {
                                         ns("biplot_show_origin"),
                                         "Show the native share of each clone",
                                         TRUE
+                                    ),
+                                    native_support_ui(
+                                        ns,
+                                        ScIGMA_data,
+                                        slider_id = "biplot_min_native_pct",
+                                        mode_id = "biplot_below_native",
+                                        value = shiny::isolate(input$biplot_min_native_pct),
+                                        mode = shiny::isolate(input$biplot_below_native),
+                                        help = "Applies to the clones coloured above."
                                     ),
                                     hr(),
                                     h4("Gating"),
@@ -693,11 +704,26 @@ mod_analysis_Protein_server <- function(id, ScIGMA_data) {
             color_formula <- NULL
             color_palette <- NULL
             marker_config <- list(size = 5, opacity = 0.8, color = "#2c3e50")
+            threshold_note <- NULL
 
             if (
                 !is.null(input$color_genotype) && input$color_genotype != "None"
             ) {
-                plot_df$Genotype <- as.character(ScIGMA_data$dna.clones[rownames(
+                below_threshold <- native_mode_value(input$biplot_below_native)
+                restriction <- restrict_clones_by_native_support(
+                    ScIGMA_data,
+                    ScIGMA_data$dna.clones,
+                    use_compass = TRUE,
+                    native_pct_value(input$biplot_min_native_pct),
+                    below_threshold
+                )
+                if (!is.null(native_support_message(restriction))) {
+                    shiny::validate(native_support_message(restriction))
+                }
+                if (restriction$active && identical(below_threshold, "remove")) {
+                    plot_df <- plot_df[!rownames(plot_df) %in% restriction$below, , drop = FALSE]
+                }
+                plot_df$Genotype <- as.character(restriction$kept[rownames(
                     plot_df
                 )])
 
@@ -710,7 +736,7 @@ mod_analysis_Protein_server <- function(id, ScIGMA_data) {
                 # The clones with their size and their share of native genotype calls
                 clone_labels <- clone_support_labels(
                     ScIGMA_data,
-                    ScIGMA_data$dna.clones,
+                    restriction$kept,
                     use_compass = TRUE,
                     show_origin = !isFALSE(input$biplot_show_origin)
                 )
@@ -725,10 +751,18 @@ mod_analysis_Protein_server <- function(id, ScIGMA_data) {
                     plot_df$Genotype
                 )
 
+                # The cells below the threshold of native support, in grey
+                grey_label <- native_threshold_label(restriction)
+                greyed <- restriction$active &
+                    identical(below_threshold, "grey") &
+                    rownames(plot_df) %in% restriction$below
+                plot_df$Genotype[greyed] <- grey_label
+                threshold_note <- native_threshold_note(restriction)
+
                 # 3. Factorial locking (Z-Indexing): By placing "Other" first, Plotly will draw the gray points in the background
                 plot_df$Genotype <- factor(
                     plot_df$Genotype,
-                    levels = c("Other", unname(shown_labels))
+                    levels = c("Other", unname(shown_labels), if (any(greyed)) grey_label)
                 )
                 plot_df <- plot_df[order(plot_df$Genotype), ]
 
@@ -736,7 +770,8 @@ mod_analysis_Protein_server <- function(id, ScIGMA_data) {
 
                 color_palette <- c(
                     relabel_clone_colors(ScIGMA_data$dna_clone_colors, clone_labels),
-                    "Other" = "#e0e0e033"
+                    "Other" = "#e0e0e033",
+                    if (any(greyed)) stats::setNames(below_native_colour, grey_label)
                 )
 
                 marker_config <- list(size = 5)
@@ -756,9 +791,12 @@ mod_analysis_Protein_server <- function(id, ScIGMA_data) {
             ) %>%
                 plotly::layout(
                     title = list(
-                        text = paste(
-                            "<b>Gate:</b>",
-                            r_state$subset_meta[[r_state$current_view]]$name
+                        text = paste0(
+                            "<b>Gate:</b> ",
+                            r_state$subset_meta[[r_state$current_view]]$name,
+                            if (!is.null(threshold_note)) {
+                                paste0("<br><sup>", threshold_note, "</sup>")
+                            }
                         ),
                         font = list(family = "Arial", size = 18)
                     ),
@@ -780,7 +818,7 @@ mod_analysis_Protein_server <- function(id, ScIGMA_data) {
                     ),
                     dragmode = "lasso",
                     legend = list(title = list(text = "<b>Genotype</b>")),
-                    margin = list(l = 60, r = 30, b = 60, t = 50)
+                    margin = list(l = 60, r = 30, b = 60, t = if (is.null(threshold_note)) 50 else 70)
                 ) %>%
                 plotly::config(displaylogo = FALSE) %>%
                 plotly::event_register("plotly_selected")
