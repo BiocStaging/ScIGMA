@@ -225,6 +225,26 @@ test_that("the scale of the colours follows the bound and the observed means", {
     expect_lt(limit, max(abs(clones@matrix)) + 0.1 + 1e-9)
 })
 
+test_that("the legend has no tick beyond the colour scale", {
+    expect_identical(protein_heatmap_legend_ticks(3), as.numeric(-3:3))
+    expect_identical(protein_heatmap_legend_ticks(1.9), c(-1.5, -1, -0.5, 0, 0.5, 1, 1.5))
+    expect_identical(protein_heatmap_legend_ticks(0.6), c(-0.5, -0.25, 0, 0.25, 0.5))
+    expect_identical(protein_heatmap_legend_ticks(10), as.numeric(seq(-10, 10, by = 2)))
+    for (limit in c(0.1, 0.9, 1.5, 2.5, 4.2, 7)) {
+        ticks <- protein_heatmap_legend_ticks(limit)
+        expect_lte(max(abs(ticks)), limit)
+        expect_equal(ticks, -rev(ticks))
+        expect_true(0 %in% ticks)
+    }
+
+    obj <- protein_heatmap_object()
+    cells <- generate_protein_heatmap(obj, mode = "cells", clip = 3)
+    expect_identical(cells@matrix_legend_param$at, as.numeric(-3:3))
+    clones <- generate_protein_heatmap(obj, mode = "clones")
+    limit <- max(attr(clones@matrix_color_mapping@col_fun, "breaks"))
+    expect_lte(max(abs(clones@matrix_legend_param$at)), limit)
+})
+
 test_that("the clone colours come from the object, with a default for the others", {
     obj <- protein_heatmap_object()
     colors <- protein_heatmap_clone_colors(obj, c("clone_02", "clone_01", "unassigned"))

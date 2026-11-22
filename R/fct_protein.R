@@ -378,6 +378,20 @@ protein_zscore_matrix <- function(obj, assay = NULL, clip = Inf) {
     zscores
 }
 
+#' Ticks of the colour legend of the protein heatmap
+#'
+#' Evenly spaced values, symmetric about 0, none beyond the limit (the default
+#' ticks of ComplexHeatmap can lie outside the range of the colour scale).
+#'
+#' @param limit Positive number. The colour scale spans `[-limit, limit]`.
+#' @return A numeric vector.
+#' @noRd
+protein_heatmap_legend_ticks <- function(limit) {
+    step <- if (limit > 6) 2 else if (limit > 2.5) 1 else if (limit > 1) 0.5 else 0.25
+    ticks <- seq(0, limit, by = step)
+    c(-rev(ticks[-1L]), ticks)
+}
+
 #' Colours of the clones of the protein heatmap
 #'
 #' The palette of the object wins; the clones that it does not cover get the
@@ -541,6 +555,7 @@ generate_protein_heatmap <- function(
             zscores,
             name = "z-score",
             col = palette(clip),
+            heatmap_legend_param = list(at = protein_heatmap_legend_ticks(clip)),
             column_split = groups,
             column_title = titles,
             column_title_gp = grid::gpar(fontsize = 9),
@@ -584,6 +599,7 @@ generate_protein_heatmap <- function(
             pseudo_bulk,
             name = "z-score",
             col = palette(limit),
+            heatmap_legend_param = list(at = protein_heatmap_legend_ticks(limit)),
             top_annotation = ComplexHeatmap::HeatmapAnnotation(
                 Clone = clone_levels,
                 Cells = ComplexHeatmap::anno_barplot(

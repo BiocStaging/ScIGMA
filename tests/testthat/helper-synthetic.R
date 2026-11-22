@@ -226,7 +226,7 @@ selection_test_object <- function(n_cells = 20) {
 # 18 cells: clone_02 (6, two interleaved profiles), clone_01 (4), clone_03 (1),
 # unassigned (2), small (2), and 3 cells that have no DNA clone at all.
 # Proteins: P1 and P2 vary, P3 is constant (no variation), P4 is on a count scale.
-protein_heatmap_object <- function(with_normalized = FALSE) {
+protein_heatmap_object <- function(with_normalized = FALSE, extra_proteins = 0L) {
     cells <- paste0("cell", 1:18)
     clone <- c(
         rep("clone_02", 6), rep("clone_01", 4), "clone_03",
@@ -239,6 +239,16 @@ protein_heatmap_object <- function(with_normalized = FALSE) {
         P4 = c(100, 120, 110, 105, 95, 115, 300, 310, 290, 305, 200, 210, 220, 230, 240, 250, 260, 270)
     )
     colnames(counts) <- cells
+    if (extra_proteins > 0L) {
+        # More rows, all varying (deterministic values)
+        extra <- t(vapply(
+            seq_len(extra_proteins),
+            function(i) ((seq_along(cells) * i) %% 7) + i,
+            numeric(length(cells))
+        ))
+        dimnames(extra) <- list(paste0("X", seq_len(extra_proteins)), cells)
+        counts <- rbind(counts, extra)
+    }
     assays <- list(counts = counts)
     if (with_normalized) {
         assays$normalized <- log1p(counts)

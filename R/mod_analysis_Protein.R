@@ -112,6 +112,28 @@ mod_analysis_Protein_server <- function(id, ScIGMA_data) {
                     curr_tab <- "tab_description"
                 }
 
+                # The abundance panel keeps its view and its controls when the
+                # interface is rebuilt (after the UMAP, for example)
+                curr_view <- shiny::isolate(input$abundance_view)
+                if (is.null(curr_view)) {
+                    curr_view <- "ridge"
+                }
+                heatmap_state <- lapply(
+                    c(
+                        mode = "mode",
+                        cluster_proteins = "cluster_proteins",
+                        cluster_within = "cluster_within",
+                        cluster_clones = "cluster_clones",
+                        unassigned = "unassigned",
+                        clip = "clip",
+                        max_cells = "max_cells"
+                    ),
+                    function(control) {
+                        shiny::isolate(input[[paste0("abundance_heatmap-", control)]])
+                    }
+                )
+                heatmap_state <- Filter(Negate(is.null), heatmap_state)
+
                 navset_card_underline(
                     id = ns("protein_tabs"),
                     selected = curr_tab,
@@ -165,10 +187,36 @@ mod_analysis_Protein_server <- function(id, ScIGMA_data) {
                             id = ns("acc_ptn"),
                             open = FALSE,
                             accordion_panel(
-                                "Protein ridge plot",
-                                fluidRow(plotlyOutput(
-                                    outputId = ns("protein_ridge")
-                                ))
+                                "Protein abundance",
+                                radioGroupButtons(
+                                    inputId = ns("abundance_view"),
+                                    label = NULL,
+                                    choices = c(
+                                        "Ridge plot" = "ridge",
+                                        "Heatmap (z-score)" = "heatmap"
+                                    ),
+                                    selected = curr_view,
+                                    size = "sm"
+                                ),
+                                conditionalPanel(
+                                    condition = sprintf(
+                                        "input['%s'] == 'ridge'",
+                                        ns("abundance_view")
+                                    ),
+                                    fluidRow(plotlyOutput(
+                                        outputId = ns("protein_ridge")
+                                    ))
+                                ),
+                                conditionalPanel(
+                                    condition = sprintf(
+                                        "input['%s'] == 'heatmap'",
+                                        ns("abundance_view")
+                                    ),
+                                    mod_protein_heatmap_ui(
+                                        ns("abundance_heatmap"),
+                                        current = heatmap_state
+                                    )
+                                )
                             ),
                             accordion_panel(
                                 "Protein bar plot",
@@ -884,6 +932,9 @@ mod_analysis_Protein_server <- function(id, ScIGMA_data) {
                 bound_listeners <<- c(bound_listeners, new_sids)
             }
         })
+
+        # Heatmap of the z-scored abundance per DNA clone, next to the ridge plot
+        mod_protein_heatmap_server("abundance_heatmap", ScIGMA_data)
 
         # Render ridge plot for all proteins
         output$protein_ridge <- renderPlotly({
