@@ -51,6 +51,12 @@ list(
     write_session_info(ScIGMA_obj, params),
     format = "file"
   ),
+  # Where the COMPASS genotypes come from (native, imputed, contradicted)
+  tar_target(
+    tbl_genotype_origin,
+    write_genotype_origin(ScIGMA_obj),
+    format = "file"
+  ),
 
   # ----------------------------------------------------------------------------
   # 2. SNV FIGURES (DNA)
@@ -95,7 +101,7 @@ list(
   ),
   tar_target(
     fig_protein_biplot_gating,
-    plot_fig_protein_biplot_gating(ScIGMA_obj),
+    plot_fig_protein_biplot_gating(ScIGMA_obj, params),
     format = "file"
   ),
   tar_target(
@@ -124,7 +130,7 @@ list(
   # ----------------------------------------------------------------------------
   tar_target(
     fig_multi_umap_dna_clones,
-    plot_fig_multi_umap_dna_clones(ScIGMA_obj),
+    plot_fig_multi_umap_dna_clones(ScIGMA_obj, params),
     format = "file"
   ),
   tar_target(
@@ -134,7 +140,7 @@ list(
   ),
   tar_target(
     fig_multi_barplot_clones_per_cluster,
-    plot_fig_multi_barplot_clones_per_cluster(ScIGMA_obj),
+    plot_fig_multi_barplot_clones_per_cluster(ScIGMA_obj, params),
     format = "file"
   ),
   tar_target(
@@ -149,7 +155,7 @@ list(
   ),
   tar_target(
     fig_multi_barplot_clones_per_gate,
-    plot_fig_multi_barplot_clones_per_gate(ScIGMA_obj),
+    plot_fig_multi_barplot_clones_per_gate(ScIGMA_obj, params),
     format = "file"
   )
 )

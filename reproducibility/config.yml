@@ -25,6 +25,10 @@ default:
     chains: 4
     chain_length: 2000
     patient_sex: "female" 
+  native_support:
+    # Smallest share (0-100) of native genotype calls that a cell needs to keep its COMPASS
+    # clone in the CNV analysis and in the figures of clones; 0 keeps every cell.
+    min_pct: 0
   unsupervised_custering:
     resolution: 0.2
   zenodo:

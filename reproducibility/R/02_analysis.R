@@ -53,7 +53,13 @@ run_scigma_pipeline <- function(h5_path, params, manual_gates) {
         show_origin = FALSE # only the clones are used here; the figure is made in 03_figures.R
     )
 
-    active_clones <- ht_res$clones
+    # The cells whose clone rests on too few native genotype calls are left out of the CNV
+    # analysis (config: native_support$min_pct; 0 keeps every cell)
+    active_clones <- ScIGMA:::cnv_active_clones(
+        ScIGMA_data,
+        ht_res$clones,
+        params$native_support$min_pct
+    )
     ScIGMA_data$cnv.active.clones <- active_clones
 
     # 6. Process protein data
@@ -138,6 +144,28 @@ run_scigma_pipeline <- function(h5_path, params, manual_gates) {
     return(ScIGMA_data)
 }
 
+#' Write where the COMPASS genotypes come from
+#'
+#' After COMPASS every genotype is the one of the cell's node of the tree. The
+#' table counts, overall, per variant and per clone, the native, imputed and
+#' contradicted calls (see `?ScIGMA::summarise_genotype_origin`).
+#' @param ScIGMA_obj Processed ScIGMA object (after COMPASS).
+#' @param path Output file
+#' @return The path of the written file
+write_genotype_origin <- function(
+    ScIGMA_obj,
+    path = "results/genotype_origin.csv"
+) {
+    dir.create(dirname(path), recursive = TRUE, showWarnings = FALSE)
+    tables <- ScIGMA:::genotype_provenance_tables(ScIGMA_obj)
+    utils::write.csv(
+        ScIGMA:::provenance_csv_table(tables),
+        path,
+        row.names = FALSE
+    )
+    path
+}
+
 #' Write the software versions and the seeds of the run
 #' @param ScIGMA_obj Processed ScIGMA object, whose `seed_log` lists the seeds
 #'   logged by the analysis (also makes this step depend on the analysis).
@@ -159,6 +187,10 @@ write_session_info <- function(
             ),
             paste0("Run time: ", format(Sys.time(), "%Y-%m-%d %H:%M:%S %Z")),
             paste0("Seed (config.yml): ", params$seed),
+            paste0(
+                "Minimum share of native genotype calls per cell (config.yml, native_support$min_pct): ",
+                if (is.null(params$native_support$min_pct)) 0 else params$native_support$min_pct
+            ),
             "Seeds logged by the analysis (step: seed):",
             if (length(seed_log) > 0) {
                 paste0("  ", names(seed_log), ": ", unlist(seed_log))

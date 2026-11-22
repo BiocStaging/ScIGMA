@@ -110,7 +110,7 @@ plot_fig_protein_barplot <- function(ScIGMA_obj) {
 }
 
 #' Protein - scADT-seq gating: Biplot CD19 vs CD33 + DNA clone projection
-plot_fig_protein_biplot_gating <- function(ScIGMA_obj) {
+plot_fig_protein_biplot_gating <- function(ScIGMA_obj, params) {
     message("Generating Protein Biplot Gating (CD19 vs CD33)...")
     fig_path <- setup_fig_path("Fig7_Protein_Biplot_DNA_Clones.html")
     p_biplot <- ScIGMA:::generate_protein_biplot(
@@ -120,7 +120,8 @@ plot_fig_protein_biplot_gating <- function(ScIGMA_obj) {
         logx = TRUE, # Applique log1p pour gérer les outliers de distribution
         logy = TRUE,
         color_genotype = c("1"), # Met en évidence le clone 1 (les autres sont en gris transparent au fond)
-        title = "Biplot Immunophénotypique CD19 vs CD33"
+        title = "Biplot Immunophénotypique CD19 vs CD33",
+        min_native_pct = params$native_support$min_pct
     )
     htmlwidgets::saveWidget(p_biplot, file = fig_path)
     return(fig_path)
@@ -190,10 +191,13 @@ plot_fig_protein_umap_clustering <- function(ScIGMA_obj) {
 # ==============================================================================
 
 #' Multiomics - UMAP with projection of DNA clones
-plot_fig_multi_umap_dna_clones <- function(ScIGMA_obj) {
+plot_fig_multi_umap_dna_clones <- function(ScIGMA_obj, params) {
     message("Generating Multiomics UMAP (DNA Clones)...")
     fig_path <- setup_fig_path("Fig12_Multiomics_UMAP_DNA_Clones.pdf")
-    p <- ScIGMA:::generate_multi_umap_dna_clones(ScIGMA_obj)
+    p <- ScIGMA:::generate_multi_umap_dna_clones(
+        ScIGMA_obj,
+        min_native_pct = params$native_support$min_pct
+    )
     pdf(fig_path)
     print(p)
     dev.off()
@@ -213,10 +217,13 @@ plot_fig_multi_umap_dna_genotype <- function(ScIGMA_obj) {
 }
 
 #' Multiomics - Barplot of DNA Clones per Unsupervised Cluster
-plot_fig_multi_barplot_clones_per_cluster <- function(ScIGMA_obj) {
+plot_fig_multi_barplot_clones_per_cluster <- function(ScIGMA_obj, params) {
     message("Generating Multiomics Barplot: DNA Clones vs Unsupervised Clusters...")
     fig_path <- setup_fig_path("Fig14_Multiomics_Barplot_Clones_vs_Clusters.pdf")
-    p <- ScIGMA:::generate_multi_barplot_clones_per_cluster(ScIGMA_obj)
+    p <- ScIGMA:::generate_multi_barplot_clones_per_cluster(
+        ScIGMA_obj,
+        min_native_pct = params$native_support$min_pct
+    )
     pdf(fig_path)
     print(p)
     dev.off()
@@ -253,10 +260,13 @@ plot_fig_multi_barplot_gating_genotype <- function(ScIGMA_obj) {
 }
 
 #' Multiomics - Barplot of DNA Clones per Gating Subpopulation
-plot_fig_multi_barplot_clones_per_gate <- function(ScIGMA_obj) {
+plot_fig_multi_barplot_clones_per_gate <- function(ScIGMA_obj, params) {
     message("Generating Multiomics Barplot: DNA Clones vs Gating Subpopulations...")
     fig_path <- setup_fig_path("Fig17_Multiomics_Barplot_Clones_vs_Gating.pdf")
-    p <- ScIGMA:::generate_multi_barplot_clones_per_gate(ScIGMA_obj)
+    p <- ScIGMA:::generate_multi_barplot_clones_per_gate(
+        ScIGMA_obj,
+        min_native_pct = params$native_support$min_pct
+    )
     pdf(fig_path)
     print(p)
     dev.off()
