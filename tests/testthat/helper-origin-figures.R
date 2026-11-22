@@ -77,7 +77,7 @@ origin_module_object <- function(with_origin = FALSE, with_cnv = FALSE) {
     selected$protein <- c("p.Lys1Glu", "p.Asn2Ile", "p.Gly3Arg", "p.Cys4Tyr")
     obj$variants.filtered <- selected
     obj$protein_gating_tree <- list(
-        meta_list = list(g1 = list(name = "G1"), g2 = list(name = "G2")),
+        meta_list = list(g1 = list(name = "G1", depth = 1), g2 = list(name = "G2", depth = 1)),
         gates_list = list(g1 = 1:5, g2 = 5:8)
     )
     if (with_cnv) {
@@ -100,4 +100,24 @@ widget_text <- function(widget) {
     text <- gsub("\\u003c", "<", text, fixed = TRUE)
     text <- gsub("\\u003e", ">", text, fixed = TRUE)
     gsub("\\u0026", "&", text, fixed = TRUE)
+}
+
+# The download panel under testServer; `code` gets the environment of the module
+download_flags <- c("dataLoaded", "dnaVariant_filtered", "CNV_filtered", "compass_completed", "umap_computed")
+run_download <- function(obj, code) {
+    shiny::testServer(
+        mod_download_panel_server,
+        args = list(ScIGMA_data = obj),
+        {
+            do.call(gargoyle::init, as.list(download_flags))
+            session$flushReact()
+            code(environment())
+        }
+    )
+}
+unzip_export <- function(path) {
+    dir <- tempfile("export")
+    dir.create(dir)
+    utils::unzip(path, exdir = dir)
+    dir
 }

@@ -14,6 +14,19 @@ mod_download_panel_ui <- function(id) {
     )
 }
 
+#' The cell metadata in the order of the cells of an object
+#'
+#' @param meta Data frame with a `Cell_Barcode` column (its row names are 1..n).
+#' @param cells Barcodes of the cells of the object.
+#' @return `meta` with one row per cell of `cells`, named by barcode; a cell that is
+#'   not in `meta` gets `NA`.
+#' @noRd
+align_cell_metadata <- function(meta, cells) {
+    aligned <- meta[match(cells, meta$Cell_Barcode), , drop = FALSE]
+    rownames(aligned) <- cells
+    aligned
+}
+
 #' download_panel Server Functions
 #'
 #' @noRd
@@ -312,7 +325,7 @@ mod_download_panel_server <- function(id, ScIGMA_data) {
                 export_seurat <- ScIGMA_data$seurat_object
 
                 global_meta <- compile_global_metadata()
-                aligned_meta <- global_meta[colnames(export_seurat), , drop = FALSE]
+                aligned_meta <- align_cell_metadata(global_meta, colnames(export_seurat))
                 export_seurat <- Seurat::AddMetaData(export_seurat, metadata = aligned_meta)
                 export_seurat@misc$ScIGMA_run <- compile_run_info()
 
