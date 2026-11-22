@@ -337,3 +337,124 @@ barplot_test_object <- function() {
     obj$dna_clone_colors <- c(clone_01 = "#112233", clone_02 = "#445566")
     obj
 }
+
+# ---- Genotype origin (native, imputed, contradicted) after COMPASS ------------
+# 5 variants: v1-v4 are given to COMPASS, v5 is not. 8 singlets (c1-c8), plus 2
+# doublets (d1, d2) that COMPASS removes. The tree has 3 nodes whose genotypes at
+# v1-v4 are: node 0 (0,0,0,0), node 1 (1,0,0,0), node 2 (1,1,0,2); c1-c3 sit in
+# node 0, c4-c6 in node 1, c7-c8 in node 2.
+#
+# cell native gt (v1-v4)  FILTER_MASK   origin (N native, I imputed, C contradicted)   % native
+#  c1  0 0 0 0            -             N N N N                                         100
+#  c2  3 3 0 0            -             I I N N                                          50
+#  c3  0 1 0 0            -             N C N N                                          75
+#  c4  1 0 0 0            -             N N N N                                         100
+#  c5  1 0 0 0            v1 flagged    I N N N                                          75
+#  c6  0 0 3 3            -             C N I I                                          25
+#  c7  1 1 0 2            -             N N N N                                         100
+#  c8  3 3 3 3            -             I I I I                                           0
+# Totals: 21 native, 9 imputed, 2 contradicted out of 32 calls.
+origin_variant_ids <- function() {
+    c("chr1:100:A/G", "chr1:200:C/T", "chr2:300:G/A", "chr2:400:T/C", "chr3:500:A/T")
+}
+origin_node_genotypes <- function() {
+    # rows: nodes 0-2, columns: v1-v4
+    rbind(
+        "Node 0" = c(0L, 0L, 0L, 0L),
+        "Node 1" = c(1L, 0L, 0L, 0L),
+        "Node 2" = c(1L, 1L, 0L, 2L)
+    )
+}
+origin_cell_nodes <- function() {
+    c(c1 = 0L, c2 = 0L, c3 = 0L, c4 = 1L, c5 = 1L, c6 = 1L, c7 = 2L, c8 = 2L)
+}
+origin_native_gt <- function() {
+    cells <- c(paste0("c", 1:8), "d1", "d2")
+    values <- c(
+        0, 0, 0, 0, 0, # c1 (v1-v5)
+        3, 3, 0, 0, 0, # c2
+        0, 1, 0, 0, 0, # c3
+        1, 0, 0, 0, 0, # c4
+        1, 0, 0, 0, 0, # c5
+        0, 0, 3, 3, 0, # c6
+        1, 1, 0, 2, 0, # c7
+        3, 3, 3, 3, 0, # c8
+        0, 0, 0, 0, 0, # d1
+        1, 1, 0, 0, 0 # d2
+    )
+    matrix(
+        as.integer(values),
+        nrow = 5,
+        dimnames = list(origin_variant_ids(), cells)
+    )
+}
+origin_filter_mask <- function() {
+    mask <- matrix(0L, nrow = 5, ncol = 10, dimnames = dimnames(origin_native_gt()))
+    mask["chr1:100:A/G", "c5"] <- 1L
+    mask
+}
+# What apply_compass_results() stores in `compass_imputed` (variants x singlets, 3 = not given)
+origin_compass_imputed <- function() {
+    cells <- names(origin_cell_nodes())
+    imputed <- matrix(3L, nrow = 5, ncol = 8, dimnames = list(origin_variant_ids(), cells))
+    nodes <- origin_node_genotypes()
+    for (cell in cells) {
+        imputed[1:4, cell] <- nodes[paste("Node", origin_cell_nodes()[[cell]]), ]
+    }
+    imputed
+}
+origin_clones <- function() {
+    stats::setNames(
+        factor(
+            c("clone_01", "clone_01", "clone_01", "clone_02", "clone_02", "clone_02", "clone_03", "clone_03"),
+            levels = c("clone_01", "clone_02", "clone_03")
+        ),
+        names(origin_cell_nodes())
+    )
+}
+origin_variants_filtered <- function() {
+    ids <- origin_variant_ids()[1:4]
+    S4Vectors::DataFrame(
+        variant_id = paste0(c("KIT", "NRAS", "TP53", "WT1"), ":", ids),
+        gene = c("KIT", "NRAS", "TP53", "WT1"),
+        cdna = c("c.1A>G", "c.2C>T", "c.3G>A", "c.4T>C"),
+        label = paste0("p.", c("A", "B", "C", "D"), " / c.", 1:4),
+        row.names = ids
+    )
+}
+
+# The state after COMPASS: `compass_imputed` and the metadata are in place, as is
+# `dna.clones`. With `with_origin`, the origin is stored as apply_compass_results() does.
+compass_origin_object <- function(with_origin = FALSE) {
+    cells <- names(origin_cell_nodes())
+    native <- origin_native_gt()[, cells]
+    mae <- MultiAssayExperiment::MultiAssayExperiment(
+        experiments = list(
+            dna_variants = SummarizedExperiment::SummarizedExperiment(
+                assays = list(
+                    gt = native,
+                    variant_filter_mask = origin_filter_mask()[, cells],
+                    compass_imputed = origin_compass_imputed()
+                ),
+                rowData = S4Vectors::DataFrame(
+                    gene = c("KIT", "NRAS", "TP53", "WT1", "BCOR"),
+                    row.names = origin_variant_ids()
+                )
+            )
+        ),
+        colData = S4Vectors::DataFrame(row.names = cells)
+    )
+    compass <- list(target_variants = origin_variant_ids()[1:4], seed = 1L)
+    if (with_origin) {
+        compass$origin <- compute_genotype_origin(
+            native[1:4, ],
+            origin_filter_mask()[1:4, cells],
+            origin_compass_imputed()[1:4, ]
+        )
+    }
+    S4Vectors::metadata(mae)$compass <- compass
+    obj <- ScIGMA_object$new(mae = mae, filetype = "DNA")
+    obj$variants.filtered <- origin_variants_filtered()
+    obj$dna.clones <- origin_clones()
+    obj
+}
