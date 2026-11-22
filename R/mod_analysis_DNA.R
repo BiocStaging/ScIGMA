@@ -187,13 +187,25 @@ mod_analysis_DNA_ui <- function(id) {
                         align = "center"
                     ),
                     shiny::br(),
-                    shiny::actionButton(
-                        inputId = ns("btn_run_compass"),
-                        label = "Run MCMC Inference (Async)",
-                        icon = shiny::icon("play"),
-                        class = "btn-primary"
+                    shiny::div(
+                        class = "d-flex justify-content-center gap-2",
+                        shiny::actionButton(
+                            inputId = ns("btn_run_compass"),
+                            label = "Run MCMC Inference (background)",
+                            icon = shiny::icon("play"),
+                            class = "btn-primary"
+                        ),
+                        shinyjs::hidden(
+                            shiny::actionButton(
+                                inputId = ns("btn_cancel_compass"),
+                                label = "Cancel",
+                                icon = shiny::icon("stop"),
+                                class = "btn-outline-danger"
+                            )
+                        )
                     ),
                     shiny::br(),
+                    shiny::uiOutput(ns("compass_job_ui")),
                     shiny::br(),
                     shiny::uiOutput(ns("compass_tree_ui"))
                 )
@@ -609,64 +621,48 @@ mod_analysis_DNA_server <- function(id, ScIGMA_data) {
             )
         })
 
-        compass_task <- shiny::ExtendedTask$new(
-            function(
-                compass_length_chains,
-                compass_n_chains,
-                patient_sex,
-                variant_matrices,
-                vec_locus_regions,
-                mat_cna,
-                vec_locus_names,
-                vec_locus_chrom,
-                vec_region_names,
-                vec_region_chrom,
-                use_cna,
-                target_vars,
-                seed
-            ) {
-                # CRITICAL FIX: future_promise() instead of future()
-                promises::future_promise(
-                    {
-                        if (!isNamespaceLoaded("ScIGMA")) {
-                            pkgload::load_all(export_all = FALSE, quiet = TRUE)
-                        }
-
-                        prefix_out <- file.path(
-                            tempdir(),
-                            paste0("compass_async_", as.integer(Sys.time()))
-                        )
-
-                        ScIGMA_profile("3. COMPASS algorithm", {
-                            run_compass_mcmc(
-                                variant_matrices = variant_matrices,
-                                locus_regions = vec_locus_regions,
-                                region_matrix = mat_cna,
-                                output_prefix = prefix_out,
-                                locus_names = vec_locus_names,
-                                locus_chromosomes = vec_locus_chrom,
-                                region_names = vec_region_names,
-                                region_chromosomes = vec_region_chrom,
-                                chains = as.integer(compass_n_chains),
-                                chain_length = compass_length_chains,
-                                patient_sex = patient_sex,
-                                use_cna = use_cna,
-                                seed = seed
-                            )
-                        })
-
-                        return(list(
-                            prefix = prefix_out,
-                            targets = target_vars,
-                            seed = seed,
-                            chains = as.integer(compass_n_chains),
-                            chain_length = as.integer(compass_length_chains)
-                        ))
-                    },
-                    seed = TRUE
-                )
-            }
+        # ---- COMPASS: a background job that can be followed and cancelled ----
+        # The MCMC runs in a separate R process (see R/utils_job.R): the
+        # application stays responsive, the progress of the chains is shown, the
+        # job can be cancelled, and it is killed when the session ends. It used to
+        # run through future_promise() under plan(sequential), i.e. in the main
+        # process, which blocked the whole application until the end.
+        job_api <- getOption(
+            "ScIGMA.compass_job_api",
+            list(
+                start = compass_job_start,
+                poll = compass_job_poll,
+                cancel = compass_job_cancel
+            )
         )
+        compass_job <- shiny::reactiveVal(NULL)
+        # idle, running, cancelling, success, cancelled or error
+        compass_state <- shiny::reactiveVal("idle")
+        compass_progress <- shiny::reactiveVal(0)
+
+        compass_stopped <- function(state) {
+            compass_job(NULL)
+            compass_state(state)
+            shiny::removeNotification(id = "compass_notif")
+            shinyjs::enable("btn_run_compass")
+            shinyjs::hide("btn_cancel_compass")
+        }
+        compass_elapsed <- function(job) {
+            seconds <- as.numeric(difftime(Sys.time(), job$started, units = "secs"))
+            sprintf("%02d:%02d", as.integer(seconds %/% 60), as.integer(seconds %% 60))
+        }
+
+        output$compass_job_ui <- shiny::renderUI({
+            shiny::req(compass_state() %in% c("running", "cancelling"))
+            shinyWidgets::progressBar(
+                id = ns("compass_progress"),
+                value = 0,
+                title = "COMPASS is starting...",
+                status = "primary",
+                striped = TRUE,
+                display_pct = TRUE
+            )
+        })
 
         observeEvent(
             input$btn_run_compass,
@@ -696,6 +692,7 @@ mod_analysis_DNA_server <- function(id, ScIGMA_data) {
 
                 req(ScIGMA_data$mae)
                 req(input$run_compass_length_chains)
+                req(!compass_state() %in% c("running", "cancelling"))
 
                 # Validate the seed before locking the interface
                 compass_seed <- tryCatch(
@@ -714,90 +711,141 @@ mod_analysis_DNA_server <- function(id, ScIGMA_data) {
 
                 shinyjs::disable("btn_run_compass")
                 shiny::showNotification(
-                    "1/2 - Extracting HDF5 and preparing matrices...",
+                    "Extracting the HDF5 data and preparing the matrices...",
                     id = "compass_notif",
                     duration = NULL,
                     type = "message"
                 )
 
-                compass_length_chains <- input$run_compass_length_chains
-                compass_n_chains <- input$run_compass_n_chains
-                patient_sex <- input$patient_sex
-                inputs <- prepare_compass_inputs(ScIGMA_data)
-
-                shiny::showNotification(
-                    "2/2 - Background MCMC. Session unlocked, you can run other analyses.",
-                    id = "compass_notif",
-                    type = "warning",
-                    duration = NULL
+                params <- list(
+                    chains = as.integer(input$run_compass_n_chains),
+                    chain_length = as.integer(input$run_compass_length_chains),
+                    patient_sex = input$patient_sex,
+                    seed = compass_seed
                 )
+                job <- tryCatch(
+                    job_api$start(prepare_compass_inputs(ScIGMA_data), params),
+                    error = function(e) {
+                        shiny::showNotification(
+                            paste("COMPASS could not be started:", conditionMessage(e)),
+                            duration = NULL,
+                            type = "error"
+                        )
+                        NULL
+                    }
+                )
+                if (is.null(job)) {
+                    compass_stopped("error")
+                    req(FALSE)
+                }
 
-                compass_task$invoke(
-                    compass_length_chains,
-                    compass_n_chains,
-                    patient_sex,
-                    inputs$variant_matrices,
-                    inputs$locus_regions,
-                    inputs$region_matrix,
-                    inputs$locus_names,
-                    inputs$locus_chromosomes,
-                    inputs$region_names,
-                    inputs$region_chromosomes,
-                    inputs$use_cna,
-                    inputs$target_vars,
-                    compass_seed
+                compass_progress(0)
+                compass_job(job)
+                compass_state("running")
+                shinyjs::show("btn_cancel_compass")
+                shiny::showNotification(
+                    "COMPASS runs in the background: you can keep using the application, and cancel the job with the Cancel button.",
+                    id = "compass_notif",
+                    duration = NULL,
+                    type = "message"
                 )
             },
             ignoreInit = TRUE
         )
 
-        observeEvent(
-            compass_task$status(),
-            {
-                status <- compass_task$status()
+        # Follow the job: progress while it runs, results when it ends
+        observe({
+            job <- compass_job()
+            req(job, compass_state() == "running")
+            shiny::invalidateLater(500, session)
 
-                if (status == "success") {
-                    res <- compass_task$result()
+            polled <- job_api$poll(job)
+            fraction <- polled$progress$fraction
+            if (!is.na(fraction)) {
+                # Never go back: a chain that is writing its file reads as NA
+                compass_progress(max(shiny::isolate(compass_progress()), fraction))
+            }
+            shinyWidgets::updateProgressBar(
+                session = session,
+                id = "compass_progress",
+                value = round(100 * shiny::isolate(compass_progress())),
+                title = paste("COMPASS is running...", compass_elapsed(job))
+            )
 
-                    apply_compass_results(
-                        ScIGMA_data,
-                        prefix = res$prefix,
-                        target_vars = res$targets,
-                        seed = res$seed,
-                        chains = res$chains,
-                        chain_length = res$chain_length
-                    )
-
+            if (polled$state == "success") {
+                applied <- tryCatch(
+                    {
+                        apply_compass_results(
+                            ScIGMA_data,
+                            prefix = job$prefix,
+                            target_vars = job$target_vars,
+                            seed = job$params$seed,
+                            chains = job$params$chains,
+                            chain_length = job$params$chain_length
+                        )
+                        TRUE
+                    },
+                    error = function(e) {
+                        shiny::showNotification(
+                            paste("The COMPASS results could not be applied:", conditionMessage(e)),
+                            duration = NULL,
+                            type = "error"
+                        )
+                        FALSE
+                    }
+                )
+                compass_job_cleanup(job$prefix)
+                if (applied) {
                     shinyWidgets::updateMaterialSwitch(
                         session,
                         "heatmap_use_compass_imputed",
                         value = TRUE
                     )
-
-                    shiny::removeNotification(id = "compass_notif")
+                    compass_stopped("success")
                     shiny::showNotification(
                         "COMPASS finished: Clonal architecture and Multi-Omics Matrix locked.",
                         duration = 10,
                         type = "message"
                     )
-                    shinyjs::enable("btn_run_compass")
-
                     trigger("compass_completed")
-                } else if (status == "error") {
-                    shiny::removeNotification(id = "compass_notif")
-                    shiny::showNotification(
-                        paste(
-                            "Critical C++ failure:",
-                            compass_task$error()$message
-                        ),
-                        duration = NULL,
-                        type = "error"
-                    )
-                    shinyjs::enable("btn_run_compass")
+                } else {
+                    compass_stopped("error")
                 }
+            } else if (polled$state == "error") {
+                compass_job_cleanup(job$prefix)
+                compass_stopped("error")
+                shiny::showNotification(
+                    paste("COMPASS failed:", polled$message),
+                    duration = NULL,
+                    type = "error"
+                )
+            }
+        })
+
+        observeEvent(
+            input$btn_cancel_compass,
+            {
+                job <- compass_job()
+                req(job, compass_state() == "running")
+                compass_state("cancelling")
+                job_api$cancel(job)
+                compass_stopped("cancelled")
+                shiny::showNotification(
+                    "COMPASS was cancelled: no result was applied.",
+                    duration = 10,
+                    type = "warning"
+                )
             },
             ignoreInit = TRUE
         )
+
+        # A job must not outlive its session
+        session$onSessionEnded(function() {
+            job <- shiny::isolate(compass_job())
+            if (!is.null(job)) {
+                tryCatch(job_api$cancel(job), error = function(e) NULL)
+            }
+        })
 
         output$compass_tree_plot <- DiagrammeR::renderGrViz({
             watch("compass_completed")

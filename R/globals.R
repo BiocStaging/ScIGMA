@@ -11,5 +11,5 @@ utils::globalVariables(c(
     "original_variant", "otype", "percent", "protein", "ptn_expression",
     "rename", "seqnames", "signature_string", "start_pos", "summarise",
     "transcript_consequences", "transcript_id", "umap_1", "umap_2", "ungroup",
-    "variant_id", "variant_type", "where"
+    "value", "variant_id", "variant_type", "where"
 ))

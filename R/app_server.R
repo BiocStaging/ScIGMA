@@ -1,19 +1,12 @@
-future::plan(future::multisession, workers = 4)
-
 #' The application server-side
 #' @param input,output,session Internal parameters for {shiny}.
 #'     DO NOT REMOVE.
 #' @import shiny
 #' @import gargoyle
-#' @import future
-#' @import promises
 #' @noRd
 app_server <- function(input, output, session) {
     # Your application server logic
     options(shiny.maxRequestSize = 2048 * 1024^2)
-
-    # Setup async
-    plan(sequential)
 
     nav_hide(id = "tabs_analysis_inner", target = "tab_protein")
     nav_hide(id = "tabs_analysis_inner", target = "tab_multi_omics")
