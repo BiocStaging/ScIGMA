@@ -103,3 +103,74 @@ synthetic_scigma_object <- function(n_cells = 30, seed = 1) {
     )
     ScIGMA_object$new(mae = mae, filetype = "DNA")
 }
+
+# Genotypes with a per-variant and a per-cell pass rate, and values sitting
+# exactly on the thresholds (depth 10, quality 30, frequencies 5, 30, 35, 95).
+filter_test_data <- function(n_variants = 200, n_cells = 300, seed = 1) {
+    set.seed(seed)
+    n <- n_variants * n_cells
+    p_pass <- outer(
+        stats::runif(n_variants, 0.1, 0.95),
+        stats::runif(n_cells, 0.2, 1)
+    )
+    passes <- matrix(stats::runif(n) < p_pass, n_variants)
+
+    dp <- matrix(sample(c(0L, 5L, 9L, 10L, 11L, 80L), n, TRUE), n_variants)
+    gq <- matrix(sample(c(0L, 29L, 30L, 31L, 99L), n, TRUE), n_variants)
+    vaf <- matrix(
+        sample(c(0, 4, 5, 6, 29, 30, 31, 34, 35, 36, 50, 94, 95, 96, 100), n, TRUE),
+        n_variants
+    )
+    gt <- matrix(sample(c(0L, 1L, 2L, 3L), n, TRUE, prob = c(5, 2, 2, 1)), n_variants)
+
+    # Entries that pass every filter with a consistent call
+    good_gt <- matrix(sample(0:2, n, TRUE), n_variants)
+    good_vaf <- ifelse(good_gt == 0L, 2, ifelse(good_gt == 1L, 50, 99))
+    dp[passes] <- 40L
+    gq[passes] <- 99L
+    gt[passes] <- good_gt[passes]
+    vaf[passes] <- good_vaf[passes]
+
+    # A variant that is never genotyped and one that never has enough depth
+    gt[1, ] <- 3L
+    dp[2, ] <- 0L
+    list(vaf = vaf, gt = gt, dp = dp, gq = gq)
+}
+
+filter_test_object <- function(data, backing = c("memory", "hdf5")) {
+    backing <- match.arg(backing)
+    ids <- sprintf("v%03d", seq_len(nrow(data$gt)))
+    cells <- sprintf("c%03d", seq_len(ncol(data$gt)))
+    layer <- function(name, values, storage_mode) {
+        if (backing == "memory") {
+            x <- DelayedArray::DelayedArray(values)
+        } else {
+            file <- tempfile(fileext = ".h5")
+            rhdf5::h5createFile(file)
+            rhdf5::h5createDataset(
+                file, "/layer",
+                dims = dim(values),
+                storage.mode = storage_mode,
+                chunk = c(64, 64),
+                level = 4
+            )
+            rhdf5::h5write(values, file, "/layer")
+            x <- HDF5Array::HDF5Array(file, "/layer")
+        }
+        dimnames(x) <- list(ids, cells)
+        x
+    }
+    experiment <- SingleCellExperiment::SingleCellExperiment(
+        assays = list(
+            vaf = layer("vaf", data$vaf, "double"),
+            gt = layer("gt", data$gt, "integer"),
+            dp = layer("dp", data$dp, "integer"),
+            gq = layer("gq", data$gq, "integer")
+        )
+    )
+    mae <- MultiAssayExperiment::MultiAssayExperiment(
+        experiments = list(dna_variants = experiment),
+        colData = S4Vectors::DataFrame(row.names = cells)
+    )
+    ScIGMA_object$new(mae = mae)
+}

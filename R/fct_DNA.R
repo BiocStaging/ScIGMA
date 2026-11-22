@@ -1,7 +1,69 @@
+#' Apply the call-quality filters to a block of genotypes
+#'
+#' @description
+#' The filtering is element-wise: a genotype is set to 3 (missing) when the depth
+#' or the genotype quality is too low, or when the allele frequency contradicts
+#' the genotype; the frequency of a missing genotype is set to -1. Missing
+#' values in the subscript are ignored, as for the delayed matrices this code
+#' used to run on.
+#'
+#' @param dp,gq,vaf,gt Matrices of the same dimensions (depth, genotype quality,
+#'   variant allele frequency in percent, genotype 0/1/2/3).
+#' @param min.dp,min.gq,vaf.ref,vaf.hom,vaf.het Thresholds.
+#' @return A list with the matrices `gt` (integer) and `vaf`.
+#' @noRd
+mask_variant_calls <- function(
+    dp,
+    gq,
+    vaf,
+    gt,
+    min.dp,
+    min.gq,
+    vaf.ref,
+    vaf.hom,
+    vaf.het
+) {
+    storage.mode(gt) <- "integer"
+    keep_mask <- !((dp < min.dp) |
+        (gq < min.gq) |
+        ((vaf > vaf.ref) & (gt == 0L)) |
+        ((vaf < vaf.hom) & (gt == 2L)) |
+        ((vaf < vaf.het) & (gt == 1L)))
+    gt[!keep_mask] <- 3L
+    vaf[gt == 3L] <- -1
+    list(gt = gt, vaf = vaf)
+}
+
+#' Number of cells read per block when filtering
+#'
+#' About 150 bytes per genotype are in memory at a time (measured: a block of
+#' 64 cells x 55,438 variants takes 0.6 GB; the depth, quality, frequency and
+#' genotype matrices and the logical masks derived from them), so a block of
+#' cells costs `150 * variants * cells` bytes. The default budget is 1000 MB
+#' (`options(ScIGMA.filter_block_mb)`). Blocks are multiples of 64 cells, the
+#' chunk size of the HDF5 files of the Tapestri pipeline, and never fewer than
+#' 128 cells: smaller blocks cost time (33 s instead of 25 s at 6,000 cells x
+#' 55,438 variants) for little memory.
+#'
+#' @param block_cells Integer or `NULL` (use the memory budget).
+#' @param num_variants Integer. Rows read in each block.
+#' @return A positive integer.
+#' @noRd
+resolve_filter_block_cells <- function(block_cells, num_variants) {
+    if (!is.null(block_cells)) {
+        if (length(block_cells) != 1L || !is.finite(block_cells) || block_cells < 1) {
+            stop("block_cells must be a single positive number.")
+        }
+        return(as.integer(block_cells))
+    }
+    budget_mb <- getOption("ScIGMA.filter_block_mb", 1000)
+    cells <- floor(budget_mb * 1e6 / (max(num_variants, 1) * 150))
+    max(128L, as.integer(cells %/% 64L) * 64L)
+}
+
 #' @importFrom SummarizedExperiment assay assay<-
 #' @importFrom DelayedMatrixStats rowSums2 colSums2
 #' @importFrom DelayedArray realize
-#' @importFrom BiocParallel SnowParam MulticoreParam
 filter_variant_ScIGMA_mae <- function(
     obj,
     min.dp = 10,
@@ -10,64 +72,83 @@ filter_variant_ScIGMA_mae <- function(
     vaf.hom = 95,
     vaf.het = 35,
     min.cell.pt = 50,
-    min.mut.cell.pt = 1
+    min.mut.cell.pt = 1,
+    block_cells = NULL
 ) {
     message("Filtering variants and cells (Matrix: Features x Cells)...")
     if (!inherits(obj, "ScIGMA_object")) {
         stop("obj must be a ScIGMA_object.")
     }
 
-    bp <- if (.Platform$OS.type == "windows") {
-        BiocParallel::SnowParam(workers = parallel::detectCores() - 1)
-    } else {
-        BiocParallel::MulticoreParam(workers = parallel::detectCores() - 1)
-    }
-
-    # ---- 1. Extraction (Variants x Cells) ----
+    # ---- 1. Extraction (Variants x Cells): HDF5-backed, nothing is read yet ----
     vaf_mtx <- SummarizedExperiment::assay(obj$mae[["dna_variants"]], "vaf")
     gt_mtx <- SummarizedExperiment::assay(obj$mae[["dna_variants"]], "gt")
     dp_mtx <- SummarizedExperiment::assay(obj$mae[["dna_variants"]], "dp")
     gq_mtx <- SummarizedExperiment::assay(obj$mae[["dna_variants"]], "gq")
 
-    # ---- 2. Quality masks ----
-    dp_tf <- dp_mtx < min.dp
-    gq_tf <- gq_mtx < min.gq
-    vaf_ref_tf <- (vaf_mtx > vaf.ref) & (gt_mtx == 0L)
-    vaf_hom_tf <- (vaf_mtx < vaf.hom) & (gt_mtx == 2L)
-    vaf_het_tf <- (vaf_mtx < vaf.het) & (gt_mtx == 1L)
-
-    keep_mask <- !(dp_tf | gq_tf | vaf_ref_tf | vaf_hom_tf | vaf_het_tf)
-
-    gt_mtx[!keep_mask] <- 3L
-    vaf_mtx[gt_mtx == 3L] <- -1
-
     num_variants <- nrow(gt_mtx)
     num_cells <- ncol(gt_mtx)
 
-    gt_mtx_realized <- DelayedArray::realize(gt_mtx)
+    # Calls of `variants` x `cells` (NULL = all variants), filtered, in memory
+    filtered_calls <- function(variants, cells) {
+        read <- function(x) {
+            as.matrix(
+                if (is.null(variants)) {
+                    x[, cells, drop = FALSE]
+                } else {
+                    x[variants, cells, drop = FALSE]
+                }
+            )
+        }
+        mask_variant_calls(
+            dp = read(dp_mtx),
+            gq = read(gq_mtx),
+            vaf = read(vaf_mtx),
+            gt = read(gt_mtx),
+            min.dp = min.dp,
+            min.gq = min.gq,
+            vaf.ref = vaf.ref,
+            vaf.hom = vaf.hom,
+            vaf.het = vaf.het
+        )
+    }
 
-    cell_cover_per_variant <- DelayedMatrixStats::rowSums2(
-        gt_mtx_realized != 3L,
-        BPPARAM = bp
+    # ---- 2. Coverage of each variant and each cell, block of cells by block ----
+    # The whole matrix used to be realized (about 39 bytes per genotype: 13 GB at
+    # 6,000 cells x 55,000 variants); only one block of cells is in memory here.
+    cells_per_block <- resolve_filter_block_cells(block_cells, num_variants)
+    cell_blocks <- split(
+        seq_len(num_cells),
+        ceiling(seq_len(num_cells) / cells_per_block)
     )
-    mut_cells_per_variant <- DelayedMatrixStats::rowSums2(
-        (gt_mtx_realized == 1L) | (gt_mtx_realized == 2L),
-        BPPARAM = bp
-    )
+    if (length(cell_blocks) > 1L) {
+        message(sprintf(
+            "Reading %d cells in %d blocks of up to %d cells...",
+            num_cells,
+            length(cell_blocks),
+            cells_per_block
+        ))
+    }
 
-    # sum(rowSums2((test == 1L) | (test == 2L), BPPARAM = bp) > ncol(test)*0.01)
+    cell_cover_per_variant <- numeric(num_variants)
+    mut_cells_per_variant <- numeric(num_variants)
+    variant_cover_per_cell <- numeric(num_cells)
+    for (cells in cell_blocks) {
+        calls <- filtered_calls(NULL, cells)
+        genotyped <- calls$gt != 3L
+        cell_cover_per_variant <- cell_cover_per_variant + rowSums(genotyped)
+        mut_cells_per_variant <- mut_cells_per_variant +
+            rowSums((calls$gt == 1L) | (calls$gt == 2L))
+        variant_cover_per_cell[cells] <- colSums(genotyped)
+    }
 
     variant_keep_tf <- (cell_cover_per_variant >
         num_cells * (min.cell.pt / 100)) &
         (mut_cells_per_variant > num_cells * (min.mut.cell.pt / 100))
 
-    cell_keep_tf <- DelayedMatrixStats::colSums2(
-        gt_mtx_realized != 3L,
-        BPPARAM = bp
-    ) >
-        num_variants * (min.cell.pt / 100)
+    cell_keep_tf <- variant_cover_per_cell > num_variants * (min.cell.pt / 100)
 
-    # ---- 5. MAE Subsetting ----
+    # ---- 3. MAE Subsetting ----
     mae_filtered <- obj$mae[, cell_keep_tf, drop = FALSE]
 
     mae_filtered[["dna_variants"]] <- mae_filtered[["dna_variants"]][
@@ -76,17 +157,49 @@ filter_variant_ScIGMA_mae <- function(
         drop = FALSE
     ]
 
+    # The filtered genotypes and frequencies are only built for the variants and
+    # cells that are kept: the other layers (depth, quality, mask) stay on disk.
+    kept_variants <- which(variant_keep_tf)
+    kept_cells <- which(cell_keep_tf)
+    kept_dimnames <- list(
+        rownames(gt_mtx)[kept_variants],
+        colnames(gt_mtx)[kept_cells]
+    )
+    gt_kept <- matrix(
+        NA_integer_,
+        nrow = length(kept_variants),
+        ncol = length(kept_cells),
+        dimnames = kept_dimnames
+    )
+    vaf_kept <- matrix(
+        NA_real_,
+        nrow = length(kept_variants),
+        ncol = length(kept_cells),
+        dimnames = kept_dimnames
+    )
+    kept_block_size <- resolve_filter_block_cells(
+        block_cells,
+        length(kept_variants)
+    )
+    for (block in split(
+        seq_along(kept_cells),
+        ceiling(seq_along(kept_cells) / kept_block_size)
+    )) {
+        calls <- filtered_calls(kept_variants, kept_cells[block])
+        gt_kept[, block] <- calls$gt
+        vaf_kept[, block] <- calls$vaf
+    }
+
     SummarizedExperiment::assay(
         mae_filtered[["dna_variants"]],
         "vaf"
-    ) <- vaf_mtx[variant_keep_tf, cell_keep_tf, drop = FALSE]
-    SummarizedExperiment::assay(mae_filtered[["dna_variants"]], "gt") <- gt_mtx[
-        variant_keep_tf,
-        cell_keep_tf,
-        drop = FALSE
-    ]
+    ) <- DelayedArray::DelayedArray(vaf_kept)
+    SummarizedExperiment::assay(
+        mae_filtered[["dna_variants"]],
+        "gt"
+    ) <- DelayedArray::DelayedArray(gt_kept)
 
-    # ---- 6. R6 Instantiation ----
+    # ---- 4. R6 Instantiation ----
     filtered_obj <- ScIGMA_object$new(
         mae = mae_filtered,
         mae_raw = obj$mae_raw,

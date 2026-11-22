@@ -16,7 +16,6 @@ Depends:
 Imports:
     httr,
     jsonlite, 
-    BiocParallel,
     bslib,
     circlize,
     colorBlindness,
@@ -51,7 +50,6 @@ Imports:
     mclust,
     methods,
     MultiAssayExperiment,
-    parallel,
     pbapply,
     pkgload,
     plotly,
