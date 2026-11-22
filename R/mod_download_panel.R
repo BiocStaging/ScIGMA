@@ -211,6 +211,11 @@ mod_download_panel_server <- function(id, ScIGMA_data) {
             }
         })
 
+        # Whether the export carries the COMPASS genotypes (and so their origin)
+        export_compass <- function() {
+            isTRUE(input$export_use_compass_clones) && has_compass(ScIGMA_data)
+        }
+
         # 3. METADATA AGGREGATOR HELPER
         compile_global_metadata <- function() {
             req(ScIGMA_data$mae)
@@ -229,6 +234,13 @@ mod_download_panel_server <- function(id, ScIGMA_data) {
                 meta_df$DNA_Clone <- "Unassigned"
             }
             meta_df$DNA_Clone[is.na(meta_df$DNA_Clone)] <- "Missing"
+
+            # Where the genotypes of each cell come from (after COMPASS): the numbers of
+            # native, imputed and contradicted calls, and the share of native calls
+            if (export_compass()) {
+                origin_table <- genotype_origin_cell_table(ScIGMA_data, cells)
+                meta_df <- cbind(meta_df, origin_table[, setdiff(colnames(origin_table), "Cell_Barcode")])
+            }
 
             # 3. Seurat Clusters
             if (!is.null(ScIGMA_data$seurat_object) && "seurat_clusters" %in% colnames(ScIGMA_data$seurat_object@meta.data)) {
@@ -281,6 +293,7 @@ mod_download_panel_server <- function(id, ScIGMA_data) {
                 ),
                 export_time = format(Sys.time(), "%Y-%m-%d %H:%M:%S %Z"),
                 seed_log = ScIGMA_data$seed_log,
+                genotype_origin = if (export_compass()) genotype_origin_info(ScIGMA_data),
                 session_info = utils::capture.output(utils::sessionInfo())
             )
         }
@@ -304,6 +317,9 @@ mod_download_panel_server <- function(id, ScIGMA_data) {
                         "  none recorded"
                     },
                     "",
+                    if (!is.null(info$genotype_origin)) {
+                        c(genotype_origin_run_info_lines(info$genotype_origin), "")
+                    },
                     "Session information:",
                     info$session_info
                 ),
@@ -350,6 +366,22 @@ mod_download_panel_server <- function(id, ScIGMA_data) {
 
                     dna_assay <- Seurat::CreateAssayObject(counts = gt_mat_aligned)
                     export_seurat[[assay_name]] <- dna_assay
+
+                    # The origin of each COMPASS genotype, with the rows of the genotypes (the
+                    # codes are in misc$ScIGMA_run$genotype_origin)
+                    if (identical(assay_name, "DNA_Imputed")) {
+                        origin_codes <- genotype_origin_export_matrix(
+                            ScIGMA_data,
+                            cells = colnames(export_seurat),
+                            variants = if (is.null(ScIGMA_data$variants.filtered)) {
+                                rownames(gt_mat)
+                            } else {
+                                valid_vars
+                            },
+                            row_names = rownames(gt_mat_aligned)
+                        )
+                        export_seurat[["DNA_Origin"]] <- Seurat::CreateAssayObject(counts = origin_codes)
+                    }
                 }
 
                 saveRDS(export_seurat, file = file)
@@ -382,6 +414,15 @@ mod_download_panel_server <- function(id, ScIGMA_data) {
                 ), ])
 
                 S4Vectors::metadata(export_mae)$ScIGMA_run <- compile_run_info()
+
+                # The origin of each COMPASS genotype travels with the results; an object
+                # saved before it was stored gets it computed
+                if (has_compass(ScIGMA_data) && is.null(S4Vectors::metadata(export_mae)$compass$origin)) {
+                    compass_results <- S4Vectors::metadata(export_mae)$compass
+                    compass_results$origin <- compass_origin_matrix(ScIGMA_data)
+                    compass_results$origin_levels <- genotype_origin_levels
+                    S4Vectors::metadata(export_mae)$compass <- compass_results
+                }
 
                 saveRDS(export_mae, file = file)
             }
@@ -428,6 +469,24 @@ mod_download_panel_server <- function(id, ScIGMA_data) {
                     }
                     write.csv(gt_mat, gt_file, row.names = TRUE)
                     files_to_zip <- c(files_to_zip, gt_file)
+
+                    # Where each COMPASS genotype comes from, and how much of each clone rests
+                    # on native calls
+                    if (export_compass()) {
+                        origin_file <- file.path(temp_dir, "matrix_dna_genotypes_origin.csv")
+                        write.csv(genotype_origin_labelled_matrix(ScIGMA_data), origin_file, row.names = TRUE)
+                        files_to_zip <- c(files_to_zip, origin_file)
+
+                        if (!is.null(ScIGMA_data$dna.clones)) {
+                            support_file <- file.path(temp_dir, "clone_native_support.csv")
+                            write.csv(
+                                clone_native_support_table(ScIGMA_data, ScIGMA_data$dna.clones),
+                                support_file,
+                                row.names = FALSE
+                            )
+                            files_to_zip <- c(files_to_zip, support_file)
+                        }
+                    }
                 }
 
                 # 4. Proteins Matrix

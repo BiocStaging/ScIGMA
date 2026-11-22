@@ -172,7 +172,26 @@ mod_help_panel_ui <- function(id) {
                             style = "margin-top: 8px; color: #555555;",
                             tags$em("Fig. 3: SNV panel - COMPASS processing and phylogenetic tree.")
                         )
-                    )
+                    ),
+                    shiny::markdown("
+        ### Native versus imputed genotypes
+        COMPASS does not keep the native calls: once it has run, every cell carries the genotype of its node of the
+        tree at each target variant. ScIGMA therefore classes each (cell, variant) genotype by its origin:
+
+        * **Native:** a usable native call (genotype 0, 1 or 2 that passed the quality filters and the Tapestri `FILTER_MASK`) that COMPASS confirms.
+        * **Imputed:** no usable native call: missing, removed by the ScIGMA quality filters, or flagged by the Tapestri `FILTER_MASK`. For the flagged calls COMPASS still saw the read counts (it does not use the mask); the genotype comes from the tree.
+        * **Contradicted:** a usable native call that COMPASS changes.
+        * **Not inferred:** a variant that was not given to COMPASS.
+
+        Native calls and COMPASS use the same reads, so a contradicted call is a correction made by the tree, not an
+        independent confirmation. Percentages are over the inferred calls (a contradicted call counts as not native);
+        with few target variants they come in coarse steps (four variants: multiples of 25% per cell).
+
+        In the heatmap the **hue is the genotype** and the **shade is the origin** (lighter: imputed, darker:
+        contradicted); strips give the share of native calls of each cell and of each variant, and each clone is
+        titled with its share. The *Genotype provenance* panel gives the same numbers as tables. The option
+        *Show genotype origin* draws the heatmap without this information.
+        ")
                 )
             ),
 
@@ -191,7 +210,10 @@ mod_help_panel_ui <- function(id) {
                     * **Target Genes:** To detect focal amplifications or micro-deletions.
                 * **Chromosomes:** To visualize large-scale aneuploidies, trisomies, or monosomies.
                 * **Visualization Engine:** Provides toggles between global clustered Heatmaps and interactive
-                single-cell profile Lineplots."),
+                single-cell profile Lineplots.
+                * **Clone support:** after COMPASS each clone is named with its size and the share of native genotype
+                calls of its cells. *Minimum share of native genotype calls per cell* (applied with *Apply Filters*)
+                leaves out the cells whose clone rests mostly on imputed genotypes; the legend says how many."),
                     shiny::fluidRow(
                         shiny::column(
                             6,
@@ -233,6 +255,7 @@ mod_help_panel_ui <- function(id) {
                             shiny::markdown("
                 * **Ridge Plots & Barplots:** Assess the continuous expression landscape and distribution of cell-surface markers across your cohort.
                 * **scADT-seq Gating:** Replicate classic flow cytometry gating hierarchies natively in single-cell multi-omics. Interactively draw polygons on 2D antibody-oligo plots to isolate pure scADT-seq subpopulations.
+                * **Clones in the biplot and the heatmap:** after COMPASS the clones are named with their size and the share of native genotype calls of their cells. *Minimum share of native genotype calls per cell* greys out or leaves out (biplot) or leaves out (heatmap) the cells whose clone rests mostly on imputed genotypes.
                 "),
                             tags$figure(
                                 style = "display: inline-block; text-align: center;",
@@ -312,6 +335,14 @@ mod_help_panel_ui <- function(id) {
                     shiny::markdown("
         ### Joint Genotype-to-Phenotype Mapping
         The final synthesis cockpit bridges somatic mutations directly with phenotypic landscapes across three specialized sub-modules:
+
+        After COMPASS every genotype is either **native** or **imputed** (see the DNA tab). The genotype figures show
+        the origin: in the UMAP the *shape* of a point (filled circle: native, open circle: imputed, triangle:
+        contradicted); in the barplots each genotype column is stacked by origin, with a lighter shade for imputed
+        and a darker one for contradicted. The figures of clones name each clone with its size and its share of native
+        calls. *Show genotype origin* draws a figure without this information; the card *Clones: native support*
+        leaves out (or, in the UMAP, greys out) the cells whose clone rests mostly on imputed genotypes. Every figure
+        says where its genotypes or clones come from.
         "),
                     bslib::accordion(
                         id = ns("multiomics_help_accordion"),
@@ -379,6 +410,7 @@ mod_help_panel_ui <- function(id) {
         * **Processed Data:** Export your filtered and normalized single-cell matrices, including variant calls and proteomic counts, in standard tabular formats.
         * **High-Resolution Figures:** Download publication-ready plots (UMAP, heatmaps, phylogenies) directly from their respective modules.
         * **Clonal Assignments:** Retrieve the exact cell-to-clone mapping inferred by COMPASS and the corresponding single-cell genotype matrices.
+        * **Genotype origin (after COMPASS):** the Seurat object has an assay `DNA_Origin` (codes 0 not inferred, 1 native, 2 imputed, 3 contradicted) next to `DNA_Imputed`; the cell metadata give `Genotypes_Native`, `Genotypes_Imputed`, `Genotypes_Contradicted` and `Pct_Native`; the tables give `matrix_dna_genotypes_origin.csv` (in words) and `clone_native_support.csv`; the MultiAssayExperiment keeps the origin with the COMPASS results; `run_info.txt` defines the origins.
         "),
                     tags$figure(
                         style = "display: inline-block; text-align: center;",

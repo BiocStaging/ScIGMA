@@ -452,6 +452,7 @@ compass_origin_object <- function(with_origin = FALSE) {
             origin_filter_mask()[1:4, cells],
             origin_compass_imputed()[1:4, ]
         )
+        compass$origin_levels <- genotype_origin_levels
     }
     S4Vectors::metadata(mae)$compass <- compass
     obj <- ScIGMA_object$new(mae = mae, filetype = "DNA")
