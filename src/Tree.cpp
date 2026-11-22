@@ -1250,7 +1250,10 @@ void Tree::move_SNV(){
         // Delete the source node
         // To reverse the move, we will need to select add new node, select the right parent for the new destination node, and reassign the children correctly.
         hastings_ratio*= new_node_prob / n_nodes/ std::pow(2,children[source_node].size());
+        // delete_node() moves the last node into the freed slot: follow the destination
+        const int last_node = n_nodes-1;
         delete_node(source_node);
+        if (source_node!=last_node && destination_node==last_node) destination_node = source_node;
         new_nb_nodes_with_events--;
     }
     else{
@@ -1281,8 +1284,11 @@ void Tree::split_merge_node(){
             nodes[node2]->add_CNA(CNA);
         }
 
+        // delete_node() moves the last node into the slot of node1 (unless node1 is the last one):
+        // follow node2. The last index is the one before the deletion (n_nodes is decremented).
+        const int last_node = n_nodes-1;
         delete_node(node1);
-        if ( node1!=n_nodes-1 && node2==n_nodes-1) node2=node1; // the index of node 2 might have changed following the deletion.
+        if ( node1!=last_node && node2==last_node) node2=node1;
 
         // Hastings ratio
         // For merge, there is one possibility to merge the events and set the new parents
@@ -1400,6 +1406,7 @@ void Tree::add_remove_CNA(bool use_CNA){
         // Select a node which has a CNA event
         int node = nodes_with_events[scigma_int31()%nodes_with_events.size()];
         auto CNA = nodes[node]->remove_random_CNA();
+        const int remaining_CNA = nodes[node]->get_number_CNA(); // 0 if the node is deleted below
         int n_alleles = std::get<2>(CNA).size();
         int n_possible_types=1;
         if (use_CNA && candidate_regions.size()>0) n_possible_types=3;
@@ -1415,7 +1422,7 @@ void Tree::add_remove_CNA(bool use_CNA){
             hastings_ratio = 1.0/std::pow(2,children[parent].size());
         }
         hastings_ratio *= add_probability / 2.0 / n_nodes / n_candidate_regions / n_possible_types / std::pow(2,n_alleles)
-                            / (1.0-add_probability) * nodes_with_events.size() * (nodes[node]->get_number_CNA()+1);
+                            / (1.0-add_probability) * nodes_with_events.size() * (remaining_CNA+1);
     }
 }
 
@@ -1623,12 +1630,23 @@ void Tree::merge_or_duplicate_CNA(){
         int node2 = descendants2[scigma_int31()%descendants2.size()];
 
         nodes[node_ancestor]->remove_CNA(CNA);
-        if (node_ancestor>0 && nodes[node_ancestor]->is_empty()) delete_node(node_ancestor);
+        // What the ancestor was before it can be deleted (0 CNA if it is deleted)
+        const int ancestor_remaining_CNA = nodes[node_ancestor]->get_number_CNA();
+        const size_t ancestor_n_children = children[node_ancestor].size();
+        if (node_ancestor>0 && nodes[node_ancestor]->is_empty()){
+            // delete_node() moves the last node into the freed slot: follow node1 and node2
+            const int last_node = n_nodes-1;
+            delete_node(node_ancestor);
+            if (node_ancestor!=last_node){
+                if (node1==last_node) node1 = node_ancestor;
+                if (node2==last_node) node2 = node_ancestor;
+            }
+        }
         nodes[node1]->add_CNA(CNA);
         nodes[node2]->add_CNA(CNA);
 
         int new_n_nodes_with_CNA_and_multiple_children = nodes_with_CNA_and_multiple_children.size();
-        if (nodes[node_ancestor]->get_number_CNA()==0) new_n_nodes_with_CNA_and_multiple_children--;
+        if (ancestor_remaining_CNA==0) new_n_nodes_with_CNA_and_multiple_children--;
 
         // Hastings Ratio
         std::vector<int> nodes_containing_CNA{};
@@ -1639,8 +1657,8 @@ void Tree::merge_or_duplicate_CNA(){
         }
 
         hastings_ratio= 1.0 / nodes_with_CNA_and_multiple_children.size() * (duplicate_CNAs.size() + nodes_with_CNA_and_multiple_children.size());
-        hastings_ratio*= 1.0 * nodes_with_CNA_and_multiple_children.size() * (nodes[node_ancestor]->get_number_CNA()+1.0)
-                             * children[node_ancestor].size() *descendants1.size() * descendants2.size();
+        hastings_ratio*= 1.0 * nodes_with_CNA_and_multiple_children.size() * (ancestor_remaining_CNA+1.0)
+                             * ancestor_n_children *descendants1.size() * descendants2.size();
         //Reverse
         hastings_ratio*= 1.0 *(duplicate_CNAs.size()+1.0) / (duplicate_CNAs.size()+1 + new_n_nodes_with_CNA_and_multiple_children);
         hastings_ratio*=  1.0 / (duplicate_CNAs.size()+1.0) / std::exp(cache_scores->log_n_choose_k(nodes_containing_CNA.size(),2)) /2.0;
