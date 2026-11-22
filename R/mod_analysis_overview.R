@@ -376,6 +376,24 @@ mod_analysis_overview_server <- function(id, ScIGMA_data) {
             )
             req(isTRUE(step_done))
 
+            # No annotation service (no internet access, proxy, timeout): the
+            # step completed without annotation, which must not go unnoticed
+            if (identical(
+                S4Vectors::metadata(ScIGMA_data$mae)$vep_status,
+                "unavailable"
+            )) {
+                shiny::showNotification(
+                    paste0(
+                        "Variant annotation (Ensembl VEP) is unavailable: ",
+                        S4Vectors::metadata(ScIGMA_data$mae)$vep_message,
+                        ". The analysis continues without annotation; ",
+                        "variants are listed as 'Unmapped:<variant>'."
+                    ),
+                    type = "warning",
+                    duration = NULL
+                )
+            }
+
             message(whereami::whereami())
 
             # Trigger downstream modules

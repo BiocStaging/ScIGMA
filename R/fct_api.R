@@ -1,12 +1,77 @@
+#' Error signalled when the Ensembl VEP service cannot be used
+#'
+#' Network failure, timeout, or HTTP error after the retries. Classed so that
+#' callers can tell it from an error of their own code.
+#'
+#' @param message Character. What happened.
+#' @noRd
+scigma_vep_error <- function(message) {
+    stop(structure(
+        class = c("scigma_vep_unavailable", "error", "condition"),
+        list(
+            message = paste0("Ensembl VEP request failed: ", message),
+            call = NULL
+        )
+    ))
+}
+
+#' POST one batch of HGVS notations to the Ensembl VEP REST service
+#'
+#' The request has a timeout (a server that accepts the connection and never
+#' answers used to block the session indefinitely) and is retried on network
+#' errors, HTTP 429 and 5xx; 400 and 404 mean a problem with the request itself
+#' and are not retried.
+#'
+#' @param url Character. Full URL of the endpoint.
+#' @param hgvs_notations Character vector. HGVS notations of this batch.
+#' @param timeout Numeric. Seconds before the request is given up.
+#' @return The parsed JSON (a data frame with list columns).
+#' @noRd
+vep_post_batch <- function(url, hgvs_notations, timeout = 60) {
+    body_json <- jsonlite::toJSON(
+        list(hgvs_notations = hgvs_notations),
+        auto_unbox = TRUE
+    )
+    response <- tryCatch(
+        httr::RETRY(
+            "POST",
+            url = url,
+            httr::content_type("application/json"),
+            httr::accept("application/json"),
+            httr::timeout(timeout),
+            body = body_json,
+            times = 3,
+            pause_base = 2,
+            pause_cap = 30,
+            terminate_on = c(400, 404),
+            quiet = TRUE
+        ),
+        error = function(e) scigma_vep_error(conditionMessage(e))
+    )
+    if (httr::status_code(response) != 200) {
+        scigma_vep_error(sprintf(
+            "HTTP %s: %s",
+            httr::status_code(response),
+            httr::content(response, "text")
+        ))
+    }
+    httr::content(response, "parsed", simplifyVector = TRUE)
+}
+
 #' Fetch Clinical VEP Annotations
 #'
 #' @param custom_variant_vector Character vector of variants (e.g. "chr1-115256669-G-A")
 #' @param genome_build Genome build, default "grch37"
+#' @param batch_size Integer. Variants per request. The Ensembl REST wiki
+#'   recommends batches of up to 1000 for VEP; 200 is a conservative default.
+#' @param timeout Numeric. Seconds before one request is given up.
 #' @return A tibble with annotations
 #' @noRd
 fetch_clinical_vep_annotations <- function(
     custom_variant_vector,
-    genome_build = "grch37"
+    genome_build = "grch37",
+    batch_size = 200L,
+    timeout = 60
 ) {
     # Dictionary translation (3-letter -> 1-letter clinical)
     aa_map <- c(
@@ -49,29 +114,17 @@ fetch_clinical_vep_annotations <- function(
     }
     endpoint <- "/vep/human/hgvs?refseq=1&hgvs=1&variant_class=1&canonical=1&phenotypes=1"
 
-    # 3. Batch Request
-    body_json <- jsonlite::toJSON(
-        list(hgvs_notations = hgvs_queries),
-        auto_unbox = TRUE
+    # 3. Batch requests
+    batch_id <- ceiling(seq_along(hgvs_queries) / batch_size)
+    raw_batches <- lapply(
+        split(hgvs_queries, batch_id),
+        function(batch) {
+            vep_post_batch(paste0(server, endpoint), batch, timeout = timeout)
+        }
     )
-
-    response <- httr::POST(
-        url = paste0(server, endpoint),
-        httr::content_type("application/json"),
-        httr::accept("application/json"),
-        body = body_json
-    )
-
-    if (httr::status_code(response) != 200) {
-        stop(sprintf(
-            " [FATAL] API VEP %s: %s",
-            httr::status_code(response),
-            httr::content(response, "text")
-        ))
-    }
 
     # 4. Flattening and initial filtering
-    raw_data <- httr::content(response, "parsed", simplifyVector = TRUE)
+    raw_data <- dplyr::bind_rows(raw_batches)
 
     annotation_table <- raw_data %>%
         tibble::as_tibble() %>%
@@ -185,6 +238,33 @@ fetch_clinical_vep_annotations <- function(
     return(annotation_table)
 }
 
+#' Annotation columns of variants that have no annotation
+#'
+#' The variant tables of the DNA and multi-omics tabs read these columns
+#' (`gene`, `protein`, `cdna`, `clinvar`, `variant_id`...): when the annotation
+#' service gave nothing they exist, filled with `NA`, and `variant_id` is
+#' "Unmapped:<variant>", as for a variant the service did not know.
+#'
+#' @param rowdata `DataFrame` of the variants, with the variant ids as row names.
+#' @return The `DataFrame` with the annotation columns added.
+#' @noRd
+unannotated_variant_rowdata <- function(rowdata) {
+    rowdata <- as.data.frame(rowdata)
+    for (column in c(
+        "gene",
+        "transcript_id",
+        "protein",
+        "cdna",
+        "variant_type",
+        "gene_function",
+        "clinvar"
+    )) {
+        rowdata[[column]] <- rep(NA_character_, nrow(rowdata))
+    }
+    rowdata$variant_id <- paste0("Unmapped:", rownames(rowdata))
+    S4Vectors::DataFrame(rowdata, check.names = FALSE)
+}
+
 #' Filter variants and fetch annotations
 #'
 #' @param obj ScIGMA_object instance.
@@ -230,13 +310,17 @@ filter_and_annotate_variants <- function(
         return(obj)
     }
 
-    # 3. Protected API call
+    # 3. API call. The annotation is auxiliary: with no internet access (compute
+    # node, proxy), a timeout or an HTTP error the analysis goes on without it
+    # instead of failing.
+    vep_failure <- NULL
     annot_df <- tryCatch(
         {
             fetch_clinical_vep_annotations(variant_ids)
         },
         error = function(e) {
-            stop(sprintf("API variant annotation failed: %s", e$message))
+            vep_failure <<- conditionMessage(e)
+            NULL
         }
     )
 
@@ -297,7 +381,24 @@ filter_and_annotate_variants <- function(
         ]]) <- S4Vectors::DataFrame(merged_rowdata)
         message("Annotation matrix successfully integrated into MAE rowData.")
     } else {
-        warning("API returned an empty object. rowData remains unannotated.")
+        reason <- if (is.null(vep_failure)) {
+            "the service returned no annotation"
+        } else {
+            vep_failure
+        }
+        warning(
+            "Variant annotation is unavailable (",
+            reason,
+            "): the variants are left unannotated.",
+            call. = FALSE
+        )
+        SummarizedExperiment::rowData(obj$mae[[
+            "dna_variants"
+        ]]) <- unannotated_variant_rowdata(
+            SummarizedExperiment::rowData(obj$mae[["dna_variants"]])
+        )
+        S4Vectors::metadata(obj$mae)$vep_status <- "unavailable"
+        S4Vectors::metadata(obj$mae)$vep_message <- reason
     }
 
     message("Calculating variant cell proportions...")
