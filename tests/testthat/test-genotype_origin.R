@@ -5,25 +5,6 @@ NATIVE <- 1L
 IMPUTED <- 2L
 CONTRADICTED <- 3L
 
-expected_origin <- function() {
-    # variants v1-v4 (rows) x cells c1-c8 (columns), as in the table of the helper
-    matrix(
-        c(
-            1, 1, 1, 1, # c1
-            2, 2, 1, 1, # c2
-            1, 3, 1, 1, # c3
-            1, 1, 1, 1, # c4
-            2, 1, 1, 1, # c5
-            3, 1, 2, 2, # c6
-            1, 1, 1, 1, # c7
-            2, 2, 2, 2 # c8
-        ),
-        nrow = 4,
-        dimnames = list(origin_variant_ids()[1:4], paste0("c", 1:8))
-    ) |>
-        `storage.mode<-`("integer")
-}
-
 test_that("each combination of native call, mask and COMPASS genotype has its origin", {
     compass <- matrix(c(0, 1, 2, 0, 1, 2, 0, 1, 2, 0, 3, NA), nrow = 1)
     # native: confirmed (x3), contradicted (x3), missing (3 and NA), missing again, then COMPASS gives nothing

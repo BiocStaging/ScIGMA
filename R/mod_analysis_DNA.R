@@ -242,11 +242,15 @@ mod_analysis_DNA_server <- function(id, ScIGMA_data) {
                     NULL
                 })
 
-                if (!is.null(S4Vectors::metadata(ScIGMA_data$mae)$compass)) {
-                    S4Vectors::metadata(ScIGMA_data$mae)$compass <- NULL
-                    if ("cnv.active.clones" %in% names(ScIGMA_data)) {
-                        ScIGMA_data$cnv.active.clones <- NULL
-                    }
+                # The imputed genotypes, the metadata (with the origin of the
+                # genotypes) and the clones that follow from them go together
+                if (
+                    !is.null(S4Vectors::metadata(ScIGMA_data$mae)$compass) ||
+                        ("dna_variants" %in% names(ScIGMA_data$mae) &&
+                            "compass_imputed" %in%
+                                SummarizedExperiment::assayNames(ScIGMA_data$mae[["dna_variants"]]))
+                ) {
+                    drop_compass_results(ScIGMA_data)
 
                     shinyWidgets::updateMaterialSwitch(
                         session,
@@ -418,12 +422,7 @@ mod_analysis_DNA_server <- function(id, ScIGMA_data) {
                         max(sel_indices) <=
                             nrow(ScIGMA_data$mae[["dna_variants"]])
                 ) {
-                    if (
-                        isTRUE(use_imputed) &&
-                            is.null(
-                                S4Vectors::metadata(ScIGMA_data$mae)$compass
-                            )
-                    ) {
+                    if (isTRUE(use_imputed) && !has_compass(ScIGMA_data)) {
                         shiny::showNotification(
                             "COMPASS inference missing. Please run COMPASS first.",
                             type = "warning"
@@ -479,9 +478,7 @@ mod_analysis_DNA_server <- function(id, ScIGMA_data) {
                     ht <- ComplexHeatmap::draw(ht_res$heatmap)
 
                     if (is.null(ScIGMA_data$dna_clones_renamed)) {
-                        is_compass_locked <- !is.null(
-                            S4Vectors::metadata(ScIGMA_data$mae)$compass
-                        )
+                        is_compass_locked <- has_compass(ScIGMA_data)
 
                         if (!is_compass_locked) {
                             new_clones <- ht_res$clones
@@ -803,7 +800,10 @@ mod_analysis_DNA_server <- function(id, ScIGMA_data) {
                     )
                     compass_stopped("success")
                     shiny::showNotification(
-                        "COMPASS finished: Clonal architecture and Multi-Omics Matrix locked.",
+                        paste(
+                            "COMPASS finished: Clonal architecture and Multi-Omics Matrix locked.",
+                            genotype_source_caption(ScIGMA_data)
+                        ),
                         duration = 10,
                         type = "message"
                     )

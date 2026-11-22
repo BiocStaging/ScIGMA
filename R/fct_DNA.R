@@ -457,10 +457,7 @@ generate_dna_variant_heatmap <- function(
     short_variants <- sub(x = target_variants, pattern = "^([^:]+:)|^:", "")
 
     if (isTRUE(use_imputed)) {
-        if (
-            !"compass_imputed" %in%
-                SummarizedExperiment::assayNames(obj$mae[["dna_variants"]])
-        ) {
+        if (!has_compass(obj)) {
             stop(
                 "Error : 'compass_imputed' Assay not found. Please rerun COMPASS inference."
             )
@@ -970,11 +967,20 @@ apply_compass_results <- function(
         NULL
     }
 
+    # Which genotypes are native and which COMPASS inferred (see fct_genotype_origin.R)
+    origin <- origin_from_experiment(
+        obj$mae[["dna_variants"]],
+        full_imputed,
+        target_vars
+    )
+
     S4Vectors::metadata(obj$mae)$compass <- Filter(
         Negate(is.null),
         list(
             singlet_barcodes = cells_to_keep,
             target_variants = target_vars,
+            origin = origin,
+            origin_levels = genotype_origin_levels,
             tree_dot = tree_dot_content,
             seed = seed,
             chains = chains,
@@ -986,6 +992,35 @@ apply_compass_results <- function(
         scigma_log_seed("COMPASS", seed, obj, verbose = FALSE)
     }
 
+    invisible(obj)
+}
+
+#' Remove the COMPASS results from an object
+#'
+#' @description
+#' The imputed genotypes, the metadata of the run (and with them the origin of
+#' the genotypes) and what follows from them: the clones, their renaming and the
+#' clones that the CNV analysis uses. Called when the selection of the variants
+#' changes, so that no stale COMPASS result is read afterwards (the assay used to
+#' outlive the purge of the metadata).
+#'
+#' @param obj A `ScIGMA_object` (R6).
+#' @return The object, invisibly.
+#' @noRd
+drop_compass_results <- function(obj) {
+    if (!is.null(obj$mae)) {
+        if ("dna_variants" %in% names(obj$mae)) {
+            experiment <- obj$mae[["dna_variants"]]
+            if ("compass_imputed" %in% SummarizedExperiment::assayNames(experiment)) {
+                SummarizedExperiment::assay(experiment, "compass_imputed") <- NULL
+                obj$mae[["dna_variants"]] <- experiment
+            }
+        }
+        S4Vectors::metadata(obj$mae)$compass <- NULL
+    }
+    obj$dna.clones <- NULL
+    obj$dna_clones_renamed <- NULL
+    obj$cnv.active.clones <- NULL
     invisible(obj)
 }
 

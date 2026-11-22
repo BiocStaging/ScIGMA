@@ -458,3 +458,73 @@ compass_origin_object <- function(with_origin = FALSE) {
     obj$dna.clones <- origin_clones()
     obj
 }
+
+expected_origin <- function() {
+    # variants v1-v4 (rows) x cells c1-c8 (columns), as in the table of the helper
+    matrix(
+        c(
+            1, 1, 1, 1, # c1
+            2, 2, 1, 1, # c2
+            1, 3, 1, 1, # c3
+            1, 1, 1, 1, # c4
+            2, 1, 1, 1, # c5
+            3, 1, 2, 2, # c6
+            1, 1, 1, 1, # c7
+            2, 2, 2, 2 # c8
+        ),
+        nrow = 4,
+        dimnames = list(origin_variant_ids()[1:4], paste0("c", 1:8))
+    ) |>
+        `storage.mode<-`("integer")
+}
+
+# The state before COMPASS: 10 cells (the 2 doublets d1 and d2 included), the
+# native assays only, and the variants chosen for COMPASS.
+precompass_origin_object <- function() {
+    mae <- MultiAssayExperiment::MultiAssayExperiment(
+        experiments = list(
+            dna_variants = SummarizedExperiment::SummarizedExperiment(
+                assays = list(
+                    gt = origin_native_gt(),
+                    variant_filter_mask = origin_filter_mask()
+                ),
+                rowData = S4Vectors::DataFrame(
+                    variant_id = paste0(c("KIT", "NRAS", "TP53", "WT1", "BCOR"), ":", origin_variant_ids()),
+                    gene = c("KIT", "NRAS", "TP53", "WT1", "BCOR"),
+                    protein = paste0("p.", c("A", "B", "C", "D", "E")),
+                    cdna = paste0("c.", 1:5),
+                    clinvar = "Pathogenic",
+                    cell_proportion = c(0.9, 0.8, 0.7, 0.6, 0.1),
+                    row.names = origin_variant_ids()
+                )
+            )
+        ),
+        colData = S4Vectors::DataFrame(row.names = colnames(origin_native_gt()))
+    )
+    obj <- ScIGMA_object$new(mae = mae, mae_raw = mae, filetype = "DNA")
+    obj$variants.filtered <- origin_variants_filtered()
+    obj
+}
+
+# Writes the files that COMPASS leaves for apply_compass_results(): the genotypes of
+# the nodes (columns named by gene symbol, duplicated as in the real file) and the
+# assignment of the cells (d1 and d2 are doublets).
+write_fake_compass_output <- function(prefix) {
+    nodes <- origin_node_genotypes()
+    header <- paste(c("node", "KIT", "KIT", "TP53", "TP53"), collapse = "\t")
+    rows <- paste(rownames(nodes), apply(nodes, 1, paste, collapse = "\t"), sep = "\t")
+    writeLines(c(header, rows), paste0(prefix, "_nodes_genotypes.tsv"))
+    assignment <- data.frame(
+        cell = c(names(origin_cell_nodes()), "d1", "d2"),
+        node = c(unname(origin_cell_nodes()), 0L, 1L),
+        doublet = c(rep("no", 8), "yes", "yes")
+    )
+    utils::write.table(
+        assignment,
+        paste0(prefix, "_cellAssignments.tsv"),
+        sep = "\t",
+        quote = FALSE,
+        row.names = FALSE
+    )
+    invisible(prefix)
+}

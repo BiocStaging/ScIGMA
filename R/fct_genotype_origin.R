@@ -90,10 +90,32 @@ has_compass <- function(x) {
         "compass_imputed" %in% SummarizedExperiment::assayNames(mae[["dna_variants"]])
 }
 
-#' Origin of the genotypes of the target variants, computed from the MAE
+#' Origin of the COMPASS genotypes of the target variants
 #'
 #' Reads only the rows of the target variants of `gt` and of the filter mask
 #' (a small subset, also when they are HDF5-backed).
+#'
+#' @param experiment The `dna_variants` experiment, restricted to the singlets
+#'   of `imputed`.
+#' @param imputed Matrix of the COMPASS genotypes (variants x singlets, 3 for the
+#'   variants that COMPASS was not given).
+#' @param targets Ids of the target variants.
+#' @return Integer matrix, target variants x singlets.
+#' @noRd
+origin_from_experiment <- function(experiment, imputed, targets) {
+    targets <- intersect(targets, rownames(imputed))
+    cells <- colnames(imputed)
+    native <- as.matrix(SummarizedExperiment::assay(experiment, "gt")[targets, cells, drop = FALSE])
+    mask <- NULL
+    if ("variant_filter_mask" %in% SummarizedExperiment::assayNames(experiment)) {
+        mask <- as.matrix(
+            SummarizedExperiment::assay(experiment, "variant_filter_mask")[targets, cells, drop = FALSE]
+        )
+    }
+    compute_genotype_origin(native, mask, imputed[targets, cells, drop = FALSE])
+}
+
+#' Origin of the genotypes of the target variants, computed from the MAE
 #'
 #' @param mae A `MultiAssayExperiment` after COMPASS.
 #' @return Integer matrix, target variants x singlets.
@@ -106,17 +128,7 @@ compute_compass_origin <- function(mae) {
         # Objects saved before the targets were recorded: the rows that COMPASS filled
         targets <- rownames(imputed)[rowSums(imputed != 3L) > 0L]
     }
-    targets <- intersect(targets, rownames(imputed))
-    cells <- colnames(imputed)
-
-    native <- as.matrix(SummarizedExperiment::assay(experiment, "gt")[targets, cells, drop = FALSE])
-    mask <- NULL
-    if ("variant_filter_mask" %in% SummarizedExperiment::assayNames(experiment)) {
-        mask <- as.matrix(
-            SummarizedExperiment::assay(experiment, "variant_filter_mask")[targets, cells, drop = FALSE]
-        )
-    }
-    compute_genotype_origin(native, mask, imputed[targets, cells, drop = FALSE])
+    origin_from_experiment(experiment, imputed, targets)
 }
 
 #' The stored origin of the COMPASS genotypes, or the one computed on the fly
