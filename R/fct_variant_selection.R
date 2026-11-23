@@ -142,6 +142,68 @@ compute_raw_variant_prevalence <- function(mae, block_cells = NULL) {
     )
 }
 
+#' Cells that carry at least one of the selected variants, before any filter
+#'
+#' A cell is affected when at least one of `variants` is mutated in it (genotype
+#' 1 or 2 in the `gt` layer of the raw file; a missing genotype, 3 or `NA`, is not
+#' a mutation). The share is relative to all the cells of the file, as the
+#' `min.mut.cell.pt` threshold of the filter. Only the rows of the selected
+#' variants are read, block by block, so the memory does not depend on the number
+#' of cells.
+#'
+#' @param mae A MultiAssayExperiment with a `dna_variants` experiment holding the
+#'   `gt` assay (the raw one: the quality filters are not applied).
+#' @param variants Character vector of variant identifiers (row names of `gt`).
+#' @param block_cells Integer or `NULL`: cells per block (see
+#'   `resolve_filter_block_cells()`).
+#' @return A list: `n_cells` (cells of the file), `n_affected` (cells with at
+#'   least one mutated selected variant) and `pct_affected` (`NA` without cells).
+#' @noRd
+selected_variants_affected_cells <- function(mae, variants, block_cells = NULL) {
+    gt <- SummarizedExperiment::assay(mae[["dna_variants"]], "gt")
+    variants <- unique(as.character(variants))
+    if (length(variants) == 0L) {
+        stop("The variant selection is empty.", call. = FALSE)
+    }
+    unknown <- setdiff(variants, rownames(gt))
+    if (length(unknown) > 0L) {
+        stop(
+            "Unknown variants in the selection (",
+            length(unknown),
+            "): ",
+            paste(utils::head(unknown, 5L), collapse = ", "),
+            if (length(unknown) > 5L) ", ...",
+            call. = FALSE
+        )
+    }
+    rows <- sort(match(variants, rownames(gt)))
+    num_cells <- ncol(gt)
+
+    cells_per_block <- resolve_filter_block_cells(block_cells, length(rows))
+    affected <- logical(num_cells)
+    for (cells in split(
+        seq_len(num_cells),
+        ceiling(seq_len(num_cells) / cells_per_block)
+    )) {
+        genotypes <- as.matrix(gt[rows, cells, drop = FALSE])
+        storage.mode(genotypes) <- "integer"
+        affected[cells] <- colSums(
+            !is.na(genotypes) & (genotypes == 1L | genotypes == 2L)
+        ) > 0
+    }
+
+    n_affected <- sum(affected)
+    list(
+        n_cells = num_cells,
+        n_affected = n_affected,
+        pct_affected = if (num_cells > 0L) {
+            100 * n_affected / num_cells
+        } else {
+            NA_real_
+        }
+    )
+}
+
 #' Read a whitelist file
 #'
 #' Plain text (one entry per line, several per line allowed) or a delimited file

@@ -174,3 +174,92 @@ test_that("the raw prevalence counts the genotyped and the mutated cells, whatev
         filter_test_object(filter_test_data(60, 150, seed = 3))$mae
     )$pct_mutated[1]))
 })
+
+test_that("the affected cells are those with at least one mutated selected variant", {
+    # 20 cells: chr1:100:A/G is HET in c1-c10; chr1:100:A/T is HOM in c1-c2, reference in
+    # c3-c10 and missing elsewhere; chr1:130:C/ is missing everywhere; the others are reference
+    mae <- selection_test_object()$mae_raw
+    affected <- function(...) selected_variants_affected_cells(mae, c(...))
+
+    expect_identical(affected("chr1:100:A/G")$n_affected, 10L)
+    expect_identical(affected("chr1:100:A/G")$n_cells, 20L)
+    expect_equal(affected("chr1:100:A/G")$pct_affected, 50)
+    expect_equal(affected("chr1:100:A/T")$pct_affected, 10)
+    # The union of the cells, not the sum (12 cells, 60 %): c1-c2 carry both
+    expect_identical(affected("chr1:100:A/G", "chr1:100:A/T")$n_affected, 10L)
+    expect_equal(affected("chr1:100:A/G", "chr1:100:A/T")$pct_affected, 50)
+    # Missing and reference calls are not mutations
+    expect_identical(affected("chr1:130:C/")$n_affected, 0L)
+    expect_equal(affected("chr2:500:C/T")$pct_affected, 0)
+    expect_equal(affected("chr1:130:C/", "chr2:500:C/T", "chr2:520:G/A")$pct_affected, 0)
+    # The order and the repeats of the identifiers do not matter
+    expect_identical(
+        affected("chr1:100:A/T", "chr1:100:A/G", "chr1:100:A/T"),
+        affected("chr1:100:A/G", "chr1:100:A/T")
+    )
+})
+
+test_that("the affected cells match a recount, whatever the block size and the storage", {
+    data <- filter_test_data(n_variants = 60, n_cells = 150, seed = 3)
+    mutated <- data$gt == 1L | data$gt == 2L
+    selections <- list(
+        c(1L),
+        c(3L, 10L, 40L),
+        c(40L, 10L, 3L, 10L),
+        seq_len(60L)
+    )
+    for (backing in c("memory", "hdf5")) {
+        mae <- filter_test_object(data, backing = backing)$mae
+        for (rows in selections) {
+            expected <- sum(colSums(mutated[unique(rows), , drop = FALSE]) > 0)
+            for (block in list(NULL, 1, 7, 64, 150)) {
+                result <- selected_variants_affected_cells(
+                    mae,
+                    sprintf("v%03d", rows),
+                    block_cells = block
+                )
+                expect_identical(result$n_affected, as.integer(expected))
+                expect_identical(result$n_cells, 150L)
+                expect_equal(result$pct_affected, 100 * expected / 150)
+            }
+        }
+    }
+    # A variant that is never genotyped affects no cell
+    mae <- filter_test_object(data)$mae
+    expect_identical(selected_variants_affected_cells(mae, "v001")$n_affected, 0L)
+})
+
+test_that("an NA genotype is not a mutation", {
+    gt <- matrix(
+        c(1L, NA, 3L, 0L, 2L, NA),
+        nrow = 2,
+        byrow = TRUE,
+        dimnames = list(c("chr1:1:A/G", "chr1:2:C/T"), c("a", "b", "c"))
+    )
+    mae <- MultiAssayExperiment::MultiAssayExperiment(
+        experiments = list(
+            dna_variants = SingleCellExperiment::SingleCellExperiment(assays = list(gt = gt))
+        ),
+        colData = S4Vectors::DataFrame(row.names = c("a", "b", "c"))
+    )
+    # chr1:1:A/G: a HET, b NA, c missing; chr1:2:C/T: a reference, b HOM, c NA
+    expect_identical(selected_variants_affected_cells(mae, "chr1:1:A/G")$n_affected, 1L)
+    expect_identical(selected_variants_affected_cells(mae, "chr1:2:C/T")$n_affected, 1L)
+    expect_identical(
+        selected_variants_affected_cells(mae, rownames(gt))$n_affected,
+        2L
+    )
+})
+
+test_that("an empty or unknown selection is an error", {
+    mae <- selection_test_object()$mae_raw
+    expect_error(selected_variants_affected_cells(mae, character()), "selection is empty")
+    expect_error(
+        selected_variants_affected_cells(mae, c("chr1:100:A/G", "chr9:9:A/C")),
+        "Unknown variants in the selection \\(1\\): chr9:9:A/C"
+    )
+    expect_error(
+        selected_variants_affected_cells(mae, sprintf("chr9:%d:A/C", 1:7)),
+        "\\(7\\): chr9:1:A/C.*, \\.\\.\\."
+    )
+})

@@ -84,6 +84,7 @@ mod_variant_selection_ui <- function(id) {
                 "genotyped cells mutated, for each variant."
             ),
             shiny::uiOutput(ns("summary")),
+            shiny::uiOutput(ns("affected_warning")),
             shiny::checkboxInput(
                 ns("keep_selected"),
                 paste(
@@ -281,6 +282,45 @@ mod_variant_selection_server <- function(id, ScIGMA_data) {
                     nrow(variant_table())
                 )),
                 if (n_selected == 0L) " (none: all variants will be used)"
+            )
+        })
+
+        # Cells that carry the selected variants, in the raw file. The selection is
+        # read again only once it has stopped changing (a click in the table, a
+        # list pasted, "select all filtered rows"); until then nothing is shown,
+        # so that a figure never belongs to an older selection.
+        settled_selection <- shiny::debounce(
+            shiny::reactive(selected()),
+            400
+        )
+        affected_cells <- shiny::reactive({
+            ids <- settled_selection()
+            shiny::req(length(ids) > 0L, identical(ids, selected()))
+            tryCatch(
+                selected_variants_affected_cells(ScIGMA_data$mae_raw, ids),
+                error = function(e) NULL
+            )
+        })
+        output$affected_warning <- shiny::renderUI({
+            result <- affected_cells()
+            shiny::req(result)
+            threshold <- getOption("ScIGMA.min_affected_cells_pct", 10)
+            # Strictly below the threshold (compared without dividing)
+            shiny::req(100 * result$n_affected < threshold * result$n_cells)
+            shiny::div(
+                class = "alert alert-warning py-2",
+                sprintf(
+                    paste(
+                        "The selected variants are mutated (HET or HOM) in %s of",
+                        "%s cells (%.1f %%) of the raw file, below %s %%. Few",
+                        "cells will carry them: check the selection (the filters",
+                        "have not been applied yet)."
+                    ),
+                    format(result$n_affected, big.mark = ","),
+                    format(result$n_cells, big.mark = ","),
+                    result$pct_affected,
+                    format(threshold)
+                )
             )
         })
 
