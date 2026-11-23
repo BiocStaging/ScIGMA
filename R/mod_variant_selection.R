@@ -68,7 +68,7 @@ mod_variant_selection_ui <- function(id) {
                 ),
                 shiny::actionButton(
                     ns("compute_prevalence"),
-                    "Compute raw prevalence",
+                    "Compute prevalence",
                     class = "btn-sm btn-outline-primary"
                 ),
                 shiny::downloadButton(
@@ -76,6 +76,12 @@ mod_variant_selection_ui <- function(id) {
                     "Download selection",
                     class = "btn-sm btn-outline-secondary"
                 )
+            ),
+            shiny::helpText(
+                class = "small mb-0",
+                "Compute prevalence adds, from the raw file (before any filter),",
+                "the cells genotyped, the cells mutated (HET/HOM) and the % of",
+                "genotyped cells mutated, for each variant."
             ),
             shiny::uiOutput(ns("summary")),
             shiny::checkboxInput(

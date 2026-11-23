@@ -161,3 +161,18 @@ test_that("the selection can be downloaded and used again as a whitelist", {
         })
     })
 })
+
+test_that("the prevalence button says what it computes", {
+    # Line breaks of the markup do not matter
+    html <- gsub("[[:space:]]+", " ", as.character(mod_variant_selection_ui("sel")))
+    # The button keeps its input, with a plain label
+    expect_match(
+        html,
+        'id="sel-compute_prevalence"[^>]*><span class="action-label">Compute prevalence</span>'
+    )
+    expect_false(grepl("raw prevalence", html, ignore.case = TRUE))
+    # One line of help: what is added, from which data, and the base of the %
+    expect_match(html, "from the raw file \\(before any filter\\)")
+    expect_match(html, "the cells genotyped, the cells mutated \\(HET/HOM\\)")
+    expect_match(html, "the % of genotyped cells mutated, for each variant")
+})
