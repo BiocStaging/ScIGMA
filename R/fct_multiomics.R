@@ -3,9 +3,9 @@
 #' @param variant_id Character string of the targeted variant
 #' @param use_compass Logical to select imputed vs raw assay. Without COMPASS
 #'   results the native genotypes are given, with a warning.
-#' @param with_origin Logical. Add the column `Origin` ("native", "imputed" or
-#'   "contradicted"; see `summarise_genotype_origin()`) for the COMPASS genotypes;
-#'   `NA` for the native ones.
+#' @param with_origin Logical. Add the column `Origin` ("native" or "imputed";
+#'   see `summarise_genotype_origin()`) for the COMPASS genotypes; `NA` for the
+#'   native ones.
 #' @return data.frame with Barcode and Variant_Genotype columns (and Origin)
 extract_variant_genotypes <- function(
     mae_data,
@@ -93,7 +93,7 @@ extract_variant_genotypes <- function(
 #'   has not been run)
 #' @param seurat_cluster Named vector of the cluster (or gate) of each cell, or `NULL`
 #' @param with_origin Logical. Split each genotype by its origin ("native",
-#'   "imputed", "contradicted"; COMPASS genotypes only). The percentages stay
+#'   "imputed"; COMPASS genotypes only). The percentages stay
 #'   relative to the total of the variant (and cluster): the origins of a genotype
 #'   add up to its percentage without the split.
 #' @return A table of counts and percentages per variant, genotype, cluster
@@ -340,15 +340,14 @@ genotype_umap_data <- function(obj, variant_id, use_compass = TRUE, show_origin 
 #'
 #' The colour is the genotype. With `show_origin`, the shape says where it comes
 #' from (a filled circle for a native call, an open circle for a genotype that
-#' COMPASS imputed, a triangle for a native call that COMPASS contradicted), and
-#' the caption gives the share of each origin.
+#' COMPASS imputed), and the caption gives the share of each origin.
 #'
 #' @param obj A `ScIGMA_object` with a UMAP.
 #' @param variant_id The targeted variant (row name of the DNA assays).
 #' @param use_compass Logical. Show the genotypes that COMPASS inferred (the
 #'   native calls when COMPASS has not been run, with a warning).
-#' @param show_origin Logical. Show the origin of the genotypes (native, imputed,
-#'   contradicted) and the source of the genotypes in the caption. `FALSE` draws
+#' @param show_origin Logical. Show the origin of the genotypes (native, imputed)
+#'   and the source of the genotypes in the caption. `FALSE` draws
 #'   the genotypes alone, as figures did before the origin was shown.
 #' @return A ggplot.
 #' @examples
@@ -378,7 +377,7 @@ generate_multi_umap_dna_genotype <- function(
         p <- p +
             ggplot2::geom_point(ggplot2::aes(shape = Origin), size = 1.5, alpha = 0.8) +
             ggplot2::scale_shape_manual(
-                values = c(native = 16, imputed = 1, contradicted = 17, "not inferred" = 4),
+                values = c(native = 16, imputed = 1, "not inferred" = 4),
                 breaks = genotype_origin_labels
             )
     } else {
@@ -606,9 +605,8 @@ genotype_from_key <- function(bars) {
 #'
 #' Stacked bars of the genotypes of the variants in each cluster. With
 #' `show_origin` each genotype is split by where it comes from (a lighter colour
-#' for a genotype that COMPASS imputed, a darker colour and an outline for a native
-#' call that COMPASS contradicted); the sum of the pieces of a genotype is its
-#' percentage without the split. The title gives the share of each origin.
+#' for a genotype that COMPASS imputed); the sum of the pieces of a genotype is
+#' its percentage without the split. The title gives the share of each origin.
 #'
 #' @param obj A `ScIGMA_object` with protein clusters (`seurat_clusters`).
 #' @param variant_ids Ids of the variants (row names of the DNA assays).
@@ -754,9 +752,8 @@ generate_multi_barplot_variant_genotype <- function(
 #'
 #' For each variant, one column per genotype (WT, HET, HOM, missing). With
 #' `show_origin` each column is stacked by where the genotypes come from (lighter
-#' for imputed by COMPASS, darker with an outline for native calls that COMPASS
-#' contradicted); the pieces of a column add up to the percentage without the
-#' split.
+#' for imputed by COMPASS); the pieces of a column add up to the percentage
+#' without the split.
 #'
 #' @param obj A `ScIGMA_object` with protein gates.
 #' @param variant_ids Ids of the variants (row names of the DNA assays).
@@ -805,18 +802,12 @@ generate_multi_barplot_gating_genotype <- function(
         stop("None of the cells has a genotype in the data.")
     }
 
-    # One column per genotype, side by side; the origins of a genotype are stacked in it.
-    # Only the pieces that exist: an outline on a bar of height 0 would draw a line.
+    # One column per genotype, side by side; the origins of a genotype are stacked in it
     plot_df <- bars[bars$Count > 0, , drop = FALSE]
     offsets <- c("WT" = -0.3, "HET" = -0.1, "HOM" = 0.1, "Missing/ADO" = 0.3)
     variant_levels <- unique(bars$Variant)
     plot_df$x_position <- match(plot_df$Variant, variant_levels) +
         offsets[as.character(plot_df$Variant_Genotype)]
-    plot_df$Contradicted <- if ("Origin" %in% colnames(plot_df)) {
-        !is.na(plot_df$Origin) & plot_df$Origin == "contradicted"
-    } else {
-        FALSE
-    }
     has_origin <- "Origin" %in% colnames(plot_df)
 
     p <- ggplot2::ggplot(
@@ -825,18 +816,13 @@ generate_multi_barplot_gating_genotype <- function(
             x = x_position,
             y = Percentage,
             fill = Key,
-            colour = Contradicted,
             group = interaction(Variant, Variant_Genotype)
         )
     ) +
-        ggplot2::geom_col(width = 0.18, position = "stack", linewidth = 0.6) +
+        ggplot2::geom_col(width = 0.18, position = "stack") +
         ggplot2::scale_x_continuous(
             breaks = seq_along(variant_levels),
             labels = variant_levels
-        ) +
-        ggplot2::scale_colour_manual(
-            values = c("TRUE" = "black", "FALSE" = NA),
-            guide = "none"
         ) +
         ggplot2::ylab("Percentage (%)") +
         ggplot2::xlab(NULL) +

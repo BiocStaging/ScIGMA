@@ -9,9 +9,9 @@
 #'
 #' @param origin Integer matrix of origins (variants x cells), coded as in
 #'   `genotype_origin_levels`.
-#' @return A list: `calls` (the inferred calls), `native`, `imputed`,
-#'   `contradicted` (percentages of the calls, `NA` without calls) and
-#'   `variants` (the variants with at least one inferred call).
+#' @return A list: `calls` (the inferred calls), `native`, `imputed`
+#'   (percentages of the calls, `NA` without calls) and `variants` (the variants
+#'   with at least one inferred call).
 #' @noRd
 origin_shares <- function(origin) {
     calls <- sum(origin > genotype_origin_levels[["not inferred"]])
@@ -25,7 +25,6 @@ origin_shares <- function(origin) {
         calls = calls,
         native = share("native"),
         imputed = share("imputed"),
-        contradicted = share("contradicted"),
         variants = sum(rowSums(origin > genotype_origin_levels[["not inferred"]]) > 0L)
     )
 }
@@ -81,10 +80,9 @@ clone_source_caption <- function(obj, use_compass = TRUE, cells = NULL) {
         return("Clones: COMPASS (no inferred call)")
     }
     sprintf(
-        "Clones: COMPASS, from genotypes that are native %.0f%%, imputed %.0f%%, contradicted %.0f%% (%d calls)",
+        "Clones: COMPASS, from genotypes that are native %.0f%%, imputed %.0f%% (%d calls)",
         shares$native,
         shares$imputed,
-        shares$contradicted,
         shares$calls
     )
 }

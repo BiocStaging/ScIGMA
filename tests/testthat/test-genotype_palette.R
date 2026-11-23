@@ -28,7 +28,7 @@ distances <- function(colours) {
     d
 }
 origin_keys <- function() {
-    paste(rep(c("WT", "HET", "HOM"), each = 3), c("native", "imputed", "contradicted"), sep = " | ")
+    paste(rep(c("WT", "HET", "HOM"), each = 2), c("native", "imputed"), sep = " | ")
 }
 
 test_that("genotype codes become labels, and everything else is missing", {
@@ -51,14 +51,15 @@ test_that("the palette has a colour for each genotype alone and for each genotyp
     expect_identical(palette[["Missing/ADO"]], genotype_base_palette()[["Missing/ADO"]])
 })
 
-test_that("an imputed genotype is lighter and a contradicted one darker than a native one", {
+test_that("an imputed genotype is lighter than a native one", {
     palette <- genotype_origin_palette()
     lightness <- function(colours) lab_of(colours)[, 1]
     for (genotype in c("WT", "HET", "HOM")) {
-        l <- lightness(palette[paste(genotype, c("native", "imputed", "contradicted"), sep = " | ")])
+        l <- lightness(palette[paste(genotype, c("native", "imputed"), sep = " | ")])
         expect_gt(l[[2]], l[[1]])
-        expect_lt(l[[3]], l[[1]])
     }
+    # No key for a contradicted genotype any more
+    expect_false(any(grepl("contradicted", names(palette))))
 })
 
 test_that("the mixing of colours is exact at its ends", {
@@ -67,19 +68,18 @@ test_that("the mixing of colours is exact at its ends", {
     expect_identical(mix_colours("#0072B2", "black", 1), "#000000")
     expect_identical(mix_colours(c("#000000", "#FFFFFF"), "#FF0000", 0.5), c("#800000", "#FF8080"))
     expect_identical(unname(genotype_origin_palette(tint = 1)[c("WT | imputed", "HOM | imputed")]), c("#FFFFFF", "#FFFFFF"))
-    expect_identical(unname(genotype_origin_palette(shade = 0)["HET | contradicted"]), "#E69F00")
 })
 
 test_that("the keys stay distinguishable, also with colour-vision deficiencies", {
     palette <- genotype_origin_palette()
     keys <- palette[c(origin_keys(), "Missing/ADO")]
 
-    # Normal vision: no two keys are close; within a genotype the three origins are far apart
+    # Normal vision: no two keys are close; within a genotype the two origins are far apart
     expect_gt(min(distances(keys)), 20)
     within_genotype <- function(colours) {
         d <- distances(colours)
         min(vapply(c("WT", "HET", "HOM"), function(genotype) {
-            own <- paste(genotype, c("native", "imputed", "contradicted"), sep = " | ")
+            own <- paste(genotype, c("native", "imputed"), sep = " | ")
             min(d[own, own])
         }, numeric(1)))
     }
@@ -100,12 +100,12 @@ test_that("the keys stay distinguishable, also with colour-vision deficiencies",
 
 test_that("the key of a genotype x origin follows the order of the legend", {
     genotype <- c("HOM", "WT", "HET", "Missing/ADO", "WT", NA, "HET")
-    origin <- c("contradicted", "native", "imputed", "native", "imputed", "imputed", "not inferred")
+    origin <- c("imputed", "native", "imputed", "native", "imputed", "imputed", "not inferred")
     key <- genotype_origin_key(genotype, origin)
     expect_identical(levels(key), c(origin_keys(), "Missing/ADO"))
     expect_identical(
         as.character(key),
-        c("HOM | contradicted", "WT | native", "HET | imputed", "Missing/ADO", "WT | imputed", "Missing/ADO", NA)
+        c("HOM | imputed", "WT | native", "HET | imputed", "Missing/ADO", "WT | imputed", "Missing/ADO", NA)
     )
     # Without origin: the genotypes alone
     plain <- genotype_origin_key(genotype, NULL)
@@ -118,15 +118,15 @@ test_that("the key of a genotype x origin follows the order of the legend", {
 
 test_that("the caption says where the genotypes come from", {
     obj <- compass_origin_object()
-    # 21 native, 9 imputed, 2 contradicted out of 32 calls: 66 %, 28 %, 6 %
+    # 21 native and 11 imputed out of 32 calls: 66 % and 34 %
     expect_identical(
         genotype_source_caption(obj),
-        "Genotypes: COMPASS (native 66%, imputed 28%, contradicted 6% of 32 calls; 4 variants)"
+        "Genotypes: COMPASS (native 66%, imputed 34% of 32 calls; 4 variants)"
     )
     # For chosen cells and variants: c1 and c8 on v1 and v2: native 2, imputed 2 of 4 calls
     expect_identical(
         genotype_source_caption(obj, cells = c("c1", "c8"), variants = origin_variant_ids()[1:2]),
-        "Genotypes: COMPASS (native 50%, imputed 50%, contradicted 0% of 4 calls; 2 variants)"
+        "Genotypes: COMPASS (native 50%, imputed 50% of 4 calls; 2 variants)"
     )
     # One variant; a variant that COMPASS was not given counts for nothing
     expect_match(genotype_source_caption(obj, variants = origin_variant_ids()[c(1, 5)]), "; 1 variant)", fixed = TRUE)

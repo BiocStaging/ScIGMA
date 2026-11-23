@@ -179,16 +179,15 @@ mod_help_panel_ui <- function(id) {
         tree at each target variant. ScIGMA therefore classes each (cell, variant) genotype by its origin:
 
         * **Native:** a usable native call (genotype 0, 1 or 2 that passed the quality filters and the Tapestri `FILTER_MASK`) that COMPASS confirms.
-        * **Imputed:** no usable native call: missing, removed by the ScIGMA quality filters, or flagged by the Tapestri `FILTER_MASK`. For the flagged calls COMPASS still saw the read counts (it does not use the mask); the genotype comes from the tree.
-        * **Contradicted:** a usable native call that COMPASS changes.
+        * **Imputed:** any other genotype that COMPASS gives: no usable native call (missing, removed by the ScIGMA quality filters, or flagged by the Tapestri `FILTER_MASK`; for the flagged calls COMPASS still saw the read counts, it does not use the mask), or a usable native call that the tree changes.
         * **Not inferred:** a variant that was not given to COMPASS.
 
-        Native calls and COMPASS use the same reads, so a contradicted call is a correction made by the tree, not an
-        independent confirmation. Percentages are over the inferred calls (a contradicted call counts as not native);
+        Native calls and COMPASS use the same reads, so a native call that the tree changes is a correction, not an
+        independent confirmation. Percentages are over the inferred calls;
         with few target variants they come in coarse steps (four variants: multiples of 25% per cell).
 
-        In the heatmap the **hue is the genotype** and the **shade is the origin** (lighter: imputed, darker:
-        contradicted); strips give the share of native calls of each cell and of each variant, and each clone is
+        In the heatmap the **hue is the genotype** and the **shade is the origin** (lighter: imputed);
+        strips give the share of native calls of each cell and of each variant, and each clone is
         titled with its share. The *Genotype provenance* panel gives the same numbers as tables. The option
         *Show genotype origin* draws the heatmap without this information.
         ")
@@ -340,9 +339,8 @@ mod_help_panel_ui <- function(id) {
         The final synthesis cockpit bridges somatic mutations directly with phenotypic landscapes across three specialized sub-modules:
 
         After COMPASS every genotype is either **native** or **imputed** (see the DNA tab). The genotype figures show
-        the origin: in the UMAP the *shape* of a point (filled circle: native, open circle: imputed, triangle:
-        contradicted); in the barplots each genotype column is stacked by origin, with a lighter shade for imputed
-        and a darker one for contradicted. The figures of clones name each clone with its size and its share of native
+        the origin: in the UMAP the *shape* of a point (filled circle: native, open circle: imputed); in the barplots
+        each genotype column is stacked by origin, with a lighter shade for imputed. The figures of clones name each clone with its size and its share of native
         calls. *Show genotype origin* draws a figure without this information; the card *Clones: native support*
         leaves out (or, in the UMAP, greys out) the cells whose clone rests mostly on imputed genotypes. Every figure
         says where its genotypes or clones come from.
@@ -413,7 +411,7 @@ mod_help_panel_ui <- function(id) {
         * **Processed Data:** Export your filtered and normalized single-cell matrices, including variant calls and proteomic counts, in standard tabular formats.
         * **High-Resolution Figures:** Download publication-ready plots (UMAP, heatmaps, phylogenies) directly from their respective modules.
         * **Clonal Assignments:** Retrieve the exact cell-to-clone mapping inferred by COMPASS and the corresponding single-cell genotype matrices.
-        * **Genotype origin (after COMPASS):** the Seurat object has an assay `DNA_Origin` (codes 0 not inferred, 1 native, 2 imputed, 3 contradicted) next to `DNA_Imputed`; the cell metadata give `Genotypes_Native`, `Genotypes_Imputed`, `Genotypes_Contradicted` and `Pct_Native`; the tables give `matrix_dna_genotypes_origin.csv` (in words) and `clone_native_support.csv`; the MultiAssayExperiment keeps the origin with the COMPASS results; `run_info.txt` defines the origins.
+        * **Genotype origin (after COMPASS):** the Seurat object has an assay `DNA_Origin` (codes 0 not inferred, 1 native, 2 imputed) next to `DNA_Imputed`; the cell metadata give `Genotypes_Native`, `Genotypes_Imputed` and `Pct_Native`; the tables give `matrix_dna_genotypes_origin.csv` (in words) and `clone_native_support.csv`; the MultiAssayExperiment keeps the origin with the COMPASS results; `run_info.txt` defines the origins.
         "),
                     tags$figure(
                         style = "display: inline-block; text-align: center;",

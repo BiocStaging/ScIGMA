@@ -23,15 +23,16 @@ test_that("the CSV tables give the origin of each genotype, the cell metadata an
                 origin <- utils::read.csv(file.path(dir, "matrix_dna_genotypes_origin.csv"), row.names = 1, check.names = FALSE)
                 expect_identical(dim(origin), c(4L, 8L))
                 expect_identical(rownames(origin), origin_variant_ids()[1:4])
-                expect_identical(origin[origin_variant_ids()[1], "c6"], "contradicted")
+                expect_identical(origin[origin_variant_ids()[1], "c6"], "imputed") # native WT, tree HET
+                expect_false("contradicted" %in% unlist(origin))
                 expect_identical(origin[origin_variant_ids()[1], "c5"], "imputed")
                 expect_identical(origin[origin_variant_ids()[4], "c8"], "imputed")
 
                 meta <- utils::read.csv(file.path(dir, "metadata_cells.csv"))
                 expect_identical(meta$Cell_Barcode, paste0("c", 1:8))
                 expect_identical(meta$Genotypes_Native, c(4L, 2L, 3L, 4L, 3L, 1L, 4L, 0L))
-                expect_identical(meta$Genotypes_Imputed, c(0L, 2L, 0L, 0L, 1L, 2L, 0L, 4L))
-                expect_identical(meta$Genotypes_Contradicted, c(0L, 0L, 1L, 0L, 0L, 1L, 0L, 0L))
+                expect_identical(meta$Genotypes_Imputed, c(0L, 2L, 1L, 0L, 1L, 3L, 0L, 4L))
+                expect_false("Genotypes_Contradicted" %in% colnames(meta))
                 expect_equal(meta$Pct_Native, c(100, 50, 75, 100, 75, 25, 100, 0))
 
                 support <- utils::read.csv(file.path(dir, "clone_native_support.csv"))
@@ -41,7 +42,7 @@ test_that("the CSV tables give the origin of each genotype, the cell metadata an
 
                 info <- readLines(file.path(dir, "run_info.txt"))
                 expect_true("Genotype origin (COMPASS genotypes):" %in% info)
-                expect_true("  Codes: 0 = not inferred, 1 = native, 2 = imputed, 3 = contradicted." %in% info)
+                expect_true("  Codes: 0 = not inferred, 1 = native, 2 = imputed." %in% info)
             })
         })
     }
@@ -89,7 +90,8 @@ test_that("the Seurat object has an assay of the origin with the rows and cells 
             expect_identical(rownames(codes), rownames(genotypes))
             expect_identical(colnames(codes), paste0("c", 1:8))
             expect_equal(unname(codes), unname(expected_origin())) # the codes of the fixture (stored as doubles)
-            expect_equal(unname(codes["p.A / c.1", "c6"]), 3)
+            expect_equal(unname(codes["p.A / c.1", "c6"]), 2) # a native call that the tree changes: imputed
+            expect_false(any(codes == 3))
             # The run information and the per-cell columns travel with it
             expect_identical(seurat@misc$ScIGMA_run$genotype_origin$codes, genotype_origin_levels)
             expect_identical(seurat$Genotypes_Native[colnames(seurat)], stats::setNames(c(4L, 2L, 3L, 4L, 3L, 1L, 4L, 0L), paste0("c", 1:8)))
@@ -126,4 +128,27 @@ test_that("the MultiAssayExperiment carries the origin, computed when it was not
         # The object of the session is left as it was
         expect_identical(!is.null(S4Vectors::metadata(obj$mae)$compass$origin), stored)
     }
+})
+
+test_that("an object saved with the code of contradicted exports it as imputed", {
+    obj <- origin_module_object(with_origin = TRUE)
+    # What apply_compass_results() stored until 0.99.6: code 3 where the tree changes a native call
+    mae <- obj$mae
+    compass <- S4Vectors::metadata(mae)$compass
+    compass$origin["chr1:100:A/G", "c6"] <- 3L
+    compass$origin["chr1:200:C/T", "c3"] <- 3L
+    S4Vectors::metadata(mae)$compass <- compass
+    obj$mae <- mae
+    run_download(obj, function(env) {
+        with(env, {
+            session$setInputs(export_omics_selection = c("metadata", "dna"), export_use_compass_clones = TRUE)
+            exported <- readRDS(output$btn_download_mae)
+            stored <- S4Vectors::metadata(exported)$compass
+            expect_identical(unname(stored$origin), unname(expected_origin()))
+            expect_false(any(stored$origin == 3L))
+            expect_identical(stored$origin_levels, genotype_origin_levels)
+            colData <- as.data.frame(SummarizedExperiment::colData(exported))
+            expect_identical(colData$Genotypes_Imputed, c(0L, 2L, 1L, 0L, 1L, 3L, 0L, 4L))
+        })
+    })
 })

@@ -1,6 +1,6 @@
 utils::globalVariables(c(
     ".", "Barcode", "CLINVAR", "Chrom_start", "Chromosome", "Clone", "Cluster",
-    "Code", "Contradicted", "Count", "Gene", "Key", "Mean_Ploidy", "Origin",
+    "Code", "Count", "Gene", "Key", "Mean_Ploidy", "Origin",
     "PROTEIN", "Symbol", "Total_In_Variant",
     "Variant", "Variant_Base", "Variant_Genotype", "Variant_ID", "X_Axis_Label",
     "amplicon", "cDNA", "canonical", "cdna", "cdna_clean", "cell_barcode",

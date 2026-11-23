@@ -11,7 +11,7 @@ test_that("the UMAP of the clones labels each clone and says where the clones co
     p <- generate_multi_umap_dna_clones(obj)
     expect_identical(p$data$dna_clones, c(rep(label_01, 3), rep(label_02, 3), rep(label_03, 2)))
     expect_identical(p$labels$caption, clone_source_caption(obj, TRUE))
-    expect_match(p$labels$caption, "native 66%, imputed 28%, contradicted 6%", fixed = TRUE)
+    expect_match(p$labels$caption, "native 66%, imputed 34%", fixed = TRUE)
     # The colours stay those of the clones
     layer <- ggplot2::ggplot_build(p)$data[[1]]
     expect_identical(layer$colour, c(rep("#112233", 3), rep("#445566", 3), rep("#778899", 2)))
@@ -134,8 +134,8 @@ test_that("the CNV labels follow the clones that the CNV analysis keeps", {
     expect_identical(cnv_clone_labels(obj)[["clone_02"]], label_02)
     expect_identical(unname(cnv_clone_labels(obj, show_origin = FALSE)), c("clone_01", "clone_02", "clone_03"))
 
-    # c4 leaves the analysis: clone_02 is c5 (3 native, 1 imputed) and c6 (1 native, 1 contradicted,
-    # 2 imputed), so 4 native calls of 8
+    # c4 leaves the analysis: clone_02 is c5 (3 native, 1 imputed) and c6 (1 native, 3 imputed, one of
+    # them a native call that the tree changes), so 4 native calls of 8
     active <- origin_clones()
     active["c4"] <- NA
     obj$cnv.active.clones <- active
@@ -208,8 +208,8 @@ test_that("the protein tab names the clones of the biplot with their native shar
 
 # Threshold of native support. At 50%, c6 (25% native) and c8 (0%) are below it. What stays:
 # clone_01 = c1-c3 (n = 3, 75%), clone_02 = c4 and c5 (n = 2, 7 native calls of 8 = 88%, 87.5
-# rounded to even), clone_03 = c7 (n = 1, 100%). Over the six cells: 20 native, 3 imputed and
-# 1 contradicted call of 24.
+# rounded to even), clone_03 = c7 (n = 1, 100%). Over the six cells: 20 native and 4 imputed calls
+# of 24 (one of them a native call that the tree changes).
 label_02_kept <- "clone_02 (n = 2; 88% native)"
 label_03_kept <- "clone_03 (n = 1; 100% native)"
 
@@ -221,7 +221,7 @@ test_that("the UMAP of the clones leaves out the cells below the threshold, or g
     expect_identical(rownames(removed$data), paste0("c", c(1:5, 7)))
     expect_setequal(removed$data$dna_clones, c(label_01, label_02_kept, label_03_kept))
     expect_match(removed$labels$caption, "native 83%", fixed = TRUE)
-    expect_match(removed$labels$caption, "contradicted 4% (24 calls)", fixed = TRUE)
+    expect_match(removed$labels$caption, "imputed 17% (24 calls)", fixed = TRUE)
     expect_match(removed$labels$caption, "Cells below 50% native genotype calls: left out (n = 2)", fixed = TRUE)
 
     greyed <- generate_multi_umap_dna_clones(obj, min_native_pct = 50) # "grey" is the default

@@ -31,9 +31,8 @@ A ggplot.
 \description{
 For each variant, one column per genotype (WT, HET, HOM, missing). With
 `show_origin` each column is stacked by where the genotypes come from (lighter
-for imputed by COMPASS, darker with an outline for native calls that COMPASS
-contradicted); the pieces of a column add up to the percentage without the
-split.
+for imputed by COMPASS); the pieces of a column add up to the percentage
+without the split.
 }
 \examples{
 \dontrun{

@@ -21,9 +21,8 @@ genotype_prism_axis_style <- function() {
 #' Add one bar trace per genotype (x origin) key
 #'
 #' The traces follow the order of the legend, so the pieces of a genotype are
-#' stacked together. The pieces that do not exist are left out (an outline on a bar
-#' of height 0 would draw a line), the contradicted ones are outlined, and the
-#' labels are white on a dark fill.
+#' stacked together. The pieces that do not exist are left out, and the labels
+#' are white on a dark fill.
 #'
 #' @param p A plotly figure.
 #' @param bars A table with `Key` (factor), `Count`, `Percentage`, `Variant_Genotype`,
@@ -47,13 +46,7 @@ add_genotype_bar_traces <- function(p, bars, x, hover, width = NULL) {
             type = "bar",
             name = key,
             width = width,
-            marker = list(
-                color = palette[[key]],
-                line = list(
-                    color = "black",
-                    width = if (endsWith(key, "| contradicted")) 1.5 else 0
-                )
-            ),
+            marker = list(color = palette[[key]]),
             text = ifelse(
                 piece$Percentage >= 5,
                 paste0(round(piece$Percentage, 1), "%"),
@@ -94,8 +87,7 @@ genotype_figure_title <- function(caption) {
 #' Plotly UMAP of the genotypes of a variant
 #'
 #' The colour is the genotype; with the origin, the symbol says where it comes from
-#' (a filled circle for a native call, an open circle for an imputed genotype, a
-#' triangle for a native call that COMPASS contradicted).
+#' (a filled circle for a native call, an open circle for an imputed genotype).
 #'
 #' @param plot_df Output of `genotype_umap_data()`.
 #' @param caption Source of the genotypes, or `NULL`.
@@ -125,7 +117,6 @@ genotype_umap_plotly <- function(plot_df, caption = NULL) {
             c(
                 native = "circle",
                 imputed = "circle-open",
-                contradicted = "triangle-up",
                 "not inferred" = "x"
             )
         },

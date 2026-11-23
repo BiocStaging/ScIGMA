@@ -1,18 +1,19 @@
-# Origin of the COMPASS genotypes: native, imputed, contradicted, not inferred.
+# Origin of the COMPASS genotypes: native, imputed, not inferred.
 # See the table in helper-synthetic.R for the cells of the fixture.
 
 NATIVE <- 1L
 IMPUTED <- 2L
-CONTRADICTED <- 3L
+LEGACY_CONTRADICTED <- 3L # the code that objects saved before 0.99.7 may hold
 
 test_that("each combination of native call, mask and COMPASS genotype has its origin", {
     compass <- matrix(c(0, 1, 2, 0, 1, 2, 0, 1, 2, 0, 3, NA), nrow = 1)
-    # native: confirmed (x3), contradicted (x3), missing (3 and NA), missing again, then COMPASS gives nothing
+    # native: confirmed (x3), a usable native call that the tree changes (x3: imputed), missing
+    # (3 and NA), missing again, then COMPASS gives nothing
     native <- matrix(c(0, 1, 2, 1, 2, 0, 3, NA, 3, 0, 0, 0), nrow = 1)
     origin <- compute_genotype_origin(native, NULL, compass)
     expect_identical(
         as.integer(origin),
-        c(NATIVE, NATIVE, NATIVE, CONTRADICTED, CONTRADICTED, CONTRADICTED, IMPUTED, IMPUTED, IMPUTED, NATIVE, 0L, 0L)
+        c(NATIVE, NATIVE, NATIVE, IMPUTED, IMPUTED, IMPUTED, IMPUTED, IMPUTED, IMPUTED, NATIVE, 0L, 0L)
     )
     expect_type(origin, "integer")
 
@@ -38,7 +39,7 @@ test_that("the origin keeps the dimnames of the COMPASS genotypes and refuses mi
     native <- matrix(c(0L, 1L, 2L, 1L), nrow = 2)
     origin <- compute_genotype_origin(native, NULL, compass)
     expect_identical(dimnames(origin), dimnames(compass))
-    expect_identical(unname(origin), matrix(c(NATIVE, NATIVE, NATIVE, CONTRADICTED), nrow = 2))
+    expect_identical(unname(origin), matrix(c(NATIVE, NATIVE, NATIVE, IMPUTED), nrow = 2))
     expect_error(compute_genotype_origin(native[1, , drop = FALSE], NULL, compass), "same dimensions")
     expect_error(compute_genotype_origin(native, native[, 1, drop = FALSE], compass), "same dimensions")
 })
@@ -49,8 +50,8 @@ test_that("the origin of the fixture is the hand-computed one, from the MAE", {
     expect_identical(origin, expected_origin())
     expect_identical(dim(origin), c(4L, 8L)) # no doublet, no non-target variant
     expect_identical(sum(origin == NATIVE), 21L)
-    expect_identical(sum(origin == IMPUTED), 9L)
-    expect_identical(sum(origin == CONTRADICTED), 2L)
+    expect_identical(sum(origin == IMPUTED), 11L) # 9 without a usable native call, 2 that the tree changes
+    expect_false(any(origin == LEGACY_CONTRADICTED))
 
     # Delayed (HDF5-like) native matrices give the same result
     mae <- obj$mae
@@ -108,13 +109,37 @@ test_that("the stored origin and the one computed on the fly are the same", {
     expect_identical(get_genotype_origin(on_the_fly), expected_origin())
 })
 
+test_that("an origin stored before the merge of contradicted into imputed is read as imputed", {
+    # What apply_compass_results() stored until 0.99.6: code 3 where a usable native call is changed
+    # by the tree (c3-v2 and c6-v1 in the fixture)
+    then <- expected_origin()
+    then["chr1:200:C/T", "c3"] <- LEGACY_CONTRADICTED
+    then["chr1:100:A/G", "c6"] <- LEGACY_CONTRADICTED
+    expect_identical(fold_contradicted_origin(then), expected_origin())
+
+    mae <- compass_origin_object(with_origin = TRUE)$mae
+    compass <- S4Vectors::metadata(mae)$compass
+    compass$origin <- then
+    S4Vectors::metadata(mae)$compass <- compass
+    saved_then <- ScIGMA_object$new(mae = mae, filetype = "DNA")
+    saved_then$dna.clones <- origin_clones()
+
+    expect_identical(get_genotype_origin(saved_then), expected_origin())
+    expect_identical(
+        summarise_genotype_origin(saved_then, by = "clone"),
+        summarise_genotype_origin(compass_origin_object(), by = "clone")
+    )
+    # The stored matrix itself is left alone
+    expect_true(any(S4Vectors::metadata(saved_then$mae)$compass$origin == LEGACY_CONTRADICTED))
+})
+
 test_that("the origin can be read for chosen variants and cells", {
     obj <- compass_origin_object()
     ids <- origin_variant_ids()
 
     chosen <- get_genotype_origin(obj, variants = ids[c(3, 1)], cells = c("c6", "c1", "nobody"))
     expect_identical(dimnames(chosen), list(ids[c(3, 1)], c("c6", "c1"))) # unknown barcodes dropped
-    expect_identical(chosen[ids[1], ], c(c6 = CONTRADICTED, c1 = NATIVE))
+    expect_identical(chosen[ids[1], ], c(c6 = IMPUTED, c1 = NATIVE))
 
     # A variant that exists but that COMPASS was not given: not inferred
     not_given <- get_genotype_origin(obj, variants = ids[5])
@@ -130,25 +155,25 @@ test_that("the summaries count the calls as computed by hand", {
 
     overall <- summarise_genotype_origin(obj)
     expect_identical(nrow(overall), 1L)
-    expect_identical(c(overall$N_Calls, overall$N_Native, overall$N_Imputed, overall$N_Contradicted), c(32L, 21L, 9L, 2L))
-    expect_equal(c(overall$Pct_Native, overall$Pct_Imputed, overall$Pct_Contradicted), 100 * c(21, 9, 2) / 32)
+    expect_identical(c(overall$N_Calls, overall$N_Native, overall$N_Imputed), c(32L, 21L, 11L))
+    expect_equal(c(overall$Pct_Native, overall$Pct_Imputed), 100 * c(21, 11) / 32)
+    expect_false(any(grepl("Contradicted", names(overall))))
 
     per_variant <- summarise_genotype_origin(obj, by = "variant")
     expect_identical(per_variant$Variant_ID, origin_variant_ids()[1:4])
     expect_identical(per_variant$N_Native, c(4L, 5L, 6L, 6L))
-    expect_identical(per_variant$N_Imputed, c(3L, 2L, 2L, 2L))
-    expect_identical(per_variant$N_Contradicted, c(1L, 1L, 0L, 0L))
+    expect_identical(per_variant$N_Imputed, c(4L, 3L, 2L, 2L))
 
     per_cell <- summarise_genotype_origin(obj, by = "cell")
     expect_identical(per_cell$Barcode, paste0("c", 1:8))
     expect_identical(per_cell$N_Calls, rep(4L, 8))
     expect_equal(per_cell$Pct_Native, c(100, 50, 75, 100, 75, 25, 100, 0))
-    expect_equal(per_cell$Pct_Contradicted, c(0, 0, 25, 0, 0, 25, 0, 0))
+    expect_equal(per_cell$Pct_Imputed, c(0, 50, 25, 0, 25, 75, 0, 100))
 
     # Every row sums to its calls, whatever the level
     for (by in c("variant", "cell", "clone", "clone_variant")) {
         table <- summarise_genotype_origin(obj, by = by)
-        expect_identical(table$N_Native + table$N_Imputed + table$N_Contradicted, table$N_Calls)
+        expect_identical(table$N_Native + table$N_Imputed, table$N_Calls)
     }
 })
 
@@ -159,8 +184,7 @@ test_that("the clone summaries pool the calls of the cells of each clone", {
     expect_identical(per_clone$N_Cells, c(3L, 3L, 2L))
     expect_identical(per_clone$N_Calls, c(12L, 12L, 8L))
     expect_identical(per_clone$N_Native, c(9L, 8L, 4L))
-    expect_identical(per_clone$N_Imputed, c(2L, 3L, 4L))
-    expect_identical(per_clone$N_Contradicted, c(1L, 1L, 0L))
+    expect_identical(per_clone$N_Imputed, c(3L, 4L, 4L))
     expect_equal(per_clone$Pct_Native, c(75, 100 * 8 / 12, 50))
     # Cells whose four calls are all native: c1 | c4 | c7
     expect_equal(per_clone$Pct_Cells_Fully_Native, c(100 / 3, 100 / 3, 50))
@@ -168,7 +192,7 @@ test_that("the clone summaries pool the calls of the cells of each clone", {
     per_clone_variant <- summarise_genotype_origin(obj, by = "clone_variant")
     expect_identical(nrow(per_clone_variant), 12L)
     row <- per_clone_variant[per_clone_variant$Clone == "clone_01" & per_clone_variant$Variant_ID == origin_variant_ids()[2], ]
-    expect_identical(c(row$N_Cells, row$N_Native, row$N_Imputed, row$N_Contradicted), c(3L, 1L, 1L, 1L)) # c1 N, c2 I, c3 C
+    expect_identical(c(row$N_Cells, row$N_Native, row$N_Imputed), c(3L, 1L, 2L)) # c1 N, c2 I, c3 I (changed by the tree)
 
     # A cell without clone is left out of the clones; clones can be given for a MAE
     partial <- origin_clones()[-8]

@@ -27,12 +27,11 @@ test_that("the pipeline writes the origin of the genotypes overall, per variant 
     expect_identical(table$Table, c("overall", rep("variant", 4), rep("clone", 3)))
     expect_identical(table$N_Calls[1], 32L)
     expect_identical(table$N_Native[1:1], 21L)
-    expect_identical(table$N_Imputed[1], 9L)
-    expect_identical(table$N_Contradicted[1], 2L)
-    # per variant: v1 4 native, 3 imputed, 1 contradicted; v2 5, 2, 1; v3 and v4 6, 2, 0
+    expect_identical(table$N_Imputed[1], 11L)
+    expect_false(any(grepl("Contradicted", names(table))))
+    # per variant: v1 4 native, 4 imputed; v2 5, 3; v3 and v4 6, 2
     expect_identical(table$N_Native[2:5], c(4L, 5L, 6L, 6L))
-    expect_identical(table$N_Imputed[2:5], c(3L, 2L, 2L, 2L))
-    expect_identical(table$N_Contradicted[2:5], c(1L, 1L, 0L, 0L))
+    expect_identical(table$N_Imputed[2:5], c(4L, 3L, 2L, 2L))
     expect_equal(table$Pct_Native[6:8], c(75, 100 * 8 / 12, 50))
     expect_identical(table$Level[6:8], c("clone_01", "clone_02", "clone_03"))
     # No COMPASS results: nothing to write

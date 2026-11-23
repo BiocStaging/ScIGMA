@@ -44,12 +44,12 @@ test_that("the caption says where the clones come from", {
     obj <- compass_origin_object()
     expect_identical(
         clone_source_caption(obj),
-        "Clones: COMPASS, from genotypes that are native 66%, imputed 28%, contradicted 6% (32 calls)"
+        "Clones: COMPASS, from genotypes that are native 66%, imputed 34% (32 calls)"
     )
     # For some cells only: c1 and c8, four calls each, native 4 and imputed 4
     expect_identical(
         clone_source_caption(obj, cells = c("c1", "c8")),
-        "Clones: COMPASS, from genotypes that are native 50%, imputed 50%, contradicted 0% (8 calls)"
+        "Clones: COMPASS, from genotypes that are native 50%, imputed 50% (8 calls)"
     )
     expect_match(clone_source_caption(obj, use_compass = FALSE), "native calls of the cells whose genotypes are all there", fixed = TRUE)
     expect_match(clone_source_caption(ScIGMA_object$new()), "native calls", fixed = TRUE)
@@ -59,7 +59,8 @@ test_that("the caption says where the clones come from", {
 test_that("the shares of the origins are percentages of the inferred calls", {
     shares <- origin_shares(expected_origin())
     expect_identical(shares$calls, 32L)
-    expect_equal(c(shares$native, shares$imputed, shares$contradicted), 100 * c(21, 9, 2) / 32)
+    expect_equal(c(shares$native, shares$imputed), 100 * c(21, 11) / 32)
+    expect_null(shares$contradicted)
     expect_identical(shares$variants, 4L)
     none <- origin_shares(matrix(0L, nrow = 2, ncol = 3))
     expect_identical(none$calls, 0L)
@@ -67,10 +68,10 @@ test_that("the shares of the origins are percentages of the inferred calls", {
     expect_identical(none$variants, 0L)
 
     # A variant that COMPASS was not given (row of 0) is not a call: 4 calls in 6 cells
-    mixed <- matrix(c(1L, 2L, 0L, 0L, 1L, 3L), nrow = 2, byrow = TRUE)
+    mixed <- matrix(c(1L, 2L, 0L, 0L, 1L, 2L), nrow = 2, byrow = TRUE)
     partial <- origin_shares(mixed)
     expect_identical(partial$calls, 4L)
-    expect_equal(c(partial$native, partial$imputed, partial$contradicted), c(50, 25, 25))
+    expect_equal(c(partial$native, partial$imputed), c(50, 50))
     expect_identical(partial$variants, 2L)
 })
 
@@ -144,12 +145,12 @@ test_that("the clones of the CNV analysis keep how many cells were left out", {
 test_that("the caption says what the threshold left out, whether or not the origin is shown", {
     obj <- compass_origin_object()
     restriction <- restrict_clones_by_native_support(obj, origin_clones(), TRUE, 50)
-    # The calls of the six cells that stay: 20 native, 3 imputed, 1 contradicted of 24
+    # The calls of the six cells that stay: 20 native and 4 imputed of 24
     both <- clone_figure_caption(obj, TRUE, NULL, TRUE, restriction)
     expect_identical(
         both,
         paste0(
-            "Clones: COMPASS, from genotypes that are native 83%, imputed 12%, contradicted 4% (24 calls)\n",
+            "Clones: COMPASS, from genotypes that are native 83%, imputed 17% (24 calls)\n",
             "Cells below 50% native genotype calls: left out (n = 2)"
         )
     )
@@ -158,7 +159,7 @@ test_that("the caption says what the threshold left out, whether or not the orig
         "Cells below 50% native genotype calls: left out (n = 2)"
     )
     # Cells given: those of the figure, without the cells left out (c6 is out): c3 has 3 native and 1
-    # contradicted call, c5 has 3 native and 1 imputed call, so 6 native calls of 8
+    # imputed call (the tree changes a native call), c5 has 3 native and 1 imputed call, so 6 native calls of 8
     shown <- clone_figure_caption(obj, TRUE, c("c3", "c5", "c6"), TRUE, restriction)
     expect_match(shown, "native 75%", fixed = TRUE)
     expect_match(shown, "(8 calls)", fixed = TRUE)

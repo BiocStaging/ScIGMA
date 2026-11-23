@@ -5,26 +5,14 @@
 #' @param origin Integer matrix of origins (cells x variants, or variants x
 #'   cells with `margin = 2`), coded as in `genotype_origin_levels`.
 #' @param margin 1 for one value per row, 2 for one value per column.
-#' @return Numeric vector: native calls over the calls that COMPASS inferred
-#'   (contradicted calls count as not native); `NA` when there is none.
+#' @return Numeric vector: native calls over the calls that COMPASS inferred;
+#'   `NA` when there is none.
 #' @noRd
 origin_pct_native <- function(origin, margin = 1L) {
     count <- if (margin == 1L) rowSums else colSums
     calls <- count(origin > genotype_origin_levels[["not inferred"]])
     native <- count(origin == genotype_origin_levels[["native"]])
     ifelse(calls > 0L, 100 * native / calls, NA_real_)
-}
-
-#' Percentage of contradicted calls per row or column of a matrix of origins
-#'
-#' @inheritParams origin_pct_native
-#' @return Numeric vector; `NA` when COMPASS inferred no call.
-#' @noRd
-origin_pct_contradicted <- function(origin, margin = 1L) {
-    count <- if (margin == 1L) rowSums else colSums
-    calls <- count(origin > genotype_origin_levels[["not inferred"]])
-    contradicted <- count(origin == genotype_origin_levels[["contradicted"]])
-    ifelse(calls > 0L, 100 * contradicted / calls, NA_real_)
 }
 
 #' What the genotype heatmap draws
@@ -76,21 +64,14 @@ heatmap_genotype_encoding <- function(gt, origin = NULL, title = "Genotype") {
 #'
 #' @param origin Matrix of the origins displayed (cells x variants, in the order
 #'   of the heatmap).
-#' @return A list: `right` (per cell: share of native calls and whether a call is
-#'   contradicted) and `top` (per variant: share of native and of contradicted
-#'   calls), both ComplexHeatmap annotations.
+#' @return A list: `right` (per cell: share of native calls) and `top` (per
+#'   variant: share of native calls), both ComplexHeatmap annotations.
 #' @noRd
 heatmap_origin_annotations <- function(origin) {
     ramp_native <- circlize::colorRamp2(c(0, 100), c("#F7F7F7", "#252525"))
-    ramp_contradicted <- circlize::colorRamp2(c(0, 50), c("#F7F7F7", "#D55E00"))
     cell_pct <- origin_pct_native(origin)
-    cell_flag <- ifelse(rowSums(origin == genotype_origin_levels[["contradicted"]]) > 0L, "yes", "no")
     right <- ComplexHeatmap::rowAnnotation(
         "% native" = ComplexHeatmap::anno_simple(cell_pct, col = ramp_native, na_col = "white"),
-        "Contradicted" = ComplexHeatmap::anno_simple(
-            cell_flag,
-            col = c(no = "#F7F7F7", yes = "#D55E00")
-        ),
         annotation_name_side = "top",
         annotation_name_rot = 90,
         annotation_name_gp = grid::gpar(fontsize = 8)
@@ -99,11 +80,6 @@ heatmap_origin_annotations <- function(origin) {
         "Native (%)" = ComplexHeatmap::anno_simple(
             origin_pct_native(origin, margin = 2L),
             col = ramp_native,
-            na_col = "white"
-        ),
-        "Contradicted (%)" = ComplexHeatmap::anno_simple(
-            pmin(origin_pct_contradicted(origin, margin = 2L), 50),
-            col = ramp_contradicted,
             na_col = "white"
         ),
         show_legend = FALSE,

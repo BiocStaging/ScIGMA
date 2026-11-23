@@ -421,9 +421,9 @@ generate_clonal_labels <- function(
 #'   instead of the native calls.
 #' @param show_origin A logical value (default: TRUE). With `use_imputed`, show
 #'   where each genotype comes from (see `summarise_genotype_origin()`): the colour
-#'   is the genotype, lighter when imputed and darker when COMPASS contradicts a
-#'   usable native call, with strips for the share of native calls of each cell and
-#'   of each variant and, for each clone, in its title; inside a clone the cells run
+#'   is the genotype, lighter when imputed, with strips for the share of native
+#'   calls of each cell and of each variant and, for each clone, in its title;
+#'   inside a clone the cells run
 #'   from the most native to the least native. `FALSE` draws the genotypes alone.
 #'
 #' @return A list with two elements:

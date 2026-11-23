@@ -12,7 +12,7 @@ test_that("a variant's genotypes come with their origin, and the native ones wit
     expect_identical(with_origin$Variant_Genotype, c("WT", "WT", "WT", "HET", "HET", "HET", "HET", "HET"))
     expect_identical(
         with_origin$Origin,
-        c("native", "imputed", "native", "native", "imputed", "contradicted", "native", "imputed")
+        c("native", "imputed", "native", "native", "imputed", "imputed", "native", "imputed")
     )
 
     # Without the origin the table is the one of before; the native genotypes have none
@@ -48,7 +48,7 @@ test_that("the distribution of genotypes is split by origin, and the pieces add 
         obj$mae, c(v1, v2), names(clusters), TRUE, seurat_cluster = clusters, with_origin = TRUE
     )
     expect_false("Origin" %in% colnames(plain))
-    expect_identical(levels(split$Origin), c("native", "imputed", "contradicted", "not inferred"))
+    expect_identical(levels(split$Origin), c("native", "imputed", "not inferred"))
 
     piece <- function(variant, cluster, genotype, origin) {
         split$Count[split$Variant_ID == variant & split$Cluster == cluster &
@@ -58,12 +58,12 @@ test_that("the distribution of genotypes is split by origin, and the pieces add 
     expect_identical(piece(v1, "0", "WT", "native"), 2L)
     expect_identical(piece(v1, "0", "WT", "imputed"), 1L)
     expect_identical(piece(v1, "0", "HET", "native"), 1L)
-    # v1, cluster 1 (c5-c8): HET imputed c5 and c8, contradicted c6, native c7
-    expect_identical(piece(v1, "1", "HET", "imputed"), 2L)
-    expect_identical(piece(v1, "1", "HET", "contradicted"), 1L)
+    # v1, cluster 1 (c5-c8): HET imputed c5, c6 (a native call that the tree changes) and c8, native c7
+    expect_identical(piece(v1, "1", "HET", "imputed"), 3L)
     expect_identical(piece(v1, "1", "HET", "native"), 1L)
-    # v2, cluster 0: WT native c1 and c4, imputed c2, contradicted c3
-    expect_identical(piece(v2, "0", "WT", "contradicted"), 1L)
+    # v2, cluster 0: WT native c1 and c4, imputed c2 and c3 (a native call that the tree changes)
+    expect_identical(piece(v2, "0", "WT", "native"), 2L)
+    expect_identical(piece(v2, "0", "WT", "imputed"), 2L)
 
     # The percentage is still the one of the variant and cluster: 100 over the pieces,
     # and each genotype keeps the percentage that it had without the split
@@ -114,10 +114,10 @@ test_that("the UMAP data has the genotype and the origin of each cell", {
     expect_identical(data$Barcode, paste0("c", 1:8))
     expect_identical(levels(data$Variant_Genotype), c("WT", "HET", "HOM", "Missing/ADO"))
     expect_identical(as.character(data$Variant_Genotype), c("WT", "WT", "WT", "HET", "HET", "HET", "HET", "HET"))
-    expect_identical(levels(data$Origin), c("native", "imputed", "contradicted", "not inferred"))
+    expect_identical(levels(data$Origin), c("native", "imputed", "not inferred"))
     expect_identical(
         as.character(data$Origin),
-        c("native", "imputed", "native", "native", "imputed", "contradicted", "native", "imputed")
+        c("native", "imputed", "native", "native", "imputed", "imputed", "native", "imputed")
     )
     expect_equal(data$umap_1, 1:8)
 
@@ -135,10 +135,10 @@ test_that("the UMAP of a genotype draws the origin as the shape and says where t
     expect_s3_class(p, "ggplot")
     built <- ggplot2::ggplot_build(p)
     layer <- built$data[[1]]
-    # filled circle (native), open circle (imputed), triangle (contradicted)
-    expect_identical(layer$shape, c(16, 1, 16, 16, 1, 17, 16, 1))
+    # filled circle (native), open circle (imputed)
+    expect_identical(layer$shape, c(16, 1, 16, 16, 1, 1, 16, 1))
     expect_identical(p$labels$caption, genotype_source_caption(obj, TRUE, paste0("c", 1:8), v1))
-    expect_match(p$labels$caption, "native 50%, imputed 38%, contradicted 12% of 8 calls; 1 variant)", fixed = TRUE)
+    expect_match(p$labels$caption, "native 50%, imputed 50% of 8 calls; 1 variant)", fixed = TRUE)
     # The colour is the genotype, from the shared palette
     expect_identical(unique(layer$colour[layer$shape == 16 & layer$x %in% 1]), unname(genotype_base_palette()["WT"]))
     expect_no_error(suppressWarnings(ggplot2::ggplotGrob(p)))
@@ -159,10 +159,10 @@ test_that("the barplot by cluster stacks the origins of each genotype and keeps 
     built <- plotly::plotly_build(p)
     traces <- built$x$data
     names_drawn <- vapply(traces, function(trace) trace$name, character(1))
-    # Only the keys that occur, genotype by genotype, native, imputed, contradicted
+    # Only the keys that occur, genotype by genotype, native then imputed
     expect_identical(
         names_drawn,
-        c("WT | native", "WT | imputed", "WT | contradicted", "HET | native", "HET | imputed", "HET | contradicted")
+        c("WT | native", "WT | imputed", "HET | native", "HET | imputed")
     )
     expect_identical(built$x$layout$barmode, "stack")
     # The bars keep the order of the clusters and variants, whichever piece comes first
@@ -170,15 +170,13 @@ test_that("the barplot by cluster stacks the origins of each genotype and keeps 
     expect_identical(order[1:2], c("<b>C0</b> | KIT - c.1A>G", "<b>C0</b> | NRAS - c.2C>T"))
     expect_identical(order[3:4], c("<b>C1</b> | KIT - c.1A>G", "<b>C1</b> | NRAS - c.2C>T"))
     expect_identical(built$x$layout$xaxis$categoryorder, "array")
-    expect_match(built$x$layout$title$text, "Genotypes: COMPASS (native 56%, imputed 31%, contradicted 12% of 16 calls; 2 variants)", fixed = TRUE)
+    expect_match(built$x$layout$title$text, "Genotypes: COMPASS (native 56%, imputed 44% of 16 calls; 2 variants)", fixed = TRUE)
     expect_match(built$x$layout$legend$title$text, "Genotype | origin", fixed = TRUE)
 
-    # Fills: the palette of the keys; an outline on the contradicted pieces only
+    # Fills: the palette of the keys
     palette <- genotype_origin_palette()
     colours <- vapply(traces, function(trace) trace$marker$color, character(1))
     expect_identical(unname(colours), unname(palette[names_drawn]))
-    widths <- vapply(traces, function(trace) trace$marker$line$width, numeric(1))
-    expect_identical(widths > 0, grepl("contradicted", names_drawn))
 
     # Values: v1 in cluster 0 is WT 50 % native and 25 % imputed, HET 25 % native
     by_trace <- function(name) {
@@ -190,8 +188,8 @@ test_that("the barplot by cluster stacks the origins of each genotype and keeps 
     expect_equal(by_trace("WT | native")[[label(0, kit)]], 50)
     expect_equal(by_trace("WT | imputed")[[label(0, kit)]], 25)
     expect_equal(by_trace("HET | native")[[label(0, kit)]], 25)
-    expect_equal(by_trace("HET | imputed")[[label(1, kit)]], 50)
-    expect_equal(by_trace("HET | contradicted")[[label(1, kit)]], 25)
+    expect_equal(by_trace("HET | imputed")[[label(1, kit)]], 75) # c5, c6 and c8
+    expect_equal(by_trace("HET | native")[[label(1, kit)]], 25) # c7
     # Every bar adds up to 100 %
     totals <- tapply(
         unlist(lapply(traces, function(trace) trace$y)),
@@ -239,20 +237,18 @@ test_that("the barplot by gate has one column per genotype, stacked by origin", 
     p <- generate_multi_barplot_gating_genotype(obj, v1, target_gate = "G2")
     expect_s3_class(p, "ggplot")
     layer <- ggplot2::ggplot_build(p)$data[[1]]
-    # G2 = c5-c8 on v1: HET imputed c5 and c8 (50 %), contradicted c6 (25 %), native c7 (25 %)
+    # G2 = c5-c8 on v1: HET imputed c5, c6 and c8 (75 %), native c7 (25 %)
     heights <- stats::setNames(layer$ymax - layer$ymin, layer$fill)
     palette <- genotype_origin_palette()
-    expect_equal(heights[[palette[["HET | imputed"]]]], 50)
-    expect_equal(heights[[palette[["HET | contradicted"]]]], 25)
+    expect_equal(heights[[palette[["HET | imputed"]]]], 75)
     expect_equal(heights[[palette[["HET | native"]]]], 25)
     # Only the pieces that exist are drawn (no zero-height bar carries an outline); the pieces
     # of the HET column share one position and are stacked: 100 % in all
     expect_true(all(layer$ymax - layer$ymin > 0))
     expect_length(unique(layer$x), 1L)
     expect_equal(max(layer$ymax), 100)
-    # Only the contradicted piece has an outline
-    expect_identical(layer$colour[layer$fill == palette[["HET | contradicted"]]], "black")
-    expect_true(all(is.na(layer$colour[layer$fill != palette[["HET | contradicted"]]])))
+    # No outline: the pieces differ by their fill only
+    expect_true(all(is.na(layer$colour)))
     expect_match(p$labels$caption, "Genotypes: COMPASS", fixed = TRUE)
     expect_no_error(suppressWarnings(ggplot2::ggplotGrob(p)))
 

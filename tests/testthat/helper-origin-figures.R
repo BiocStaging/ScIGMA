@@ -3,9 +3,9 @@
 #
 # clusters: c1-c4 in cluster 0, c5-c8 in cluster 1; gates: G1 = c1-c5, G2 = c5-c8.
 # Genotypes (COMPASS | origin) of the first two variants:
-#   v1 (chr1:100:A/G): c1 WT N, c2 WT I, c3 WT N, c4 HET N, c5 HET I, c6 HET C, c7 HET N, c8 HET I
-#   v2 (chr1:200:C/T): c1 WT N, c2 WT I, c3 WT C, c4 WT N, c5 WT N, c6 WT N, c7 HET N, c8 HET I
-#   (N native, I imputed, C contradicted)
+#   v1 (chr1:100:A/G): c1 WT N, c2 WT I, c3 WT N, c4 HET N, c5 HET I, c6 HET I, c7 HET N, c8 HET I
+#   v2 (chr1:200:C/T): c1 WT N, c2 WT I, c3 WT I, c4 WT N, c5 WT N, c6 WT N, c7 HET N, c8 HET I
+#   (N native, I imputed; c6-v1 and c3-v2 are imputed although a usable native call exists: the tree changes it)
 origin_figure_object <- function(with_origin = FALSE) {
     obj <- compass_origin_object(with_origin)
     cells <- paste0("c", 1:8)

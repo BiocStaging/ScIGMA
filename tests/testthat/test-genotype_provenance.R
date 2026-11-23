@@ -38,10 +38,9 @@ test_that("a variant without a label keeps its id", {
 test_that("the table for the screen reads count and percentage", {
     obj <- compass_origin_object()
     shown <- provenance_display_table(genotype_provenance_tables(obj)$clone)
-    expect_identical(colnames(shown), c("Clone", "N_Cells", "Calls", "Native", "Imputed", "Contradicted", "Cells_Fully_Native"))
+    expect_identical(colnames(shown), c("Clone", "N_Cells", "Calls", "Native", "Imputed", "Cells_Fully_Native"))
     expect_identical(shown$Native, c("9 (75%)", "8 (67%)", "4 (50%)"))
-    expect_identical(shown$Imputed, c("2 (17%)", "3 (25%)", "4 (50%)"))
-    expect_identical(shown$Contradicted, c("1 (8%)", "1 (8%)", "0 (0%)"))
+    expect_identical(shown$Imputed, c("3 (25%)", "4 (33%)", "4 (50%)"))
     expect_identical(shown$Cells_Fully_Native, c("33%", "33%", "50%"))
 
     overall <- provenance_display_table(genotype_provenance_tables(obj)$overall)
@@ -51,6 +50,10 @@ test_that("the table for the screen reads count and percentage", {
 test_that("the CSV has one row per level of the three tables", {
     obj <- compass_origin_object()
     csv <- provenance_csv_table(genotype_provenance_tables(obj))
+    expect_identical(
+        colnames(csv),
+        c("Table", "Level", "N_Calls", "N_Native", "N_Imputed", "Pct_Native", "Pct_Imputed")
+    )
     expect_identical(csv$Table, c("overall", rep("variant", 4), rep("clone", 3)))
     expect_identical(csv$Level[1:5], c("all calls", origin_variants_filtered()$label))
     expect_identical(csv$N_Calls, c(32L, 8L, 8L, 8L, 8L, 12L, 12L, 8L))
@@ -93,7 +96,7 @@ test_that("the DNA tab shows where the genotypes come from, and gives them as a 
             html <- as.character(output$provenance_ui$html)
             expect_match(
                 html,
-                "21 (66%) native, 9 (28%) imputed, 2 (6%) contradicted, out of 32 calls.",
+                "21 (66%) native, 11 (34%) imputed, out of 32 calls.",
                 fixed = TRUE
             )
             expect_match(html, "not an independent confirmation", fixed = TRUE)
@@ -111,7 +114,7 @@ test_that("the DNA tab shows where the genotypes come from, and gives them as a 
                 heatmap_use_compass_imputed = TRUE
             )
             expect_s4_class(current_heatmap(), "Heatmap")
-            expect_identical(names(current_heatmap()@right_annotation@anno_list), c("% native", "Contradicted"))
+            expect_identical(names(current_heatmap()@right_annotation@anno_list), "% native")
             pdf_file <- output$btn_dna_variant_download
             expect_identical(rawToChar(readBin(pdf_file, "raw", 4L)), "%PDF")
             expect_gt(file.size(pdf_file), 2000)

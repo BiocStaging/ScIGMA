@@ -19,9 +19,9 @@ extract_variant_genotypes(
 \item{use_compass}{Logical to select imputed vs raw assay. Without COMPASS
 results the native genotypes are given, with a warning.}
 
-\item{with_origin}{Logical. Add the column `Origin` ("native", "imputed" or
-"contradicted"; see `summarise_genotype_origin()`) for the COMPASS genotypes;
-`NA` for the native ones.}
+\item{with_origin}{Logical. Add the column `Origin` ("native" or "imputed";
+see `summarise_genotype_origin()`) for the COMPASS genotypes; `NA` for the
+native ones.}
 }
 \value{
 data.frame with Barcode and Variant_Genotype columns (and Origin)

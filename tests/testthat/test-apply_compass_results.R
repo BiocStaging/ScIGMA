@@ -31,7 +31,7 @@ test_that("the origin is stored with the results, for the singlets and the targe
     # What is stored is what is computed from the assays, and what the summaries read
     expect_identical(compute_compass_origin(obj$mae), compass$origin)
     overall <- summarise_genotype_origin(obj)
-    expect_identical(c(overall$N_Native, overall$N_Imputed, overall$N_Contradicted), c(21L, 9L, 2L))
+    expect_identical(c(overall$N_Native, overall$N_Imputed), c(21L, 11L))
     expect_equal(summarise_genotype_origin(obj, by = "cell")$Pct_Native, c(100, 50, 75, 100, 75, 25, 100, 0))
 
     # The positional assignment of the node genotypes survives the duplicated gene names of the file

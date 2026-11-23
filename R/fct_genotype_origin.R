@@ -6,12 +6,16 @@
 # compares that genotype with the native call that the application would have
 # shown:
 #   1 native       a usable native call that COMPASS confirms
-#   2 imputed      no usable native call (missing, removed by the ScIGMA quality
-#                  filters, or flagged by the Tapestri FILTER_MASK)
-#   3 contradicted a usable native call that COMPASS changes
+#   2 imputed      any other genotype that COMPASS gives: no usable native call
+#                  (missing, removed by the ScIGMA quality filters, or flagged by
+#                  the Tapestri FILTER_MASK), or a usable native call that the
+#                  tree changes
 #   0 not inferred COMPASS gives no genotype (a variant it was not given)
-# The native calls and COMPASS read the same reads: "contradicted" is a
-# correction made by the tree, not an independent confirmation.
+# The native calls and COMPASS read the same reads: a native call that the tree
+# changes is a correction, not an independent confirmation.
+# Until 0.99.7 a code 3 ("contradicted") held the native calls that the tree
+# changes; an object saved then is read with these calls as imputed (see
+# `fold_contradicted_origin()`).
 
 #' Codes of the genotype origin
 #'
@@ -19,9 +23,21 @@
 genotype_origin_levels <- c(
     "not inferred" = 0L,
     "native" = 1L,
-    "imputed" = 2L,
-    "contradicted" = 3L
+    "imputed" = 2L
 )
+
+#' Origin codes of an object saved before the merge of "contradicted" into "imputed"
+#'
+#' The code 3 that the stored origin of such an object may hold is read as imputed.
+#'
+#' @param origin Integer matrix of origin codes.
+#' @return The matrix, with the code 3 replaced by the code of "imputed".
+#' @noRd
+fold_contradicted_origin <- function(origin) {
+    legacy_contradicted <- 3L
+    origin[origin == legacy_contradicted] <- genotype_origin_levels[["imputed"]]
+    origin
+}
 
 #' Origin of each genotype, from the native calls and the COMPASS genotypes
 #'
@@ -33,7 +49,9 @@ genotype_origin_levels <- c(
 #' @param native_gt Matrix of native genotypes (0, 1, 2; 3 or `NA` for missing).
 #' @param native_mask Matrix of the Tapestri filter mask (nonzero or `TRUE`
 #'   means flagged), or `NULL` when there is none.
-#' @param compass_gt Matrix of the COMPASS genotypes (0, 1, 2).
+#' @param compass_gt Matrix of the COMPASS genotypes (0, 1, 2). A genotype is
+#'   native when a usable native call equals it, imputed when it is not (no
+#'   usable native call, or one that differs).
 #' @return Integer matrix with the dimnames of `compass_gt`, coded as in
 #'   `genotype_origin_levels`.
 #' @noRd
@@ -57,7 +75,6 @@ compute_genotype_origin <- function(native_gt, native_mask = NULL, compass_gt) {
     origin <- integer(length(compass))
     origin[inferred] <- genotype_origin_levels[["imputed"]]
     origin[which(inferred & usable & native == compass)] <- genotype_origin_levels[["native"]]
-    origin[which(inferred & usable & native != compass)] <- genotype_origin_levels[["contradicted"]]
 
     dim(origin) <- dim(compass_gt)
     dimnames(origin) <- dimnames(compass_gt)
@@ -146,7 +163,7 @@ compass_origin_matrix <- function(x) {
     }
     stored <- S4Vectors::metadata(mae)$compass$origin
     if (!is.null(stored)) {
-        return(stored)
+        return(fold_contradicted_origin(stored))
     }
     compute_compass_origin(mae)
 }
@@ -196,17 +213,14 @@ get_genotype_origin <- function(x, variants = NULL, cells = NULL) {
 origin_counts <- function(origin) {
     native <- sum(origin == genotype_origin_levels[["native"]])
     imputed <- sum(origin == genotype_origin_levels[["imputed"]])
-    contradicted <- sum(origin == genotype_origin_levels[["contradicted"]])
-    calls <- native + imputed + contradicted
+    calls <- native + imputed
     pct <- function(n) if (calls > 0L) 100 * n / calls else NA_real_
     data.frame(
         N_Calls = calls,
         N_Native = native,
         N_Imputed = imputed,
-        N_Contradicted = contradicted,
         Pct_Native = pct(native),
-        Pct_Imputed = pct(imputed),
-        Pct_Contradicted = pct(contradicted)
+        Pct_Imputed = pct(imputed)
     )
 }
 
@@ -215,12 +229,12 @@ origin_counts <- function(origin) {
 #' @description
 #' After COMPASS every genotype is the one of the cell's node in the tree. Each
 #' (variant, cell) call is classed as `native` (a usable native call that COMPASS
-#' confirms), `imputed` (no usable native call: missing, removed by the quality
-#' filters or flagged by the Tapestri filter mask) or `contradicted` (a usable
-#' native call that COMPASS changes). Native calls and COMPASS use the same
-#' reads, so a contradicted call is a correction made by the tree, not an
-#' independent confirmation. The percentages are over the calls that COMPASS
-#' inferred (contradicted calls count as not native).
+#' confirms) or `imputed` (any other genotype that COMPASS gives: no usable
+#' native call, because it is missing, removed by the quality filters or flagged
+#' by the Tapestri filter mask, or a usable native call that the tree changes).
+#' Native calls and COMPASS use the same reads, so a native call that the tree
+#' changes is a correction, not an independent confirmation. The percentages are
+#' over the calls that COMPASS inferred.
 #'
 #' @param obj A `ScIGMA_object` (R6) or a `MultiAssayExperiment`, after COMPASS.
 #' @param by Level of the summary: `"overall"` (one row), `"variant"`, `"cell"`,
@@ -228,9 +242,9 @@ origin_counts <- function(origin) {
 #'   clone are left out) or `"clone_variant"`.
 #' @param clones Named factor or vector of clones, by barcode; for `"clone"` and
 #'   `"clone_variant"`. `NULL` uses `obj$dna.clones`.
-#' @return A data frame with the counts `N_Calls`, `N_Native`, `N_Imputed`,
-#'   `N_Contradicted` and the percentages `Pct_Native`, `Pct_Imputed`,
-#'   `Pct_Contradicted`, preceded by the columns that identify the level
+#' @return A data frame with the counts `N_Calls`, `N_Native`, `N_Imputed` and
+#'   the percentages `Pct_Native`, `Pct_Imputed`, preceded by the columns that
+#'   identify the level
 #'   (`Barcode`, `Variant_ID`, `Clone`, `N_Cells`). For `"clone"` it also gives
 #'   `Pct_Cells_Fully_Native`, the percentage of the cells of the clone whose
 #'   inferred genotypes are all native.

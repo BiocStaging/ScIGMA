@@ -338,22 +338,24 @@ barplot_test_object <- function() {
     obj
 }
 
-# ---- Genotype origin (native, imputed, contradicted) after COMPASS ------------
+# ---- Genotype origin (native, imputed) after COMPASS --------------------------
 # 5 variants: v1-v4 are given to COMPASS, v5 is not. 8 singlets (c1-c8), plus 2
 # doublets (d1, d2) that COMPASS removes. The tree has 3 nodes whose genotypes at
 # v1-v4 are: node 0 (0,0,0,0), node 1 (1,0,0,0), node 2 (1,1,0,2); c1-c3 sit in
 # node 0, c4-c6 in node 1, c7-c8 in node 2.
 #
-# cell native gt (v1-v4)  FILTER_MASK   origin (N native, I imputed, C contradicted)   % native
+# cell native gt (v1-v4)  FILTER_MASK   origin (N native, I imputed; i = a usable native    % native
+#                                         call that the tree changes, imputed too)
 #  c1  0 0 0 0            -             N N N N                                         100
 #  c2  3 3 0 0            -             I I N N                                          50
-#  c3  0 1 0 0            -             N C N N                                          75
+#  c3  0 1 0 0            -             N i N N                                          75
 #  c4  1 0 0 0            -             N N N N                                         100
 #  c5  1 0 0 0            v1 flagged    I N N N                                          75
-#  c6  0 0 3 3            -             C N I I                                          25
+#  c6  0 0 3 3            -             i N I I                                          25
 #  c7  1 1 0 2            -             N N N N                                         100
 #  c8  3 3 3 3            -             I I I I                                           0
-# Totals: 21 native, 9 imputed, 2 contradicted out of 32 calls.
+# Totals: 21 native, 11 imputed out of 32 calls (9 without a usable native call and
+# 2, c3-v2 and c6-v1, where the tree changes a usable native call).
 origin_variant_ids <- function() {
     c("chr1:100:A/G", "chr1:200:C/T", "chr2:300:G/A", "chr2:400:T/C", "chr3:500:A/T")
 }
@@ -467,10 +469,10 @@ expected_origin <- function() {
         c(
             1, 1, 1, 1, # c1
             2, 2, 1, 1, # c2
-            1, 3, 1, 1, # c3
+            1, 2, 1, 1, # c3: v2 is a native call that the tree changes
             1, 1, 1, 1, # c4
             2, 1, 1, 1, # c5
-            3, 1, 2, 2, # c6
+            2, 1, 2, 2, # c6: v1 is a native call that the tree changes
             1, 1, 1, 1, # c7
             2, 2, 2, 2 # c8
         ),

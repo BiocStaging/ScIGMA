@@ -909,20 +909,20 @@ mod_analysis_DNA_server <- function(id, ScIGMA_data) {
                 shiny::p(
                     shiny::strong("Genotypes of the variants given to COMPASS: "),
                     sprintf(
-                        "%s native, %s imputed, %s contradicted, out of %s calls.",
+                        "%s native, %s imputed, out of %s calls.",
                         overall$Native,
                         overall$Imputed,
-                        overall$Contradicted,
                         overall$Calls
                     )
                 ),
                 shiny::p(
                     class = "text-muted small",
-                    "Native: a usable native call that COMPASS confirms. Imputed: no usable",
-                    " native call (missing, removed by the quality filters, or flagged by the",
-                    " Tapestri filter mask). Contradicted: a usable native call that COMPASS",
-                    " changes. COMPASS reads the same reads as the native calls: a contradicted",
-                    " call is a correction made by the tree, not an independent confirmation."
+                    "Native: a usable native call that COMPASS confirms. Imputed: any other",
+                    " genotype that COMPASS gives, because there is no usable native call (missing,",
+                    " removed by the quality filters, or flagged by the Tapestri filter mask) or",
+                    " because the tree changes the native call. COMPASS reads the same reads as the",
+                    " native calls: a native call that the tree changes is a correction,",
+                    " not an independent confirmation."
                 ),
                 shiny::h6("By variant"),
                 shiny::tableOutput(ns("provenance_variant_table")),

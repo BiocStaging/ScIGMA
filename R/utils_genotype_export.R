@@ -1,25 +1,22 @@
 # The origin of the genotypes in what the user exports.
 
-#' Per-cell counts of native, imputed and contradicted calls, for the cell metadata
+#' Per-cell counts of native and imputed calls, for the cell metadata
 #'
 #' @param obj A `ScIGMA_object` (R6) or a `MultiAssayExperiment`, after COMPASS.
 #' @param cells Barcodes of the table (default: the cells that COMPASS saw).
 #' @return A data frame with `Cell_Barcode`, `Genotypes_Native`,
-#'   `Genotypes_Imputed`, `Genotypes_Contradicted` (numbers of calls) and
-#'   `Pct_Native` (native calls over the calls that COMPASS inferred; contradicted
-#'   calls count as not native). A cell that COMPASS did not see (a doublet) has
-#'   `NA`.
+#'   `Genotypes_Imputed` (numbers of calls) and `Pct_Native` (native calls over
+#'   the calls that COMPASS inferred). A cell that COMPASS did not see (a
+#'   doublet) has `NA`.
 #' @noRd
 genotype_origin_cell_table <- function(obj, cells = NULL) {
     origin <- compass_origin_matrix(obj)
     native <- colSums(origin == genotype_origin_levels[["native"]])
     imputed <- colSums(origin == genotype_origin_levels[["imputed"]])
-    contradicted <- colSums(origin == genotype_origin_levels[["contradicted"]])
-    calls <- native + imputed + contradicted
+    calls <- native + imputed
     by_cell <- data.frame(
         Genotypes_Native = as.integer(native),
         Genotypes_Imputed = as.integer(imputed),
-        Genotypes_Contradicted = as.integer(contradicted),
         Pct_Native = ifelse(calls > 0L, 100 * native / calls, NA_real_),
         row.names = colnames(origin)
     )
@@ -37,7 +34,7 @@ genotype_origin_cell_table <- function(obj, cells = NULL) {
 #' have no inferred genotype and are not listed.
 #'
 #' @param obj A `ScIGMA_object` (R6) or a `MultiAssayExperiment`, after COMPASS.
-#' @return A character matrix of "native", "imputed", "contradicted" or "not
+#' @return A character matrix of "native", "imputed" or "not
 #'   inferred".
 #' @noRd
 genotype_origin_labelled_matrix <- function(obj) {
@@ -92,10 +89,10 @@ genotype_origin_definitions <- function() {
         "not inferred" = "the variant was not given to COMPASS: no genotype was inferred",
         native = "a usable native call that COMPASS confirms",
         imputed = paste(
-            "no usable native call (missing, removed by the ScIGMA quality filters or flagged",
-            "by the Tapestri FILTER_MASK); COMPASS had seen the read counts"
-        ),
-        contradicted = "a usable native call that COMPASS changes"
+            "any other genotype that COMPASS gives: no usable native call (missing, removed by",
+            "the ScIGMA quality filters or flagged by the Tapestri FILTER_MASK; COMPASS had seen",
+            "the read counts), or a usable native call that the tree changes"
+        )
     )
 }
 
@@ -140,15 +137,14 @@ genotype_origin_run_info_lines <- function(info) {
         ),
         paste0("  ", names(definitions), ": ", definitions, "."),
         paste0(
-            "  Native calls and COMPASS use the same reads: a contradicted call is a correction",
-            " made by the tree, not an independent confirmation."
+            "  Native calls and COMPASS use the same reads: a native call that the tree changes",
+            " is a correction, not an independent confirmation."
         ),
         sprintf(
-            "  Inferred calls: %d (native %.1f%%, imputed %.1f%%, contradicted %.1f%%).",
+            "  Inferred calls: %d (native %.1f%%, imputed %.1f%%).",
             overall$N_Calls,
             overall$Pct_Native,
-            overall$Pct_Imputed,
-            overall$Pct_Contradicted
+            overall$Pct_Imputed
         )
     )
 }

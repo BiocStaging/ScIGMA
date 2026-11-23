@@ -236,7 +236,7 @@ mod_download_panel_server <- function(id, ScIGMA_data) {
             meta_df$DNA_Clone[is.na(meta_df$DNA_Clone)] <- "Missing"
 
             # Where the genotypes of each cell come from (after COMPASS): the numbers of
-            # native, imputed and contradicted calls, and the share of native calls
+            # native and imputed calls, and the share of native calls
             if (export_compass()) {
                 origin_table <- genotype_origin_cell_table(ScIGMA_data, cells)
                 meta_df <- cbind(meta_df, origin_table[, setdiff(colnames(origin_table), "Cell_Barcode")])
@@ -415,9 +415,10 @@ mod_download_panel_server <- function(id, ScIGMA_data) {
 
                 S4Vectors::metadata(export_mae)$ScIGMA_run <- compile_run_info()
 
-                # The origin of each COMPASS genotype travels with the results; an object
-                # saved before it was stored gets it computed
-                if (has_compass(ScIGMA_data) && is.null(S4Vectors::metadata(export_mae)$compass$origin)) {
+                # The origin of each COMPASS genotype travels with the results, coded as in
+                # `origin_levels`; an object saved before it was stored gets it computed, and
+                # one saved with the code of "contradicted" gets it read as imputed
+                if (has_compass(ScIGMA_data)) {
                     compass_results <- S4Vectors::metadata(export_mae)$compass
                     compass_results$origin <- compass_origin_matrix(ScIGMA_data)
                     compass_results$origin_levels <- genotype_origin_levels

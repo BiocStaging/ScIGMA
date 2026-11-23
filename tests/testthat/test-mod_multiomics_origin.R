@@ -26,7 +26,8 @@ test_that("the genotypes per protein cluster come from the API figure, with or w
             )
             shown <- widget_text(output$plot_clust_variants)
             expect_match(shown, "WT | native", fixed = TRUE)
-            expect_match(shown, "HET | contradicted", fixed = TRUE)
+            expect_match(shown, "HET | imputed", fixed = TRUE)
+            expect_false(grepl("contradicted", shown, fixed = TRUE))
             expect_match(shown, "Genotypes: COMPASS", fixed = TRUE)
 
             # One cluster only
@@ -58,7 +59,7 @@ test_that("the genotypes in a gate are columns per genotype stacked by origin", 
             )
             shown <- widget_text(output$biplot_dna_distribution_plot)
             expect_match(shown, "HET | imputed", fixed = TRUE)
-            expect_match(shown, "HET | contradicted", fixed = TRUE)
+            expect_match(shown, "HET | native", fixed = TRUE)
             # The axis names the protein change, then the cDNA change
             expect_match(shown, "p.Lys1Glu<br>c.1A>G", fixed = TRUE)
             expect_match(shown, "Genotypes: COMPASS", fixed = TRUE)
@@ -94,7 +95,7 @@ test_that("the UMAP of a variant shows the origin as the symbol, and the switch 
                 sort(unique(unlist(lapply(traces, function(trace) trace$marker$symbol))))
             }
             widget <- output$ptnUMAP_DNA_acc_dnaVariants_plot
-            expect_identical(symbols_of(widget), c("circle", "circle-open", "triangle-up")) # native, imputed, contradicted
+            expect_identical(symbols_of(widget), c("circle", "circle-open")) # native, imputed
             expect_match(widget_text(widget), "Genotypes: COMPASS", fixed = TRUE)
 
             session$setInputs(show_origin_variant = FALSE)

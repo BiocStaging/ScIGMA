@@ -1,25 +1,23 @@
 # What is exported says where each COMPASS genotype comes from. Answers computed by hand
-# from the fixture: per cell (c1 to c8) the native calls are 4, 2, 3, 4, 3, 1, 4, 0, the imputed
-# ones 0, 2, 0, 0, 1, 2, 0, 4 and the contradicted ones 0, 0, 1, 0, 0, 1, 0, 0 (21, 9 and 2 of 32).
+# from the fixture: per cell (c1 to c8) the native calls are 4, 2, 3, 4, 3, 1, 4, 0 and the imputed
+# ones 0, 2, 1, 0, 1, 3, 0, 4 (21 and 11 of 32; c3 and c6 each have a native call that the tree changes).
 
 test_that("the cell table gives the counts of each origin and the share of native calls of each cell", {
     obj <- compass_origin_object()
     table <- genotype_origin_cell_table(obj)
     expect_identical(
         colnames(table),
-        c("Cell_Barcode", "Genotypes_Native", "Genotypes_Imputed", "Genotypes_Contradicted", "Pct_Native")
+        c("Cell_Barcode", "Genotypes_Native", "Genotypes_Imputed", "Pct_Native")
     )
     expect_identical(table$Cell_Barcode, paste0("c", 1:8))
     expect_identical(table$Genotypes_Native, c(4L, 2L, 3L, 4L, 3L, 1L, 4L, 0L))
-    expect_identical(table$Genotypes_Imputed, c(0L, 2L, 0L, 0L, 1L, 2L, 0L, 4L))
-    expect_identical(table$Genotypes_Contradicted, c(0L, 0L, 1L, 0L, 0L, 1L, 0L, 0L))
+    expect_identical(table$Genotypes_Imputed, c(0L, 2L, 1L, 0L, 1L, 3L, 0L, 4L))
     expect_equal(table$Pct_Native, c(100, 50, 75, 100, 75, 25, 100, 0))
 
     # The same numbers as the summary of the API
     by_cell <- summarise_genotype_origin(obj, by = "cell")
     expect_identical(table$Genotypes_Native, as.integer(by_cell$N_Native))
     expect_identical(table$Genotypes_Imputed, as.integer(by_cell$N_Imputed))
-    expect_identical(table$Genotypes_Contradicted, as.integer(by_cell$N_Contradicted))
     expect_equal(table$Pct_Native, by_cell$Pct_Native)
 
     # The cells asked for, in their order; a doublet, or a cell COMPASS did not see, has none
@@ -37,14 +35,14 @@ test_that("the CSV of the origin gives words for the variants that COMPASS was g
     expect_identical(rownames(labelled), origin_variant_ids()[1:4])
     expect_identical(colnames(labelled), paste0("c", 1:8))
     expect_true(is.character(labelled))
-    expect_identical(labelled[origin_variant_ids()[1], "c6"], "contradicted") # native WT, tree HET
+    expect_identical(labelled[origin_variant_ids()[1], "c6"], "imputed") # native WT, tree HET
     expect_identical(labelled[origin_variant_ids()[1], "c5"], "imputed") # flagged by the filter mask
     expect_identical(labelled[origin_variant_ids()[4], "c8"], "imputed")
     expect_identical(labelled[origin_variant_ids()[1], "c1"], "native")
-    expect_identical(sort(unique(as.vector(labelled))), c("contradicted", "imputed", "native"))
+    expect_identical(sort(unique(as.vector(labelled))), c("imputed", "native"))
     expect_identical(
-        as.vector(table(factor(as.vector(labelled), levels = c("native", "imputed", "contradicted")))),
-        c(21L, 9L, 2L)
+        as.vector(table(factor(as.vector(labelled), levels = c("native", "imputed")))),
+        c(21L, 11L)
     )
     # The same cells as the matrix of the COMPASS genotypes
     expect_identical(
@@ -65,7 +63,8 @@ test_that("the assay of the origin follows the rows and the cells of the export,
     expect_identical(unname(codes[1:4, 1:8]), unname(expected_origin()))
     expect_true(all(codes[5, ] == 0L)) # the variant that COMPASS was not given
     expect_true(all(codes[, "d1"] == 0L)) # a doublet
-    expect_identical(codes[1, "c6"], 3L) # contradicted
+    expect_identical(codes[1, "c6"], 2L) # a native call that the tree changes: imputed
+    expect_false(any(codes == 3L))
     # The names of the rows are the variants when none is given
     expect_identical(rownames(genotype_origin_export_matrix(obj, cells, all_variants)), all_variants)
     expect_error(genotype_origin_export_matrix(obj, cells, c(all_variants, "chrX:1:A/G")), "Unknown variants")
@@ -84,17 +83,20 @@ test_that("the run information defines the origins, gives the codes and the tota
     obj <- compass_origin_object()
     info <- genotype_origin_info(obj)
     expect_identical(info$codes, genotype_origin_levels)
-    expect_identical(names(info$definitions), c("not inferred", "native", "imputed", "contradicted"))
+    expect_identical(names(info$definitions), c("not inferred", "native", "imputed"))
     expect_identical(info$overall$N_Calls, 32L)
     lines <- genotype_origin_run_info_lines(info)
     expect_identical(lines[1], "Genotype origin (COMPASS genotypes):")
-    expect_true("  Codes: 0 = not inferred, 1 = native, 2 = imputed, 3 = contradicted." %in% lines)
-    expect_true(any(grepl("^  imputed: no usable native call .*FILTER_MASK.*COMPASS had seen the read counts\\.$", lines)))
-    expect_true(any(grepl("^  contradicted: a usable native call that COMPASS changes\\.$", lines)))
+    expect_true("  Codes: 0 = not inferred, 1 = native, 2 = imputed." %in% lines)
+    expect_true(any(grepl(
+        "^  imputed: any other genotype that COMPASS gives: no usable native call .*FILTER_MASK.*COMPASS had seen the read counts.*the tree changes\\.$",
+        lines
+    )))
+    expect_false(any(grepl("contradicted", lines, ignore.case = TRUE)))
     expect_true(any(grepl("same reads", lines, fixed = TRUE)))
     expect_identical(
         lines[length(lines)],
-        "  Inferred calls: 32 (native 65.6%, imputed 28.1%, contradicted 6.2%)."
+        "  Inferred calls: 32 (native 65.6%, imputed 34.4%)."
     )
 
     none <- compass_origin_object()

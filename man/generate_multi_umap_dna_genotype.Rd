@@ -19,8 +19,8 @@ generate_multi_umap_dna_genotype(
 \item{use_compass}{Logical. Show the genotypes that COMPASS inferred (the
 native calls when COMPASS has not been run, with a warning).}
 
-\item{show_origin}{Logical. Show the origin of the genotypes (native, imputed,
-contradicted) and the source of the genotypes in the caption. `FALSE` draws
+\item{show_origin}{Logical. Show the origin of the genotypes (native, imputed)
+and the source of the genotypes in the caption. `FALSE` draws
 the genotypes alone, as figures did before the origin was shown.}
 }
 \value{
@@ -29,8 +29,7 @@ A ggplot.
 \description{
 The colour is the genotype. With `show_origin`, the shape says where it comes
 from (a filled circle for a native call, an open circle for a genotype that
-COMPASS imputed, a triangle for a native call that COMPASS contradicted), and
-the caption gives the share of each origin.
+COMPASS imputed), and the caption gives the share of each origin.
 }
 \examples{
 \dontrun{

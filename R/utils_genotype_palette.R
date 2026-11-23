@@ -1,7 +1,7 @@
 # One palette and one set of labels for every figure that shows genotypes.
 #
 # The hue is the genotype; the lightness is the origin (native: the hue as it is,
-# imputed: lighter, contradicted: darker). The base colours are colour-blind safe
+# imputed: lighter). The base colours are colour-blind safe
 # (Okabe-Ito blue, orange and reddish purple, and a mid grey for the genotypes that
 # are missing). The distance between the keys, also under simulated protanopia,
 # deuteranopia and tritanopia, is checked in tests/testthat/test-genotype_palette.R.
@@ -14,7 +14,7 @@ genotype_levels <- c("WT", "HET", "HOM", "Missing/ADO")
 #' Labels of the origins of a genotype, in the order of the legends
 #'
 #' @noRd
-genotype_origin_labels <- c("native", "imputed", "contradicted")
+genotype_origin_labels <- c("native", "imputed")
 
 #' Genotype codes as labels
 #'
@@ -54,20 +54,18 @@ mix_colours <- function(colours, with, amount) {
 #'
 #' @param base Base colour of each genotype (see `genotype_base_palette()`).
 #' @param tint Share of white mixed into the colour of an imputed genotype.
-#' @param shade Share of black mixed into the colour of a contradicted genotype.
 #' @return Named character vector: the genotypes alone ("WT", "HET", "HOM",
 #'   "Missing/ADO", with their base colours, for figures that do not show the
-#'   origin) and the keys "WT | native", "WT | imputed", "WT | contradicted", "HET
-#'   | native"... for those that do.
+#'   origin) and the keys "WT | native", "WT | imputed", "HET | native"... for
+#'   those that do.
 #' @noRd
-genotype_origin_palette <- function(base = genotype_base_palette(), tint = 0.5, shade = 0.45) {
+genotype_origin_palette <- function(base = genotype_base_palette(), tint = 0.5) {
     genotypes <- c("WT", "HET", "HOM")
     by_origin <- unlist(lapply(genotypes, function(genotype) {
         stats::setNames(
             c(
                 base[[genotype]],
-                mix_colours(base[[genotype]], "white", tint),
-                mix_colours(base[[genotype]], "black", shade)
+                mix_colours(base[[genotype]], "white", tint)
             ),
             paste(genotype, genotype_origin_labels, sep = " | ")
         )
@@ -85,7 +83,11 @@ genotype_key_levels <- function(show_origin) {
         return(genotype_levels)
     }
     c(
-        paste(rep(c("WT", "HET", "HOM"), each = 3L), genotype_origin_labels, sep = " | "),
+        paste(
+            rep(c("WT", "HET", "HOM"), each = length(genotype_origin_labels)),
+            genotype_origin_labels,
+            sep = " | "
+        ),
         "Missing/ADO"
     )
 }
@@ -93,11 +95,11 @@ genotype_key_levels <- function(show_origin) {
 #' Key of each genotype x origin
 #'
 #' @param genotype Genotype labels (see `recode_genotype()`).
-#' @param origin Origin labels ("native", "imputed", "contradicted", anything else
-#'   when there is none), or `NULL` for a figure that does not show the origin.
+#' @param origin Origin labels ("native", "imputed", anything else when there is
+#'   none), or `NULL` for a figure that does not show the origin.
 #' @return A factor with the levels of `genotype_key_levels()`. A missing
 #'   genotype is "Missing/ADO" whatever its origin; a genotype whose origin is
-#'   not one of the three is `NA`.
+#'   not one of the two is `NA`.
 #' @noRd
 genotype_origin_key <- function(genotype, origin = NULL) {
     genotype <- as.character(genotype)
@@ -132,10 +134,9 @@ genotype_source_caption <- function(obj, use_compass = TRUE, cells = NULL, varia
     }
     n_variants <- sum(rowSums(origin != genotype_origin_levels[["not inferred"]]) > 0L)
     sprintf(
-        "Genotypes: COMPASS (native %d%%, imputed %d%%, contradicted %d%% of %d calls; %d variant%s)",
+        "Genotypes: COMPASS (native %d%%, imputed %d%% of %d calls; %d variant%s)",
         share("native"),
         share("imputed"),
-        share("contradicted"),
         calls,
         n_variants,
         if (n_variants == 1L) "" else "s"

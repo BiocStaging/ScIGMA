@@ -7,7 +7,7 @@ expected_keys <- function() {
     imputed <- origin_compass_imputed()[1:4, , drop = FALSE]
     origin <- expected_origin()
     genotype <- c("WT", "HET", "HOM")[imputed + 1L]
-    origin_label <- c("not inferred", "native", "imputed", "contradicted")[origin + 1L]
+    origin_label <- c("not inferred", "native", "imputed")[origin + 1L]
     keys <- matrix(paste(genotype, origin_label, sep = " | "), nrow = 4, dimnames = dimnames(imputed))
     t(keys) # cells x variants
 }
@@ -21,7 +21,7 @@ strip_names <- function(annotation) names(annotation@anno_list)
 test_that("the origin matrix is read as the percentage of native calls per cell and per variant", {
     origin <- matrix(
         c(
-            1, 1, 2, 3, # cell 1: 2 native of 4
+            1, 1, 2, 2, # cell 1: 2 native of 4
             0, 0, 0, 0, # cell 2: nothing inferred
             1, 1, 1, 1 # cell 3: all native
         ),
@@ -30,9 +30,8 @@ test_that("the origin matrix is read as the percentage of native calls per cell 
     )
     storage.mode(origin) <- "integer"
     expect_equal(origin_pct_native(origin), c(50, NA, 100))
-    expect_equal(origin_pct_contradicted(origin), c(25, NA, 0))
-    expect_equal(origin_pct_native(origin, margin = 2L), c(100, 100, 50, 50)) # column 3: imputed, native; column 4: contradicted, native
-    expect_equal(origin_pct_contradicted(origin, margin = 2L), c(0, 0, 0, 50))
+    expect_equal(origin_pct_native(origin, margin = 2L), c(100, 100, 50, 50)) # columns 3 and 4: imputed, native
+    expect_false(exists("origin_pct_contradicted", mode = "function"))
 })
 
 test_that("the drawn cells are the genotypes, or the genotypes with their origin", {
@@ -43,26 +42,29 @@ test_that("the drawn cells are the genotypes, or the genotypes with their origin
     expect_identical(unname(plain$col), unname(genotype_base_palette()[c("WT", "HET", "HOM")]))
     expect_identical(plain$legend$at, c("WT", "HET", "HOM"))
 
-    origin <- matrix(c(1L, 2L, 3L, 0L, 1L, 2L), nrow = 2, dimnames = dimnames(gt))
+    origin <- matrix(c(1L, 2L, 2L, 0L, 1L, 2L), nrow = 2, dimnames = dimnames(gt))
     with_origin <- heatmap_genotype_encoding(gt, origin, title = "T")
     expect_identical(
         with_origin$matrix,
         matrix(
-            c("WT | native", "HET | imputed", "HOM | contradicted", NA, "HET | native", "WT | imputed"),
+            c("WT | native", "HET | imputed", "HOM | imputed", NA, "HET | native", "WT | imputed"),
             nrow = 2,
             dimnames = dimnames(gt)
         )
     )
-    expect_length(with_origin$col, 9L)
+    expect_length(with_origin$col, 6L)
     expect_identical(names(with_origin$col), setdiff(genotype_key_levels(TRUE), "Missing/ADO"))
     expect_identical(with_origin$legend$at, names(with_origin$col))
-    expect_identical(with_origin$legend$labels[1:3], c("WT native", "WT imputed", "WT contradicted"))
+    expect_identical(with_origin$legend$labels[1:3], c("WT native", "WT imputed", "HET native"))
     expect_identical(with_origin$legend$title, "T")
     expect_identical(with_origin$legend$ncol, 3L)
 
     # No genotype, or a genotype with no origin: nothing is drawn
     gap <- heatmap_genotype_encoding(matrix(c(1L, 1L), nrow = 1), matrix(c(0L, 1L), nrow = 1))
     expect_identical(gap$matrix, matrix(c(NA, "HET | native"), nrow = 1))
+    # The code that objects saved before 0.99.7 used for "contradicted" is not one of the origins
+    unknown <- heatmap_genotype_encoding(matrix(2L, nrow = 1), matrix(3L, nrow = 1))
+    expect_identical(unknown$matrix, matrix(NA_character_, nrow = 1))
 })
 
 test_that("after COMPASS the heatmap draws the genotype x origin of each cell, aligned with its clone", {
@@ -78,7 +80,7 @@ test_that("after COMPASS the heatmap draws the genotype x origin of each cell, a
     expect_identical(colnames(drawn), origin_variant_ids()[1:4])
     # Every cell has the right key, whatever the order of the rows
     expect_identical(drawn, keys[rownames(drawn), colnames(drawn)])
-    expect_identical(drawn["c6", origin_variant_ids()[1]], "HET | contradicted") # native WT, tree HET
+    expect_identical(drawn["c6", origin_variant_ids()[1]], "HET | imputed") # native WT, tree HET
     expect_identical(drawn["c5", origin_variant_ids()[1]], "HET | imputed") # flagged by the filter mask
     expect_identical(drawn["c8", origin_variant_ids()[4]], "HOM | imputed")
 
@@ -90,15 +92,15 @@ test_that("after COMPASS the heatmap draws the genotype x origin of each cell, a
     # The clones that the figure returns are the ones of the cells it shows
     expect_setequal(names(result$clones), paste0("c", 1:8))
 
-    # Nine colours, the legend, the strips and the titles of the clones
+    # Six colours, the legend, the strips and the titles of the clones
     # ComplexHeatmap keeps the colours and the legend entries of the keys that occur
-    # (HOM | contradicted does not occur in the fixture), in the order of the palette
+    # (all of them in the fixture), in the order of the palette
     occurring <- intersect(names(genotype_origin_palette())[-(1:4)], unique(as.vector(drawn)))
-    expect_length(occurring, 8L)
+    expect_length(occurring, 6L)
     expect_setequal(names(ht@matrix_color_mapping@colors), occurring)
     expect_identical(ht@matrix_legend_param$at, occurring)
-    expect_identical(strip_names(ht@right_annotation), c("% native", "Contradicted"))
-    expect_identical(strip_names(ht@top_annotation), c("Native (%)", "Contradicted (%)"))
+    expect_identical(strip_names(ht@right_annotation), "% native")
+    expect_identical(strip_names(ht@top_annotation), "Native (%)")
     titles <- as.character(ht@row_title)
     expect_length(titles, 3L)
     expect_true(all(grepl("% native", titles)))

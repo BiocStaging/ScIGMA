@@ -41,7 +41,7 @@ genotype_provenance_tables <- function(obj) {
 
 #' A table of counts and percentages for the screen
 #'
-#' "Native" and the next two columns read "count (percentage)".
+#' "Native" and "Imputed" read "count (percentage)".
 #'
 #' @param table A data frame of `summarise_genotype_origin()`.
 #' @return A data frame of text, one row per row of `table`.
@@ -49,13 +49,12 @@ genotype_provenance_tables <- function(obj) {
 provenance_display_table <- function(table) {
     pair <- function(n, pct) ifelse(is.na(pct), as.character(n), sprintf("%d (%.0f%%)", n, pct))
     shown <- table[, setdiff(colnames(table), c(
-        "N_Calls", "N_Native", "N_Imputed", "N_Contradicted",
-        "Pct_Native", "Pct_Imputed", "Pct_Contradicted", "Variant_ID", "Pct_Cells_Fully_Native"
+        "N_Calls", "N_Native", "N_Imputed",
+        "Pct_Native", "Pct_Imputed", "Variant_ID", "Pct_Cells_Fully_Native"
     )), drop = FALSE]
     shown$Calls <- table$N_Calls
     shown$Native <- pair(table$N_Native, table$Pct_Native)
     shown$Imputed <- pair(table$N_Imputed, table$Pct_Imputed)
-    shown$Contradicted <- pair(table$N_Contradicted, table$Pct_Contradicted)
     if ("Pct_Cells_Fully_Native" %in% colnames(table)) {
         shown$Cells_Fully_Native <- sprintf("%.0f%%", table$Pct_Cells_Fully_Native)
     }
@@ -69,10 +68,7 @@ provenance_display_table <- function(table) {
 #'   the clone), the counts and the percentages.
 #' @noRd
 provenance_csv_table <- function(tables) {
-    counts <- c(
-        "N_Calls", "N_Native", "N_Imputed", "N_Contradicted",
-        "Pct_Native", "Pct_Imputed", "Pct_Contradicted"
-    )
+    counts <- c("N_Calls", "N_Native", "N_Imputed", "Pct_Native", "Pct_Imputed")
     block <- function(table, name, level) {
         if (is.null(table)) {
             return(NULL)

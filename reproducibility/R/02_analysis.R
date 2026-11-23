@@ -155,8 +155,8 @@ run_scigma_pipeline <- function(
 #' Write where the COMPASS genotypes come from
 #'
 #' After COMPASS every genotype is the one of the cell's node of the tree. The
-#' table counts, overall, per variant and per clone, the native, imputed and
-#' contradicted calls (see `?ScIGMA::summarise_genotype_origin`).
+#' table counts, overall, per variant and per clone, the native and imputed
+#' calls (see `?ScIGMA::summarise_genotype_origin`).
 #' @param ScIGMA_obj Processed ScIGMA object (after COMPASS).
 #' @param path Output file
 #' @return The path of the written file

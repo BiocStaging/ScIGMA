@@ -21,9 +21,9 @@ clone are left out) or `"clone_variant"`.}
 `"clone_variant"`. `NULL` uses `obj$dna.clones`.}
 }
 \value{
-A data frame with the counts `N_Calls`, `N_Native`, `N_Imputed`,
-  `N_Contradicted` and the percentages `Pct_Native`, `Pct_Imputed`,
-  `Pct_Contradicted`, preceded by the columns that identify the level
+A data frame with the counts `N_Calls`, `N_Native`, `N_Imputed` and
+  the percentages `Pct_Native`, `Pct_Imputed`, preceded by the columns that
+  identify the level
   (`Barcode`, `Variant_ID`, `Clone`, `N_Cells`). For `"clone"` it also gives
   `Pct_Cells_Fully_Native`, the percentage of the cells of the clone whose
   inferred genotypes are all native.
@@ -31,12 +31,12 @@ A data frame with the counts `N_Calls`, `N_Native`, `N_Imputed`,
 \description{
 After COMPASS every genotype is the one of the cell's node in the tree. Each
 (variant, cell) call is classed as `native` (a usable native call that COMPASS
-confirms), `imputed` (no usable native call: missing, removed by the quality
-filters or flagged by the Tapestri filter mask) or `contradicted` (a usable
-native call that COMPASS changes). Native calls and COMPASS use the same
-reads, so a contradicted call is a correction made by the tree, not an
-independent confirmation. The percentages are over the calls that COMPASS
-inferred (contradicted calls count as not native).
+confirms) or `imputed` (any other genotype that COMPASS gives: no usable
+native call, because it is missing, removed by the quality filters or flagged
+by the Tapestri filter mask, or a usable native call that the tree changes).
+Native calls and COMPASS use the same reads, so a native call that the tree
+changes is a correction, not an independent confirmation. The percentages are
+over the calls that COMPASS inferred.
 }
 \examples{
 \dontrun{
