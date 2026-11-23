@@ -69,3 +69,40 @@ scigma_run_step <- function(
         }
     )
 }
+
+#' Content of a waiter that reports the step of a workflow
+#'
+#' @description
+#' A spinner, "Step k of n: label" and a bar of the steps that are done (the step
+#' in progress is not counted: the bar is empty before the first step ends and
+#' full only when the last one has).
+#'
+#' @param step Integer. The step in progress (`0` before the first: the label
+#'   is then shown alone).
+#' @param n_steps Integer. Number of steps.
+#' @param label Character. What the step does.
+#'
+#' @return A `shiny::tagList` for `Waiter$new(html = )` or `Waiter$update(html = )`.
+#' @noRd
+step_progress_html <- function(step, n_steps, label) {
+    done <- max(step - 1L, 0L)
+    shiny::tagList(
+        waiter::spin_loaders(1, color = "black"),
+        shiny::div(
+            style = "margin-top: 1rem; color: black; text-align: center;",
+            shiny::p(
+                style = "margin-bottom: 0.25rem;",
+                if (step > 0L) {
+                    sprintf("Step %d of %d: %s", step, n_steps, label)
+                } else {
+                    label
+                }
+            ),
+            shiny::tags$progress(
+                value = done,
+                max = n_steps,
+                style = "width: 16rem;"
+            )
+        )
+    )
+}

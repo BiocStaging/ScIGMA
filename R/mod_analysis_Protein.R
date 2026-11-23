@@ -39,6 +39,9 @@ mod_analysis_Protein_server <- function(id, ScIGMA_data) {
         )
 
         is_filtered_flag <- shiny::reactiveVal(FALSE)
+        # Set by the normalization: the interface is rebuilt afterwards and shows the
+        # normalized abundances, so that the user sees what the run produced
+        open_abundance <- shiny::reactiveVal(FALSE)
 
         observeEvent(
             {
@@ -110,6 +113,17 @@ mod_analysis_Protein_server <- function(id, ScIGMA_data) {
                 curr_tab <- shiny::isolate(input$protein_tabs)
                 if (is.null(curr_tab)) {
                     curr_tab <- "tab_description"
+                }
+
+                # The panels that the user opened stay open when the interface is
+                # rebuilt; after a normalization the abundance panel is opened too
+                open_panels <- shiny::isolate(input$acc_ptn)
+                if (isTRUE(shiny::isolate(open_abundance()))) {
+                    open_panels <- union(open_panels, "Protein abundance")
+                    shiny::isolate(open_abundance(FALSE))
+                }
+                if (length(open_panels) == 0L) {
+                    open_panels <- FALSE
                 }
 
                 # The abundance panel keeps its view and its controls when the
@@ -187,7 +201,7 @@ mod_analysis_Protein_server <- function(id, ScIGMA_data) {
                         br(),
                         accordion(
                             id = ns("acc_ptn"),
-                            open = FALSE,
+                            open = open_panels,
                             accordion_panel(
                                 "Protein abundance",
                                 radioGroupButtons(
@@ -491,32 +505,50 @@ mod_analysis_Protein_server <- function(id, ScIGMA_data) {
         observeEvent(input$protein_preprocess_run, {
             req(ScIGMA_data$mae)
 
-            w <- Waiter$new(
-                html = spin_loaders(1, color = "black"),
-                color = "rgba(255, 255, 255, 0.5)"
-            )
-            w$show()
-
-            message("Preprocessing protein data ...")
-
-            safe_rownames <- sanitize_protein_markers(rownames(ScIGMA_data$mae[[
-                "proteins"
-            ]]))
-            rownames(ScIGMA_data$mae[["proteins"]]) <- safe_rownames
-
             prot_norm_method <- input$protein_preprocess_normMethod
             asinh_cofactor <- input$protein_preprocess_asinhCofactor
-
             req(prot_norm_method)
-            ScIGMA_data$seurat_object <- protein_run_pca(
-                ScIGMA_data,
-                norm_method = prot_norm_method,
-                asinh_cofactor = ifelse(
-                    is.null(asinh_cofactor),
-                    5,
-                    asinh_cofactor
-                )
+
+            w <- Waiter$new(
+                html = step_progress_html(0L, protein_pca_steps, "Starting"),
+                color = "rgba(255, 255, 255, 0.5)"
             )
+
+            # The waiter says which step runs; a failure is reported in a
+            # notification instead of ending the session
+            result <- scigma_run_step(w, "Protein normalization", {
+                message("Preprocessing protein data ...")
+                started <- Sys.time()
+
+                safe_rownames <- sanitize_protein_markers(rownames(ScIGMA_data$mae[[
+                    "proteins"
+                ]]))
+                rownames(ScIGMA_data$mae[["proteins"]]) <- safe_rownames
+
+                seurat <- protein_run_pca(
+                    ScIGMA_data,
+                    norm_method = prot_norm_method,
+                    asinh_cofactor = ifelse(
+                        is.null(asinh_cofactor),
+                        5,
+                        asinh_cofactor
+                    ),
+                    progress = function(step, n_steps, label) {
+                        w$update(html = step_progress_html(step, n_steps, label))
+                    }
+                )
+                list(
+                    seurat = seurat,
+                    seconds = as.numeric(difftime(
+                        Sys.time(),
+                        started,
+                        units = "secs"
+                    ))
+                )
+            })
+            req(!is.null(result))
+
+            ScIGMA_data$seurat_object <- result$seurat
 
             if (!is.null(ScIGMA_data$seurat_object@reductions$umap)) {
                 ScIGMA_data$seurat_object@reductions$umap <- NULL
@@ -542,10 +574,23 @@ mod_analysis_Protein_server <- function(id, ScIGMA_data) {
             r_state$current_view <- "root"
             r_state$temp_selection <- NULL
 
+            # What was done (the method actually applied, cells left out) and where
+            # to see it: the abundance panel is open in the rebuilt interface
+            run_summary <- protein_run_summary(
+                ScIGMA_data,
+                prot_norm_method,
+                result$seurat,
+                result$seconds
+            )
+            shiny::showNotification(
+                run_summary$text,
+                type = if (run_summary$fallback) "warning" else "message",
+                duration = if (run_summary$fallback) 15 else 8
+            )
+
+            open_abundance(TRUE)
             trigger("protein_normalized")
             trigger("umap_computed")
-
-            w$hide()
         })
 
         # Reset UMAP UI when normalization method changes

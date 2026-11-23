@@ -1026,3 +1026,51 @@ generate_protein_umap_clustering <- function(obj) {
         ggprism::theme_prism(base_size = 14, base_fontface = "bold")
     return(p)
 }
+
+#' Summary of a protein normalization, for the user
+#'
+#' @param obj The `ScIGMA_object` that `protein_run_pca()` normalized (the applied
+#'   method is read from its metadata).
+#' @param requested_method The method the user asked for ("DSB", "NSP", ...).
+#' @param seurat The Seurat object that `protein_run_pca()` returned.
+#' @param seconds Duration of the run.
+#'
+#' @return A list: `text` (one message) and `fallback` (`TRUE` when DSB was asked
+#'   for and CLR was applied because the file has no empty droplets).
+#' @noRd
+protein_run_summary <- function(obj, requested_method, seurat, seconds) {
+    applied <- S4Vectors::metadata(obj$mae)$protein_normalize_method
+    if (is.null(applied)) applied <- requested_method
+    normalized <- SummarizedExperiment::assay(obj$mae[["proteins"]], "normalized")
+
+    fallback <- identical(toupper(requested_method), "DSB") &&
+        grepl("^CLR", applied)
+    left_out_cells <- ncol(normalized) - ncol(seurat)
+    left_out_proteins <- nrow(normalized) - nrow(seurat)
+
+    text <- sprintf(
+        "Protein normalization done (%s): %d proteins x %s cells, %d principal components, %.1f s.",
+        applied,
+        nrow(seurat),
+        format(ncol(seurat), big.mark = ","),
+        ncol(Seurat::Embeddings(seurat, "pca")),
+        seconds
+    )
+    if (left_out_cells > 0L || left_out_proteins > 0L) {
+        text <- paste0(
+            text,
+            sprintf(
+                " Seurat left out %d cell(s) and %d protein(s) (detection thresholds).",
+                left_out_cells,
+                left_out_proteins
+            )
+        )
+    }
+    if (fallback) {
+        text <- paste0(
+            text,
+            " DSB needs empty droplets and this file has none: CLR was applied."
+        )
+    }
+    list(text = text, fallback = fallback)
+}
