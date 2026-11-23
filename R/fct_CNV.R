@@ -141,106 +141,77 @@ aggregate_matrix_by_mappingTable <- function(
     return(aggregated_matrix)
 }
 
-#' Filter CNV Matrix Based on Amplicon Read Depth and Completeness
+#' Filter the cells and the amplicons of the CNV matrix on their read depth
 #'
-#' This function filters a Copy Number Variation (CNV) matrix (`obj$amp.mtx`)
-#' based on two main criteria applied to an associated read depth matrix (`obj$dp.mtx`):
-#' 1. **Amplicon Completeness**: Filters cells where the proportion of amplicons
-#' with read depth greater than a threshold (`amp_readDepth`) is below a specified
-#' percentage (`amp_completeness`).
-#' 2. **Mean Cell Read Depth**: Filters rows (amplicons) from the resulting CNV
-#' matrix where the mean read depth across the selected cells is below a
-#' threshold (`amp_meanCellRead`).
+#' @description
+#' Two filters on the read counts of the amplicons of the panel
+#' (`obj$mae[["amplicons"]]`, amplicons x cells):
+#' 1. **Amplicon completeness** (cells): the completeness of a cell is the share
+#'    of all the amplicons of the panel that have more than `amp_readDepth` reads
+#'    in it (a missing count is not complete); the cell is kept when this share is
+#'    at least `amp_completeness` percent. It does not depend on the DNA variants
+#'    that were pre-selected or kept by the variant filter.
+#' 2. **Mean read depth** (amplicons): among the kept cells, the amplicons whose
+#'    mean read count is below `amp_meanCellRead` are removed.
 #'
-#' It requires an auxiliary function `aggregate_matrix_by_amplicon` to first
-#' aggregate the depth matrix by amplicon identifiers.
-#'
-#'   \itemize{
-#'     \item{\strong{amp.mtx}: A numeric matrix (CNV matrix) with amplicons as columns
-#'     and cells as rows (or vice-versa, but the current logic suggests amplicons as columns
-#'     for filtering by column name).}
-#'     \item{\strong{dp.mtx}: A numeric matrix (read depth matrix) with IDs
-#'     (variant positions) as columns and cells as rows.}
-#'     \item{\strong{dna_id_table}: A data frame or tibble used for mapping IDs
-#'     to amplicons, required by \code{aggregate_matrix_by_amplicon}.}
-#'   }
-#' @param amp_completeness A numeric value (0-100) representing the minimum
-#'   percentage of amplicons that must have a read depth greater than \code{amp_readDepth}
-#'   for a cell to be kept. Default is 80.
-#' @param amp_readDepth A numeric value representing the minimum read depth
-#'   required for an amplicon to be considered "complete" in a cell. Default is 10.
-#' @param amp_meanCellRead A numeric value representing the minimum mean read depth
-#'   required for an amplicon (across selected cells) to be kept in the final
-#'   CNV matrix. Default is 10.
-#' @param aggregate_matrix_by_amplicon A function that aggregates a numeric matrix
-#'   (like \code{obj$dp.mtx}) by a grouping column (like 'amplicon') using a
-#'   mapping table. This function is expected to take the following arguments:
-#'   \code{numeric_matrix}, \code{mapping_table}, \code{feature_column_name},
-#'   \code{group_column_name}.
+#' @param obj A `ScIGMA_object` with an `amplicons` experiment (`counts` assay).
+#' @param amp_completeness Numeric (0-100): minimum share (in percent) of the
+#'   amplicons of the panel that must have more than `amp_readDepth` reads for a
+#'   cell to be kept. Default is 80.
+#' @param amp_readDepth Numeric: reads that an amplicon must exceed to be
+#'   "complete" in a cell. Default is 10.
+#' @param amp_meanCellRead Numeric: minimum mean read count, across the kept
+#'   cells, for an amplicon to stay in the CNV matrix. Default is 10.
 #'
 #' @return A list containing:
 #'   \itemize{
-#'     \item{\strong{filtered_cnv_mtx}: The CNV matrix (\code{obj$amp.mtx})
-#'       filtered by both cell completeness and amplicon mean read depth.}
-#'     \item{\strong{cell_selection}: A character vector of the cell IDs that
-#'       passed the amplicon completeness filter.}
-#'     \item{\strong{amplicon_meanCellRead_summary}: A table summarizing the
-#'       number of amplicons that passed/failed the mean read depth filter.}
+#'     \item{\strong{filtered_cnv_mtx}: the read counts (amplicons x cells) of the
+#'       kept amplicons and cells.}
+#'     \item{\strong{cell_selection}: the cells that passed the completeness filter.}
+#'     \item{\strong{amplicon_selection}: the amplicons that passed the mean read
+#'       depth filter.}
+#'     \item{\strong{amplicon_meanCellRead_summary}: table of the amplicons that
+#'       passed or failed the mean read depth filter.}
 #'   }
+#'   When no cell passes, a warning is given and `filtered_cnv_mtx` is empty.
 #' @noRd
-#'
-#' @examples
-#' # The 'aggregate_matrix_by_amplicon' function is not defined here.
-#' # In a real package, you would ensure it is available or mock it for examples.
-#' \dontrun{
-#' # Assuming 'obj' is a list with 'amp.mtx', 'dp.mtx', 'dna_id_table' and
-#' # 'aggregate_matrix_by_amplicon' is a defined function.
-#' filtered_data <- filter_cnv_matrix_by_completeness(
-#'     obj = my_obj,
-#'     amp_completeness = 80,
-#'     amp_readDepth = 10,
-#'     amp_meanCellRead = 10,
-#'     aggregate_matrix_by_amplicon = my_aggregate_func
-#' )
-#' head(filtered_data$filtered_cnv_mtx)
-#' }
 filter_cnv_matrix_by_completeness <- function(
     obj,
     amp_completeness = 80,
     amp_readDepth = 10,
-    amp_meanCellRead = 10,
-    aggregate_fun = aggregate_matrix_by_mappingTable
+    amp_meanCellRead = 10
 ) {
+    single_number <- function(x) is.numeric(x) && length(x) == 1L && !is.na(x)
+    if (
+        !all(vapply(
+            list(amp_completeness, amp_readDepth, amp_meanCellRead),
+            single_number,
+            logical(1L)
+        ))
+    ) {
+        stop(
+            "The amplicon completeness, the minimum amplicon read depth and the ",
+            "minimum mean read depth must each be a single number.",
+            call. = FALSE
+        )
+    }
     amp_mtx <- SummarizedExperiment::assay(obj$mae[["amplicons"]], "counts")
-    dp_mtx <- SummarizedExperiment::assay(obj$mae[["dna_variants"]], "dp")
-    dna_id_table <- as.data.frame(SummarizedExperiment::rowData(obj$mae[[
-        "dna_variants"
-    ]]))
-
-    tmp_dp_mtx <- t(as.matrix(dp_mtx))
-
-    tmp_dp_mtx_aggregated <- aggregate_fun(
-        numeric_matrix = tmp_dp_mtx,
-        mapping_table = dna_id_table,
-        feature_column_name = dna_id,
-        group_column_name = amplicon
-    ) |>
-        as.matrix()
-
-    tmp_dp_mtx_aggregated <- tmp_dp_mtx_aggregated[,
-        colnames(tmp_dp_mtx_aggregated) != "NA",
-        drop = FALSE
-    ]
+    if (nrow(amp_mtx) == 0L) {
+        stop("The amplicon experiment has no amplicon.", call. = FALSE)
+    }
 
     ## --- Filter according to amplicon completeness (Cell-level filter) ---
-    cell_ampCompleteness_filter <- apply(
-        X = tmp_dp_mtx_aggregated,
-        MARGIN = 1,
-        FUN = function(x) sum(x > amp_readDepth) / length(x)
-    ) >=
-        (amp_completeness / 100)
+    # The amplicons of the whole panel are counted, not only those that carry a
+    # variant kept by the DNA filter: a few selected variants must not decide
+    # which cells the CNV analysis keeps. The share is compared without dividing.
+    amplicon_counts <- as.matrix(amp_mtx)
+    complete_amplicons <- colSums(
+        !is.na(amplicon_counts) & amplicon_counts > amp_readDepth
+    )
+    cell_ampCompleteness_filter <- complete_amplicons * 100 >=
+        amp_completeness * nrow(amplicon_counts)
 
-    cell_ampCompleteness_selected <- names(cell_ampCompleteness_filter)[
+    cell_ampCompleteness_selected <- colnames(amplicon_counts)[
         cell_ampCompleteness_filter
     ]
 

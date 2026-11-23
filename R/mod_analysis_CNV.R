@@ -339,7 +339,8 @@ mod_analysis_CNV_server <- function(id, ScIGMA_data) {
                 message("Filtering cnv ...")
                 shiny::req(ScIGMA_data$mae)
                 shiny::req(input$cnv_filter_button > 0)
-                if (isTRUE(input$cnv_use_compass_imputed)) {
+                use_compass <- isTRUE(input$cnv_use_compass_imputed)
+                if (use_compass) {
                     if (is.null(S4Vectors::metadata(ScIGMA_data$mae)$compass)) {
                         shiny::showNotification(
                             "COMPASS inference missing. Please run COMPASS first.",
@@ -353,35 +354,54 @@ mod_analysis_CNV_server <- function(id, ScIGMA_data) {
                         return()
                     }
                     req(ScIGMA_data$variants.filtered)
-
-                    ht_res <- generate_dna_variant_heatmap(
-                        obj = ScIGMA_data,
-                        selected_variants_df = ScIGMA_data$variants.filtered,
-                        heatmap_include_all_samples = FALSE,
-                        use_imputed = TRUE,
-                        show_origin = FALSE # only the clones are used here
-                    )
-                    active_clones <- ht_res$clones
                 } else {
                     req(ScIGMA_data$dna.clones)
-                    active_clones <- ScIGMA_data$dna.clones
                 }
 
-                # The cells whose clone rests on too few native genotype calls are left out
-                active_clones <- tryCatch(
-                    cnv_active_clones(
+                min_native_pct <- native_pct_value(input$cnv_min_native_pct)
+                cnv_ampCompleteness <- input$cnv_ampCompleteness
+                cnv_ampReadDepth <- input$cnv_ampReadDepth
+                cnv_meanCellReadDepth <- 10
+
+                # A failure is a notification, not the end of the session
+                w <- waiter::Waiter$new(
+                    html = waiter::spin_loaders(1, color = "black"),
+                    color = "rgba(255, 255, 255, 0.5)"
+                )
+                step <- scigma_run_step(w, "CNV filtering", {
+                    active_clones <- if (use_compass) {
+                        ht_res <- generate_dna_variant_heatmap(
+                            obj = ScIGMA_data,
+                            selected_variants_df = ScIGMA_data$variants.filtered,
+                            heatmap_include_all_samples = FALSE,
+                            use_imputed = TRUE,
+                            show_origin = FALSE # only the clones are used here
+                        )
+                        ht_res$clones
+                    } else {
+                        ScIGMA_data$dna.clones
+                    }
+
+                    # The cells whose clone rests on too few native genotype calls are left out
+                    active_clones <- cnv_active_clones(
                         ScIGMA_data,
                         active_clones,
-                        native_pct_value(input$cnv_min_native_pct)
-                    ),
-                    error = function(e) {
-                        shiny::showNotification(conditionMessage(e), type = "error")
-                        NULL
-                    }
-                )
-                if (is.null(active_clones)) {
-                    return()
-                }
+                        min_native_pct
+                    )
+
+                    list(
+                        active_clones = active_clones,
+                        filtered_data = filter_cnv_matrix_by_completeness(
+                            ScIGMA_data,
+                            amp_completeness = cnv_ampCompleteness,
+                            amp_readDepth = cnv_ampReadDepth,
+                            amp_meanCellRead = cnv_meanCellReadDepth
+                        )
+                    )
+                })
+                req(!is.null(step))
+
+                active_clones <- step$active_clones
                 if (!is.null(attr(active_clones, "native_filter"))) {
                     shiny::showNotification(
                         sprintf(
@@ -393,21 +413,9 @@ mod_analysis_CNV_server <- function(id, ScIGMA_data) {
                     )
                 }
 
+                # Both are set together, once the filter has worked
                 ScIGMA_data$cnv.active.clones <- active_clones
-
-                # Store values
-                cnv_ampCompleteness <- input$cnv_ampCompleteness
-                cnv_ampReadDepth <- input$cnv_ampReadDepth
-                cnv_meanCellReadDepth <- 10
-
-                filtered_data <- filter_cnv_matrix_by_completeness(
-                    ScIGMA_data,
-                    amp_completeness = cnv_ampCompleteness,
-                    amp_readDepth = cnv_ampReadDepth,
-                    amp_meanCellRead = cnv_meanCellReadDepth
-                )
-
-                ScIGMA_data$cnv_dp_filtered <- filtered_data
+                ScIGMA_data$cnv_dp_filtered <- step$filtered_data
                 ScIGMA_data$is_cnv_filtered <- TRUE
                 trigger("CNV_filtered")
 

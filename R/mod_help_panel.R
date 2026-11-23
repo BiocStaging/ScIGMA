@@ -206,6 +206,9 @@ mod_help_panel_ui <- function(id) {
                 from amplicon sequencing read-depth distributions.
 
                 * **Amplicon Filtering:** Establishes read-depth quality controls per amplicon to filter out noisy probes.
+                * **Amplicon completeness (%):** a cell is kept when at least this share of *all the amplicons of the panel*
+                has more than *Minimum amplicon read depth* reads in it. The variants kept by the DNA filter do not enter
+                this measure; the amplicons whose mean read count over the kept cells is below 10 are then removed.
                 * **Multi-Scale Inferences:** Generates polished single-cell copy number alterations figures grouped by:
                     * **Target Genes:** To detect focal amplifications or micro-deletions.
                 * **Chromosomes:** To visualize large-scale aneuploidies, trisomies, or monosomies.
