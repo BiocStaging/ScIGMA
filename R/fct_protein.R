@@ -392,24 +392,6 @@ protein_heatmap_legend_ticks <- function(limit) {
     c(-rev(ticks[-1L]), ticks)
 }
 
-#' Colours of the clones of the protein heatmap
-#'
-#' The palette of the object wins; the clones that it does not cover get the
-#' default clone palette, and the unassigned cells a grey.
-#'
-#' @param obj A `ScIGMA_object` (R6).
-#' @param clone_levels Character vector of the clones shown.
-#' @return A named character vector, one colour per clone.
-#' @noRd
-protein_heatmap_clone_colors <- function(obj, clone_levels) {
-    colors <- generate_clone_palette(clone_levels)[clone_levels]
-    names(colors) <- clone_levels
-    colors[clone_levels == "unassigned"] <- "#bdbdbd"
-    known <- intersect(clone_levels, names(obj$dna_clone_colors))
-    colors[known] <- obj$dna_clone_colors[known]
-    colors
-}
-
 #' Generate a heatmap of the z-scored protein abundance per DNA clone
 #'
 #' @description
@@ -550,7 +532,7 @@ generate_protein_heatmap <- function(
         factor(clone_of_cell[shown_cells], levels = clone_levels)
     )
     n_cells <- lengths(cells_by_clone)
-    colors <- protein_heatmap_clone_colors(obj, clone_levels)
+    colors <- clone_colors_of(obj, clone_levels)
 
     # The share of native genotype calls behind each clone and each cell
     support <- NULL

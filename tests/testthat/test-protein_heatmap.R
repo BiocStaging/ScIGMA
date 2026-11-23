@@ -247,11 +247,11 @@ test_that("the legend has no tick beyond the colour scale", {
 
 test_that("the clone colours come from the object, with a default for the others", {
     obj <- protein_heatmap_object()
-    colors <- protein_heatmap_clone_colors(obj, c("clone_02", "clone_01", "unassigned"))
+    colors <- clone_colors_of(obj, c("clone_02", "clone_01", "unassigned"))
     expect_identical(colors, c(clone_02 = "#112233", clone_01 = "#445566", unassigned = "#aaaaaa"))
 
     obj$dna_clone_colors <- NULL
-    default <- protein_heatmap_clone_colors(obj, c("clone_02", "clone_09", "unassigned"))
+    default <- clone_colors_of(obj, c("clone_02", "clone_09", "unassigned"))
     expect_identical(names(default), c("clone_02", "clone_09", "unassigned"))
     expect_true(all(grepl("^#[0-9A-Fa-f]{6,8}$", default)))
     expect_identical(default[["unassigned"]], "#bdbdbd")

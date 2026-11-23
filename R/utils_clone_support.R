@@ -87,6 +87,28 @@ clone_source_caption <- function(obj, use_compass = TRUE, cells = NULL) {
     )
 }
 
+#' Colours of the clones of an object, for any figure
+#'
+#' The palette of the object (`obj$dna_clone_colors`, one colour per clone, kept
+#' when a clone is renamed) wins; a clone that it does not cover gets the colour of
+#' the default clone palette, and the unassigned cells a grey. The figures of the
+#' DNA clones (multi-omics, protein, CNV) take their colours from here or from the
+#' palette of the object, so that a clone has the same colour in all of them.
+#'
+#' @param obj A `ScIGMA_object` (R6).
+#' @param clone_levels Character vector of the clones shown.
+#' @return A named character vector, one colour per clone.
+#' @noRd
+clone_colors_of <- function(obj, clone_levels) {
+    clone_levels <- as.character(clone_levels)
+    colors <- generate_clone_palette(clone_levels)[clone_levels]
+    names(colors) <- clone_levels
+    colors[clone_levels == "unassigned"] <- "#bdbdbd"
+    known <- intersect(clone_levels, names(obj$dna_clone_colors))
+    colors[known] <- obj$dna_clone_colors[known]
+    colors
+}
+
 #' Rename the clones of a factor by their labels
 #'
 #' @param clones Factor (or character vector) of clones.

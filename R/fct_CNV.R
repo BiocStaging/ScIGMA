@@ -572,10 +572,8 @@ plot_cnv_heatmap <- function(obj, ploidy_data, display_gene = FALSE, clone_label
         colors = c("black", "#4575B4", "#F0F0F0", "#D73027", "#67001F")
     )
 
-    group_colors <- setNames(
-        viridis::viridis(nrow(mat_data)),
-        nm = rownames(mat_data)
-    )
+    # The colour of a clone is the one it has in the other figures of the clones
+    group_colors <- clone_colors_of(obj, rownames(mat_data))
 
     left_ann <- ComplexHeatmap::rowAnnotation(
         df = data.frame(Group = rownames(mat_data)),
