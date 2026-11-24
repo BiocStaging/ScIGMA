@@ -140,7 +140,6 @@ mod_analysis_Protein_server <- function(id, ScIGMA_data) {
                         cluster_clones = "cluster_clones",
                         unassigned = "unassigned",
                         show_origin = "show_origin",
-                        min_native_pct = "min_native_pct",
                         clip = "clip",
                         max_cells = "max_cells"
                     ),
@@ -230,8 +229,7 @@ mod_analysis_Protein_server <- function(id, ScIGMA_data) {
                                     ),
                                     mod_protein_heatmap_ui(
                                         ns("abundance_heatmap"),
-                                        current = heatmap_state,
-                                        compass = has_compass(ScIGMA_data)
+                                        current = heatmap_state
                                     )
                                 )
                             ),

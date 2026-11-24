@@ -435,15 +435,10 @@ protein_heatmap_legend_ticks <- function(limit) {
 #'   recorded in `obj$seed_log` when a subsampling happens. The random state of
 #'   the session is left untouched.
 #' @param show_origin Logical. After COMPASS the clones come from the genotypes
-#'   that it inferred: give, in the title of each clone, the share of the genotype
-#'   calls of its cells that are native, and add a strip of the share of native
-#'   calls of each cell (mode `"cells"`) or of each clone (mode `"clones"`).
-#'   `FALSE` draws the clones alone.
-#' @param min_native_pct Numeric, 0 to 100. Cells whose share of native genotype
-#'   calls is below it are left out of the heatmap (the title of the legend says
-#'   how many); 0 keeps every cell. The z-scores are still computed over all the
-#'   cells, and the size and native share of each clone are those of the cells
-#'   that stay.
+#'   that it inferred: add a strip of the share of native genotype calls of each
+#'   cell (mode `"cells"`) or of each clone (mode `"clones"`). `FALSE` draws the
+#'   clones alone. The clones are named by their name and, in mode `"cells"`,
+#'   their number of cells, never by a share of native calls.
 #'
 #' @return A `ComplexHeatmap::Heatmap`; draw it with `ComplexHeatmap::draw()`.
 #' @examples
@@ -463,8 +458,7 @@ generate_protein_heatmap <- function(
     max_cells_per_clone = 2000,
     clip = 3,
     seed = NULL,
-    show_origin = TRUE,
-    min_native_pct = 0
+    show_origin = TRUE
 ) {
     mode <- match.arg(mode)
     if (is.null(obj$dna.clones)) {
@@ -491,28 +485,10 @@ generate_protein_heatmap <- function(
         stop("The protein matrix has no cell barcodes.", call. = FALSE)
     }
 
-    # The cells whose genotypes are too little native are left out
-    restriction <- restrict_clones_by_native_support(
-        obj, obj$dna.clones, use_compass = TRUE, min_native_pct, "remove"
-    )
-    if (!is.null(native_support_message(restriction))) {
-        stop(native_support_message(restriction), call. = FALSE)
-    }
-    legend_title <- paste(
-        c(
-            "z-score",
-            if (restriction$active) {
-                c(
-                    sprintf("Cells below %s%% native:", format(restriction$min_native_pct, trim = TRUE)),
-                    sprintf("left out (n = %d)", length(restriction$below))
-                )
-            }
-        ),
-        collapse = "\n"
-    )
+    legend_title <- "z-score"
 
     # Link the cells to their clone by barcode and order the clones by size
-    clone_of_cell <- as.character(restriction$kept[colnames(zscores)])
+    clone_of_cell <- as.character(obj$dna.clones[colnames(zscores)])
     omitted <- c(exclude, if (!isTRUE(include_unassigned)) "unassigned")
     shown_cells <- which(!is.na(clone_of_cell) & !clone_of_cell %in% omitted)
     if (length(shown_cells) == 0L) {
@@ -538,17 +514,10 @@ generate_protein_heatmap <- function(
     support <- NULL
     if (isTRUE(show_origin) && has_compass(obj)) {
         support <- list(
-            clone = summarise_genotype_origin(obj, by = "clone", clones = restriction$kept),
+            clone = summarise_genotype_origin(obj, by = "clone", clones = obj$dna.clones),
             cell = summarise_genotype_origin(obj, by = "cell")
         )
     }
-    native_share_text <- vapply(clone_levels, function(level) {
-        row <- support$clone[support$clone$Clone == level, , drop = FALSE]
-        if (is.null(support) || nrow(row) != 1L || is.na(row$Pct_Native)) {
-            return("")
-        }
-        sprintf("; %.0f%% native", row$Pct_Native)
-    }, character(1))
     native_ramp <- circlize::colorRamp2(c(0, 100), c("#F7F7F7", "#252525"))
     palette <- function(limit) {
         circlize::colorRamp2(
@@ -578,10 +547,9 @@ generate_protein_heatmap <- function(
         }
         groups <- factor(rep(clone_levels, shown), levels = clone_levels)
         titles <- sprintf(
-            "%s\nn = %s%s",
+            "%s\nn = %s",
             clone_levels,
-            ifelse(shown < n_cells, paste0(shown, " of ", n_cells), n_cells),
-            native_share_text
+            ifelse(shown < n_cells, paste0(shown, " of ", n_cells), n_cells)
         )
         annotations <- list(Clone = as.character(groups))
         if (!is.null(support)) {

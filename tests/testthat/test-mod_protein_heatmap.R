@@ -233,7 +233,7 @@ test_that("the protein tab offers the heatmap next to the ridge plot and keeps t
     ), warning = muffle_plotly_events)
 })
 
-test_that("after COMPASS the heatmap gives the native share of each clone, and the checkbox removes it", {
+test_that("after COMPASS the heatmap gives the native share of each clone as a strip, and the checkbox removes it", {
     obj <- origin_module_object()
     shiny::testServer(
         mod_protein_heatmap_server,
@@ -242,7 +242,8 @@ test_that("after COMPASS the heatmap gives the native share of each clone, and t
             do.call(gargoyle::init, as.list(heatmap_flags))
             session$flushReact()
             expect_match(as.character(output$message$html), "COMPASS clones")
-            expect_match(as.character(heatmap_object()@column_title[1]), "75% native", fixed = TRUE)
+            # The title is the name and the size of the clone; the share is the strip
+            expect_identical(as.character(heatmap_object()@column_title[1]), "clone_01\nn = 3")
             expect_true("Native (%)" %in% names(heatmap_object()@top_annotation@anno_list))
 
             session$setInputs(show_origin = FALSE)

@@ -87,7 +87,7 @@ mod_analysis_CNV_server <- function(id, ScIGMA_data) {
                                     ),
                                     checkboxInput(
                                         ns("cnv_show_origin"),
-                                        "Show the native share of each clone",
+                                        "Show the native share of the clone in the line plot title",
                                         TRUE
                                     ),
                                     native_support_ui(
@@ -537,8 +537,7 @@ mod_analysis_CNV_server <- function(id, ScIGMA_data) {
                         generate_cnv_heatmap_filtered(
                             obj = ScIGMA_data,
                             features = cnv_xAxis,
-                            projection_type = input$cnv_xAxis_projection,
-                            show_origin = !isFALSE(input$cnv_show_origin)
+                            projection_type = input$cnv_xAxis_projection
                         ),
                         error = function(e) {
                             shiny::showNotification(

@@ -82,12 +82,13 @@ test_that("the protein biplot names the clones with their native share", {
     expect_false(grepl("Clones: COMPASS", plain$x$layout$title$text, fixed = TRUE))
 })
 
-test_that("the protein heatmap gives the native share of each clone and cell", {
+test_that("the protein heatmap names the clones and gives the native share of each clone and cell as a strip", {
     obj <- origin_module_object()
     ht <- generate_protein_heatmap(obj, mode = "cells")
+    # The titles are the name and the size of the clone, never a share of native calls
     expect_identical(
         as.character(ht@column_title),
-        c("clone_01\nn = 3; 75% native", "clone_02\nn = 3; 67% native", "clone_03\nn = 2; 50% native")
+        c("clone_01\nn = 3", "clone_02\nn = 3", "clone_03\nn = 2")
     )
     expect_identical(names(ht@top_annotation@anno_list), c("Clone", "Native (%)"))
     clones <- generate_protein_heatmap(obj, mode = "clones")
@@ -107,10 +108,11 @@ test_that("the protein heatmap gives the native share of each clone and cell", {
     expect_no_error(ComplexHeatmap::draw(clones))
 })
 
-test_that("the CNV heatmap and lineplot name the clones with their native share", {
+test_that("the CNV heatmap names the clones only, and the lineplot gives their native share", {
     obj <- origin_module_object(with_cnv = TRUE)
     ht <- generate_cnv_heatmap_filtered(obj)
-    expect_identical(as.character(ht@row_title), c(label_01, label_02, label_03))
+    expect_identical(as.character(ht@row_title), c("clone_01", "clone_02", "clone_03"))
+    # show_origin no longer concerns the heatmap
     plain <- generate_cnv_heatmap_filtered(obj, show_origin = FALSE)
     expect_identical(as.character(plain@row_title), c("clone_01", "clone_02", "clone_03"))
 
@@ -302,41 +304,25 @@ test_that("the barplots of the clones leave out the cells below the threshold in
     )
 })
 
-test_that("the protein heatmap leaves out the cells below the threshold and says so in its legend", {
+test_that("the protein heatmap has no threshold of native support: it shows every cell of the clones", {
     obj <- origin_module_object()
-    # origin_module_object: the proteins of c1-c8; clones as above. At 50%, c6 and c8 are left out
-    ht <- generate_protein_heatmap(obj, mode = "cells", min_native_pct = 50)
-    expect_identical(sort(colnames(ht@matrix)), paste0("c", c(1:5, 7)))
-    expect_identical(
-        as.character(ht@column_title),
-        c("clone_01\nn = 3; 75% native", "clone_02\nn = 2; 88% native", "clone_03\nn = 1; 100% native")
-    )
-    expect_identical(ht@matrix_legend_param$title, "z-score\nCells below 50% native:\nleft out (n = 2)")
+    expect_false("min_native_pct" %in% names(formals(generate_protein_heatmap)))
+    expect_error(generate_protein_heatmap(obj, mode = "cells", min_native_pct = 50), "unused argument")
+
+    ht <- generate_protein_heatmap(obj, mode = "cells")
+    expect_identical(sort(colnames(ht@matrix)), paste0("c", 1:8))
+    expect_identical(ht@matrix_legend_param$title, "z-score")
     expect_identical(ht@name, "z-score")
+    # The strip gives the native share of each cell, c1 to c8: 100, 50, 75, 100, 75, 25, 100, 0
     expect_identical(
         ht@top_annotation@anno_list[["Native (%)"]]@fun@var_env$value,
-        c(100, 50, 75, 100, 75, 100)[match(colnames(ht@matrix), paste0("c", c(1, 2, 3, 4, 5, 7)))]
+        c(100, 50, 75, 100, 75, 25, 100, 0)[match(colnames(ht@matrix), paste0("c", 1:8))]
     )
-
-    clones <- generate_protein_heatmap(obj, mode = "clones", min_native_pct = 50)
-    expect_identical(colnames(clones@matrix), c("clone_01", "clone_02", "clone_03"))
+    clones <- generate_protein_heatmap(obj, mode = "clones")
     expect_identical(
         clones@top_annotation@anno_list[["Native (%)"]]@fun@var_env$value[match(c("clone_01", "clone_02", "clone_03"), colnames(clones@matrix))],
-        c(75, 87.5, 100)
+        c(75, 100 * 8 / 12, 50)
     )
-
-    # The z-scores are those of the cells that stay in the full heatmap: the threshold only chooses cells
-    full <- generate_protein_heatmap(obj, mode = "cells", cluster_within_clones = FALSE, cluster_proteins = FALSE)
-    restricted <- generate_protein_heatmap(
-        obj, mode = "cells", cluster_within_clones = FALSE, cluster_proteins = FALSE, min_native_pct = 50
-    )
-    expect_equal(restricted@matrix, full@matrix[, colnames(restricted@matrix)])
-
-    plain <- generate_protein_heatmap(obj, mode = "cells", show_origin = FALSE, min_native_pct = 50)
-    expect_identical(as.character(plain@column_title), c("clone_01\nn = 3", "clone_02\nn = 2", "clone_03\nn = 1"))
-    expect_identical(plain@matrix_legend_param$title, "z-score\nCells below 50% native:\nleft out (n = 2)")
-    expect_identical(generate_protein_heatmap(obj, mode = "cells")@matrix_legend_param$title, "z-score")
-    expect_error(generate_protein_heatmap(obj, min_native_pct = 101), "No cell has at least 101%")
     grDevices::pdf(NULL)
     withr::defer(grDevices::dev.off())
     expect_no_error(ComplexHeatmap::draw(ht))
@@ -388,8 +374,9 @@ test_that("the CNV heatmap and lineplot say how many cells the CNV analysis left
         paste(c("Ploidy", strwrap(cnv_native_note(obj), width = 26)), collapse = "\n")
     )
     expect_identical(ht@name, "Ploidy")
-    # The clones are counted without the cells left out: clone_02 is c4 and c5
-    expect_identical(as.character(ht@row_title), c(label_01, label_02_kept, label_03_kept))
+    # The heatmap names the clones only; the line plot counts them without the cells left out
+    # (clone_02 is c4 and c5)
+    expect_identical(as.character(ht@row_title), c("clone_01", "clone_02", "clone_03"))
     expect_no_error(ComplexHeatmap::draw(ht))
 
     line <- plotly::plotly_build(generate_cnv_lineplot_filtered(obj, clone = "clone_02", projection_type = "Position"))
@@ -437,7 +424,7 @@ test_that("the CNV tab offers the minimum of native support once COMPASS has run
     )
 })
 
-test_that("the protein tab offers the minimum of native support for the biplot and the heatmap", {
+test_that("the protein tab offers the minimum of native support for the biplot, not for the heatmap", {
     obj <- origin_module_object()
     S4Vectors::metadata(obj$mae)$variant_filter <- "filtered"
     protein_flags <- c(
@@ -454,7 +441,8 @@ test_that("the protein tab offers the minimum of native support for the biplot a
                 html <- as.character(output$protein_main_ui$html)
                 expect_match(html, "biplot_min_native_pct", fixed = TRUE)
                 expect_match(html, "biplot_below_native", fixed = TRUE)
-                expect_match(html, "abundance_heatmap-min_native_pct", fixed = TRUE)
+                expect_match(html, "abundance_heatmap-show_origin", fixed = TRUE)
+                expect_false(grepl("abundance_heatmap-min_native_pct", html, fixed = TRUE))
 
                 session$setInputs(
                     xvar = "P1", yvar = "P2", logx = FALSE, logy = FALSE,
@@ -482,7 +470,7 @@ test_that("the protein tab offers the minimum of native support for the biplot a
         }
     )
 
-    # The heatmap module reads the slider
+    # The heatmap module shows every cell, whatever the minimum of the biplot
     shiny::testServer(
         mod_protein_heatmap_server,
         args = list(ScIGMA_data = origin_module_object()),
@@ -493,15 +481,9 @@ test_that("the protein tab offers the minimum of native support for the biplot a
             )))
             session$flushReact()
             expect_identical(ncol(heatmap_object()@matrix), 8L)
-            session$setInputs(min_native_pct = 50)
-            expect_identical(sort(colnames(heatmap_object()@matrix)), paste0("c", c(1:5, 7)))
-            session$setInputs(min_native_pct = 100)
-            expect_identical(sort(colnames(heatmap_object()@matrix)), c("c1", "c4", "c7"))
-            session$setInputs(min_native_pct = NULL)
+            session$setInputs(min_native_pct = 50) # no such control any more: ignored
             expect_identical(ncol(heatmap_object()@matrix), 8L)
         }
     )
-    ui <- as.character(mod_protein_heatmap_ui("h", compass = TRUE))
-    expect_match(ui, "h-min_native_pct", fixed = TRUE)
     expect_false(grepl("min_native_pct", as.character(mod_protein_heatmap_ui("h")), fixed = TRUE))
 })

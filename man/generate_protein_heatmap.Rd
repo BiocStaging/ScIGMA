@@ -15,8 +15,7 @@ generate_protein_heatmap(
   max_cells_per_clone = 2000,
   clip = 3,
   seed = NULL,
-  show_origin = TRUE,
-  min_native_pct = 0
+  show_origin = TRUE
 )
 }
 \arguments{
@@ -50,16 +49,10 @@ recorded in `obj$seed_log` when a subsampling happens. The random state of
 the session is left untouched.}
 
 \item{show_origin}{Logical. After COMPASS the clones come from the genotypes
-that it inferred: give, in the title of each clone, the share of the genotype
-calls of its cells that are native, and add a strip of the share of native
-calls of each cell (mode `"cells"`) or of each clone (mode `"clones"`).
-`FALSE` draws the clones alone.}
-
-\item{min_native_pct}{Numeric, 0 to 100. Cells whose share of native genotype
-calls is below it are left out of the heatmap (the title of the legend says
-how many); 0 keeps every cell. The z-scores are still computed over all the
-cells, and the size and native share of each clone are those of the cells
-that stay.}
+that it inferred: add a strip of the share of native genotype calls of each
+cell (mode `"cells"`) or of each clone (mode `"clones"`). `FALSE` draws the
+clones alone. The clones are named by their name and, in mode `"cells"`,
+their number of cells, never by a share of native calls.}
 }
 \value{
 A `ComplexHeatmap::Heatmap`; draw it with `ComplexHeatmap::draw()`.
