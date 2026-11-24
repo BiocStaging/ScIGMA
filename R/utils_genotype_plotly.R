@@ -120,7 +120,7 @@ genotype_umap_plotly <- function(plot_df, caption = NULL) {
                 "not inferred" = "x"
             )
         },
-        marker = list(size = 5, opacity = 0.8),
+        marker = list(size = umap_point_size(5), opacity = 0.8),
         text = ~Hover,
         hoverinfo = "text"
     )

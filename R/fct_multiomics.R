@@ -272,7 +272,7 @@ generate_multi_umap_dna_clones <- function(
         umap_df,
         ggplot2::aes(x = umap_1, y = umap_2, color = dna_clones)
     ) +
-        ggplot2::geom_point(size = 1.5, alpha = 0.8) +
+        ggplot2::geom_point(size = umap_point_size(1.5), alpha = 0.8) +
         ggplot2::xlab("UMAP 1") +
         ggplot2::ylab("UMAP 2") +
         ggprism::theme_prism(base_size = 14, base_fontface = "bold")
@@ -375,13 +375,13 @@ generate_multi_umap_dna_genotype <- function(
         ggplot2::scale_color_manual(values = genotype_base_palette())
     if (with_origin) {
         p <- p +
-            ggplot2::geom_point(ggplot2::aes(shape = Origin), size = 1.5, alpha = 0.8) +
+            ggplot2::geom_point(ggplot2::aes(shape = Origin), size = umap_point_size(1.5), alpha = 0.8) +
             ggplot2::scale_shape_manual(
                 values = c(native = 16, imputed = 1, "not inferred" = 4),
                 breaks = genotype_origin_labels
             )
     } else {
-        p <- p + ggplot2::geom_point(size = 1.5, alpha = 0.8)
+        p <- p + ggplot2::geom_point(size = umap_point_size(1.5), alpha = 0.8)
     }
     if (isTRUE(show_origin)) {
         p <- p +

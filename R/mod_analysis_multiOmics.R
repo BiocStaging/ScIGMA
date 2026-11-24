@@ -417,7 +417,7 @@ mod_analysis_multiomics_server <- function(id, ScIGMA_data) {
                     unique(ptnUmap_dna_df$dna_clones),
                     if (any(greyed)) grey_label
                 ),
-                marker = list(size = 5, opacity = 0.8),
+                marker = list(size = umap_point_size(5), opacity = 0.8),
                 text = ~ paste("<b>DNA clones</b>:", dna_clones),
                 hoverinfo = "text"
             ) %>%

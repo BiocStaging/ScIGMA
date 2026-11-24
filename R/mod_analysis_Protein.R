@@ -1296,7 +1296,7 @@ mod_analysis_Protein_server <- function(id, ScIGMA_data) {
 
                 ScIGMA_data$umaps$umap_protein_general <- umap_cluster |>
                     ggplot(aes(x = umap_1, y = umap_2)) +
-                    geom_point(size = 1.5, color = "#2c3e50", alpha = 0.8) +
+                    geom_point(size = umap_point_size(1.5), color = "#2c3e50", alpha = 0.8) +
                     xlab("UMAP 1") +
                     ylab("UMAP 2") +
                     ggprism::theme_prism(base_size = 14, base_fontface = "bold")
@@ -1312,7 +1312,7 @@ mod_analysis_Protein_server <- function(id, ScIGMA_data) {
                         text = ~hover_info,
                         hoverinfo = "text",
                         marker = list(
-                            size = 5,
+                            size = umap_point_size(5),
                             opacity = 0.8,
                             color = "#2c3e50"
                         )
@@ -1392,7 +1392,7 @@ mod_analysis_Protein_server <- function(id, ScIGMA_data) {
                         mode = "markers",
                         color = ~cluster,
                         colors = pal,
-                        marker = list(size = 5, opacity = 0.8)
+                        marker = list(size = umap_point_size(5), opacity = 0.8)
                     ) %>%
                         layout(
                             plot_bgcolor = "white",
@@ -1631,7 +1631,7 @@ mod_analysis_Protein_server <- function(id, ScIGMA_data) {
                 colors = color_map,
                 type = "scattergl",
                 mode = "markers",
-                marker = list(size = 5, opacity = 0.8),
+                marker = list(size = umap_point_size(5), opacity = 0.8),
                 text = ~ paste("<b>Gate:</b>", Clone),
                 hoverinfo = "text"
             ) %>%
@@ -1684,7 +1684,7 @@ mod_analysis_Protein_server <- function(id, ScIGMA_data) {
                             y = umap_2,
                             color = ptn_expression
                         )) +
-                        geom_point(size = 1.2, alpha = 0.9) +
+                        geom_point(size = umap_point_size(1.2), alpha = 0.9) +
                         facet_wrap(~marker) +
                         scale_color_viridis_c("inferno", name = "z-score") +
                         xlab("UMAP 1") +

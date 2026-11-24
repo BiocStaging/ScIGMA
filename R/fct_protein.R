@@ -894,7 +894,7 @@ generate_protein_umap <- function(obj) {
     }
     umap_df <- as.data.frame(obj$seurat_object@reductions$umap@cell.embeddings)
     p <- ggplot2::ggplot(umap_df, ggplot2::aes(x = umap_1, y = umap_2)) +
-        ggplot2::geom_point(size = 1.5, color = "#2c3e50", alpha = 0.8) +
+        ggplot2::geom_point(size = umap_point_size(1.5), color = "#2c3e50", alpha = 0.8) +
         ggplot2::xlab("UMAP 1") +
         ggplot2::ylab("UMAP 2") +
         ggprism::theme_prism(base_size = 14, base_fontface = "bold")
@@ -942,7 +942,7 @@ generate_protein_umap_markers <- function(obj, markers, clip = 3) {
     umap_df <- tidyr::pivot_longer(umap_df, cols = tidyr::all_of(markers), values_to = "ptn_expression", names_to = "marker")
 
     p <- ggplot2::ggplot(umap_df, ggplot2::aes(x = umap_1, y = umap_2, color = ptn_expression)) +
-        ggplot2::geom_point(size = 1.2, alpha = 0.9) +
+        ggplot2::geom_point(size = umap_point_size(1.2), alpha = 0.9) +
         ggplot2::facet_wrap(~marker) +
         ggplot2::scale_color_viridis_c(
             option = "inferno",
@@ -976,7 +976,7 @@ generate_protein_umap_gating <- function(obj) {
     }
     
     p <- ggplot2::ggplot(umap_df, ggplot2::aes(x = umap_1, y = umap_2, color = Gate)) +
-        ggplot2::geom_point(size = 1.5, alpha = 0.8) +
+        ggplot2::geom_point(size = umap_point_size(1.5), alpha = 0.8) +
         ggplot2::xlab("UMAP 1") +
         ggplot2::ylab("UMAP 2") +
         ggprism::theme_prism(base_size = 14, base_fontface = "bold") +
@@ -997,7 +997,7 @@ generate_protein_umap_clustering <- function(obj) {
     umap_df$Cluster <- obj$seurat_object@meta.data$seurat_clusters
     
     p <- ggplot2::ggplot(umap_df, ggplot2::aes(x = umap_1, y = umap_2, color = Cluster)) +
-        ggplot2::geom_point(size = 1.5, alpha = 0.8) +
+        ggplot2::geom_point(size = umap_point_size(1.5), alpha = 0.8) +
         ggplot2::xlab("UMAP 1") +
         ggplot2::ylab("UMAP 2") +
         ggprism::theme_prism(base_size = 14, base_fontface = "bold")
