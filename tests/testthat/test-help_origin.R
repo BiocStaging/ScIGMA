@@ -11,6 +11,8 @@ test_that("the help defines the origins of the genotypes and names what the expo
         "COMPASS still saw the read counts",
         "is a correction, not an independent confirmation",
         "Show genotype origin",
+        "The share of native calls of each variant is written above its column",
+        "Show the native share of each cluster",
         "Clones: native support",
         "Minimum share of native genotype calls per cell"
     )) {

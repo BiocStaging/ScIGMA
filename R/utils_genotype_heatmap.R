@@ -60,31 +60,74 @@ heatmap_genotype_encoding <- function(gt, origin = NULL, title = "Genotype") {
     list(matrix = drawn, col = palette[levels_drawn], legend = legend)
 }
 
-#' Strips of the heatmap that give the share of native calls
+#' Text that gives the share of native calls of a block of origins
+#'
+#' @param block Integer matrix of origins, coded as in `genotype_origin_levels`.
+#' @return "82% native", or `""` when COMPASS inferred no call in the block.
+#' @noRd
+native_share_label <- function(block) {
+    calls <- sum(block > genotype_origin_levels[["not inferred"]])
+    if (calls == 0L) {
+        return("")
+    }
+    sprintf("%.0f%% native", 100 * sum(block == genotype_origin_levels[["native"]]) / calls)
+}
+
+#' Share of native calls of each clone, as the text shown at the right of the heatmap
 #'
 #' @param origin Matrix of the origins displayed (cells x variants, in the order
 #'   of the heatmap).
-#' @return A list: `right` (per cell: share of native calls) and `top` (per
-#'   variant: share of native calls), both ComplexHeatmap annotations.
+#' @param split Factor that gives the clone of each row of `origin`.
+#' @return A named character vector, one text per clone shown (the levels of
+#'   `split` that occur), in the order of the levels.
 #' @noRd
-heatmap_origin_annotations <- function(origin) {
-    ramp_native <- circlize::colorRamp2(c(0, 100), c("#F7F7F7", "#252525"))
-    cell_pct <- origin_pct_native(origin)
-    right <- ComplexHeatmap::rowAnnotation(
-        "% native" = ComplexHeatmap::anno_simple(cell_pct, col = ramp_native, na_col = "white"),
-        annotation_name_side = "top",
-        annotation_name_rot = 90,
-        annotation_name_gp = grid::gpar(fontsize = 8)
-    )
-    top <- ComplexHeatmap::HeatmapAnnotation(
-        "Native (%)" = ComplexHeatmap::anno_simple(
-            origin_pct_native(origin, margin = 2L),
-            col = ramp_native,
-            na_col = "white"
+heatmap_clone_native_labels <- function(origin, split) {
+    shown <- levels(droplevels(split))
+    stats::setNames(
+        vapply(
+            shown,
+            function(level) native_share_label(origin[split == level, , drop = FALSE]),
+            character(1L)
         ),
-        show_legend = FALSE,
-        annotation_name_side = "left",
-        annotation_name_gp = grid::gpar(fontsize = 8)
+        shown
     )
-    list(right = right, top = top)
+}
+
+#' Share of native calls of each variant, as the text shown above its column
+#'
+#' @inheritParams heatmap_clone_native_labels
+#' @param split Vector that gives the variant (the slice) of each column of
+#'   `origin`.
+#' @return A named character vector, one text per slice, in the order of
+#'   appearance of the slices.
+#' @noRd
+heatmap_variant_native_labels <- function(origin, split) {
+    shown <- unique(as.character(split))
+    stats::setNames(
+        vapply(
+            shown,
+            function(level) native_share_label(origin[, as.character(split) == level, drop = FALSE]),
+            character(1L)
+        ),
+        shown
+    )
+}
+
+#' Annotation at the right of the heatmap that gives the share of native calls of each clone
+#'
+#' @param labels Texts of the clones, in the order of the row slices (see
+#'   `heatmap_clone_native_labels()`).
+#' @return A ComplexHeatmap row annotation: one text per slice, no bar.
+#' @noRd
+heatmap_clone_native_annotation <- function(labels) {
+    ComplexHeatmap::rowAnnotation(
+        native = ComplexHeatmap::anno_block(
+            labels = unname(labels),
+            labels_gp = grid::gpar(fontsize = 9),
+            labels_rot = 0,
+            gp = grid::gpar(fill = NA, col = NA),
+            width = grid::unit(2.2, "cm")
+        ),
+        show_annotation_name = FALSE
+    )
 }

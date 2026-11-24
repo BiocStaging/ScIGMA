@@ -17,6 +17,12 @@ draw_to_null <- function(heatmap) {
     ComplexHeatmap::draw(heatmap)
 }
 strip_names <- function(annotation) names(annotation@anno_list)
+# The texts at the right of the heatmap (one per clone, in the order of the slices)
+right_labels <- function(heatmap) heatmap@right_annotation@anno_list[[1L]]@fun@var_env$labels
+# The colours of the bar of the clones at the left, as #RRGGBB (ComplexHeatmap adds an alpha)
+cluster_bar_colours <- function(heatmap) {
+    toupper(substr(heatmap@left_annotation@anno_list[["Cluster"]]@color_mapping@colors, 1, 7))
+}
 
 test_that("the origin matrix is read as the percentage of native calls per cell and per variant", {
     origin <- matrix(
@@ -32,6 +38,51 @@ test_that("the origin matrix is read as the percentage of native calls per cell 
     expect_equal(origin_pct_native(origin), c(50, NA, 100))
     expect_equal(origin_pct_native(origin, margin = 2L), c(100, 100, 50, 50)) # columns 3 and 4: imputed, native
     expect_false(exists("origin_pct_contradicted", mode = "function"))
+    expect_false(exists("heatmap_origin_annotations", mode = "function")) # the bars are gone
+})
+
+test_that("the share of native calls is written as text, for a clone, a variant and a block without call", {
+    origin <- matrix(
+        c(
+            1L, 1L, 2L, 2L, # cell 1: 2 native of 4
+            1L, 0L, 0L, 2L, # cell 2: 1 native, 1 imputed, 2 not inferred
+            1L, 1L, 1L, 1L, # cell 3: all native
+            0L, 0L, 0L, 0L # cell 4: nothing inferred
+        ),
+        nrow = 4,
+        byrow = TRUE,
+        dimnames = list(paste0("cell", 1:4), paste0("v", 1:4))
+    )
+    expect_identical(native_share_label(origin[1, , drop = FALSE]), "50% native")
+    expect_identical(native_share_label(origin), "70% native") # 7 native of 10 inferred calls
+    expect_identical(native_share_label(origin[4, , drop = FALSE]), "")
+
+    # Per clone (rows): clone A = cells 1 and 2 (3 native of 6 calls), clone B = cell 3 (4 of 4),
+    # clone C = cell 4 (no call)
+    split <- factor(c("A", "A", "B", "C"), levels = c("B", "A", "C"))
+    expect_identical(
+        heatmap_clone_native_labels(origin, split),
+        c(B = "100% native", A = "50% native", C = "")
+    )
+    # A level without row is not a slice of the heatmap
+    expect_identical(
+        names(heatmap_clone_native_labels(origin, factor(c("A", "A", "B", "B"), levels = c("A", "B", "Z")))),
+        c("A", "B")
+    )
+
+    # Per variant (columns), in the order of the slices: v1 3 native of 3 calls, v2 2 of 2, v3 1 of 2,
+    # v4 1 of 3
+    expect_identical(
+        heatmap_variant_native_labels(origin, paste0("v", 1:4)),
+        c(v1 = "100% native", v2 = "100% native", v3 = "50% native", v4 = "33% native")
+    )
+    # Two columns of one slice are pooled: v1 and v2 give 5 of 5, v3 and v4 give 2 of 5
+    expect_identical(
+        heatmap_variant_native_labels(origin, c("x", "x", "y", "y")),
+        c(x = "100% native", y = "40% native")
+    )
+    # The slices keep their order of appearance
+    expect_identical(names(heatmap_variant_native_labels(origin, c("y", "y", "x", "x"))), c("y", "x"))
 })
 
 test_that("the drawn cells are the genotypes, or the genotypes with their origin", {
@@ -99,12 +150,14 @@ test_that("after COMPASS the heatmap draws the genotype x origin of each cell, a
     expect_length(occurring, 6L)
     expect_setequal(names(ht@matrix_color_mapping@colors), occurring)
     expect_identical(ht@matrix_legend_param$at, occurring)
-    expect_identical(strip_names(ht@right_annotation), "% native")
-    expect_identical(strip_names(ht@top_annotation), "Native (%)")
-    titles <- as.character(ht@row_title)
-    expect_length(titles, 3L)
-    expect_true(all(grepl("% native", titles)))
-    expect_setequal(sub("\n.*", "", titles), levels(result$clones))
+    # No bar: the share of native calls is text, above each variant and at the right of each clone
+    expect_null(ht@top_annotation)
+    expect_identical(strip_names(ht@right_annotation), "native")
+    expect_identical(as.character(ht@column_title), c("50% native", "62% native", "75% native", "75% native"))
+    # The clones keep their names at the left, without a share
+    expect_identical(as.character(ht@row_title), levels(result$clones))
+    # c4-c6 (clone_01 of the heatmap): 8 native of 12; c1-c3: 9 of 12; c7-c8: 4 of 8
+    expect_identical(right_labels(ht), c("67% native", "75% native", "50% native"))
     expect_match(ht@matrix_legend_param$title, "COMPASS: 66% native", fixed = TRUE)
 
     expect_no_error(draw_to_null(ht))
@@ -113,12 +166,47 @@ test_that("after COMPASS the heatmap draws the genotype x origin of each cell, a
 test_that("the share of native calls of each clone is the one computed from the origin", {
     obj <- compass_origin_object()
     result <- generate_dna_variant_heatmap(obj, obj$variants.filtered, use_imputed = TRUE)
-    titles <- as.character(result$heatmap@row_title)
+    labels <- right_labels(result$heatmap)
     by_clone <- summarise_genotype_origin(obj, by = "clone", clones = result$clones)
-    for (i in seq_len(nrow(by_clone))) {
-        title <- titles[startsWith(titles, paste0(by_clone$Clone[i], "\n"))]
-        expect_identical(title, sprintf("%s\n%.0f%% native", by_clone$Clone[i], by_clone$Pct_Native[i]))
-    }
+    expect_identical(as.character(result$heatmap@row_title), by_clone$Clone)
+    expect_identical(labels, sprintf("%.0f%% native", by_clone$Pct_Native))
+    # The variants: the share computed from the origin of the displayed cells
+    by_variant <- summarise_genotype_origin(obj, by = "variant")
+    expect_identical(
+        as.character(result$heatmap@column_title),
+        sprintf("%.0f%% native", by_variant$Pct_Native[match(colnames(result$heatmap@matrix), by_variant$Variant_ID)])
+    )
+})
+
+test_that("the share of native calls of the clones can be left out, the one of the variants stays", {
+    obj <- compass_origin_object()
+    ht <- generate_dna_variant_heatmap(obj, obj$variants.filtered, use_imputed = TRUE, show_clone_native = FALSE)$heatmap
+    expect_null(ht@right_annotation)
+    expect_null(ht@top_annotation)
+    expect_identical(as.character(ht@column_title), c("50% native", "62% native", "75% native", "75% native"))
+    expect_identical(as.character(ht@row_title), c("clone_01", "clone_02", "clone_03"))
+    expect_no_error(draw_to_null(ht))
+
+    # It does not change what is drawn
+    with <- generate_dna_variant_heatmap(obj, obj$variants.filtered, use_imputed = TRUE)$heatmap
+    expect_identical(ht@matrix, with@matrix)
+})
+
+test_that("the bar of the clones at the left has the colours of the other figures of the clones", {
+    obj <- compass_origin_object()
+    clones <- c("clone_01", "clone_02", "clone_03")
+    # Without palette in the object: the default palette, as the application generates it
+    default <- generate_dna_variant_heatmap(obj, obj$variants.filtered, use_imputed = TRUE)$heatmap
+    expect_identical(
+        unname(cluster_bar_colours(default)[clones]),
+        unname(toupper(substr(clone_colors_of(obj, clones), 1, 7)))
+    )
+    expect_false(any(cluster_bar_colours(default) %in% toupper(colorBlindness::paletteMartin[-1][1:3])))
+
+    # With the palette of the object (chosen, or kept when a clone is renamed)
+    obj$dna_clone_colors <- c(clone_01 = "#112233", clone_02 = "#445566", clone_03 = "#778899")
+    ht <- generate_dna_variant_heatmap(obj, obj$variants.filtered, use_imputed = TRUE)$heatmap
+    expect_identical(cluster_bar_colours(ht)[clones], c(clone_01 = "#112233", clone_02 = "#445566", clone_03 = "#778899"))
 })
 
 test_that("clones renamed by the user keep their cells and their origin", {
@@ -132,7 +220,7 @@ test_that("clones renamed by the user keep their cells and their origin", {
     drawn <- result$heatmap@matrix
     expect_identical(drawn, expected_keys()[rownames(drawn), colnames(drawn)])
     expect_match(paste(rownames(drawn), collapse = ","), "c1,c3,c2,c4,c5,c6,c7,c8", fixed = TRUE)
-    expect_setequal(sub("\n.*", "", as.character(result$heatmap@row_title)), c("tumour", "subclone", "rare"))
+    expect_setequal(as.character(result$heatmap@row_title), c("tumour", "subclone", "rare"))
 })
 
 test_that("without the origin the heatmap shows the COMPASS genotypes alone, in the order of the clones", {
@@ -146,6 +234,7 @@ test_that("without the origin the heatmap shows the COMPASS genotypes alone, in 
     expect_true(all(drawn %in% c("WT", "HET", "HOM")))
     expect_null(ht@right_annotation)
     expect_null(ht@top_annotation)
+    expect_length(ht@column_title, 0L) # no share of native calls without the origin
     expect_identical(sort(names(ht@matrix_color_mapping@colors)), c("HET", "HOM", "WT"))
     expect_false(grepl("native", ht@matrix_legend_param$title))
     # The clones do not depend on whether the origin is shown

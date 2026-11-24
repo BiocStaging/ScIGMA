@@ -186,10 +186,12 @@ mod_help_panel_ui <- function(id) {
         independent confirmation. Percentages are over the inferred calls;
         with few target variants they come in coarse steps (four variants: multiples of 25% per cell).
 
-        In the heatmap the **hue is the genotype** and the **shade is the origin** (lighter: imputed);
-        strips give the share of native calls of each cell and of each variant, and each clone is
-        titled with its share. The *Genotype provenance* panel gives the same numbers as tables. The option
-        *Show genotype origin* draws the heatmap without this information.
+        In the heatmap the **hue is the genotype** and the **shade is the origin** (lighter: imputed).
+        The share of native calls of each variant is written above its column, and the one of each clone at the
+        right of its rows (the option *Show the native share of each cluster* leaves the latter out); inside a
+        clone the cells run from the most native to the least native. The coloured bar at the left is the colour
+        of the clone in the other figures. The *Genotype provenance* panel gives the same numbers as tables. The
+        option *Show genotype origin* draws the heatmap without this information.
         ")
                 )
             ),

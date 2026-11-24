@@ -114,7 +114,18 @@ test_that("the DNA tab shows where the genotypes come from, and gives them as a 
                 heatmap_use_compass_imputed = TRUE
             )
             expect_s4_class(current_heatmap(), "Heatmap")
-            expect_identical(names(current_heatmap()@right_annotation@anno_list), "% native")
+            expect_identical(names(current_heatmap()@right_annotation@anno_list), "native")
+            expect_identical(
+                as.character(current_heatmap()@column_title),
+                sprintf("%.0f%% native", c(50, 62.5, 75, 75))
+            )
+
+            # The share of native calls of the clones can be left out
+            session$setInputs(heatmap_show_clone_native = FALSE)
+            expect_null(current_heatmap()@right_annotation)
+            expect_length(current_heatmap()@column_title, 4L)
+            session$setInputs(heatmap_show_clone_native = TRUE)
+            expect_false(is.null(current_heatmap()@right_annotation))
             pdf_file <- output$btn_dna_variant_download
             expect_identical(rawToChar(readBin(pdf_file, "raw", 4L)), "%PDF")
             expect_gt(file.size(pdf_file), 2000)

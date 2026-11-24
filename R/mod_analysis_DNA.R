@@ -82,6 +82,14 @@ mod_analysis_DNA_ui <- function(id) {
                                             value = TRUE,
                                             status = "success"
                                         ),
+                                        shinyWidgets::materialSwitch(
+                                            inputId = ns(
+                                                "heatmap_show_clone_native"
+                                            ),
+                                            label = "Show the native share of each cluster ?",
+                                            value = TRUE,
+                                            status = "success"
+                                        ),
                                         align = "left"
                                     )
                                 ),
@@ -431,6 +439,7 @@ mod_analysis_DNA_server <- function(id, ScIGMA_data) {
                 input$heatmap_include_all_samples
                 input$heatmap_use_compass_imputed
                 input$heatmap_show_origin
+                input$heatmap_show_clone_native
                 watch("dna_clones_renamed")
                 watch("compass_completed")
             },
@@ -439,6 +448,7 @@ mod_analysis_DNA_server <- function(id, ScIGMA_data) {
                 heatmap_include_all_samples <- input$heatmap_include_all_samples
                 use_imputed <- input$heatmap_use_compass_imputed
                 show_origin <- !isFALSE(input$heatmap_show_origin)
+                show_clone_native <- !isFALSE(input$heatmap_show_clone_native)
 
                 if (
                     length(sel_indices) > 0 &&
@@ -496,7 +506,8 @@ mod_analysis_DNA_server <- function(id, ScIGMA_data) {
                         selected_variants_df = selected_df,
                         heatmap_include_all_samples = heatmap_include_all_samples,
                         use_imputed = use_imputed,
-                        show_origin = show_origin
+                        show_origin = show_origin,
+                        show_clone_native = show_clone_native
                     )
                     current_heatmap(ht_res$heatmap)
 

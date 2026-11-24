@@ -421,10 +421,14 @@ generate_clonal_labels <- function(
 #'   instead of the native calls.
 #' @param show_origin A logical value (default: TRUE). With `use_imputed`, show
 #'   where each genotype comes from (see `summarise_genotype_origin()`): the colour
-#'   is the genotype, lighter when imputed, with strips for the share of native
-#'   calls of each cell and of each variant and, for each clone, in its title;
-#'   inside a clone the cells run
-#'   from the most native to the least native. `FALSE` draws the genotypes alone.
+#'   is the genotype, lighter when imputed; the share of native calls of each
+#'   variant is written above its column and, with `show_clone_native`, the one
+#'   of each clone at the right of its rows; inside a clone the cells run from
+#'   the most native to the least native. `FALSE` draws the genotypes alone, with
+#'   no share.
+#' @param show_clone_native A logical value (default: TRUE). With the origin, write
+#'   the share of native calls of each clone at the right of its rows. Without the
+#'   origin it has no effect.
 #'
 #' @return A list with two elements:
 #'   \itemize{
@@ -460,7 +464,8 @@ generate_dna_variant_heatmap <- function(
     min_prop_cluster = 0.01,
     heatmap_include_all_samples = TRUE,
     use_imputed = FALSE,
-    show_origin = TRUE
+    show_origin = TRUE,
+    show_clone_native = TRUE
 ) {
     target_variants <- selected_variants_df$variant_id
 
@@ -663,16 +668,13 @@ generate_dna_variant_heatmap <- function(
     heatmap_true_levels <- levels(clustered_samples)[
         levels(clustered_samples) != "small"
     ]
+    # The colour of a clone is the one it has in the other figures of the clones
+    cluster_palette <- clone_colors_of(obj, levels(clustered_samples))
     annotationColor <- list(
-        Cluster = setNames(
-            c(
-                colorBlindness::paletteMartin[-1][
-                    seq_along(heatmap_true_levels)
-                ],
-                "grey",
-                "#333333"
-            ),
-            nm = c(heatmap_true_levels, "missing", "small")
+        Cluster = c(
+            cluster_palette[heatmap_true_levels],
+            "missing" = "grey",
+            "small" = "#333333"
         )
     )
     dna_variant_annotation <- ComplexHeatmap::rowAnnotation(
@@ -696,24 +698,19 @@ generate_dna_variant_heatmap <- function(
         "   \n",
         selected_variants_df$cdna[idx_colnames]
     )
-    ## Strips of the share of native calls, and the share of each clone in its title
-    origin_strips <- list(right = NULL, top = NULL)
+    ## The share of native calls: of each variant above its column, of each clone at the
+    ## right of its rows (the name of the clone stays at the left)
     row_titles <- NULL
+    variant_titles <- NULL
+    clone_native_annotation <- NULL
     if (!is.null(origin_final)) {
-        origin_strips <- heatmap_origin_annotations(origin_final)
-        split_levels <- levels(droplevels(heatmap_split_vector))
-        row_titles <- vapply(split_levels, function(level) {
-            block <- origin_final[heatmap_split_vector == level, , drop = FALSE]
-            calls <- sum(block > genotype_origin_levels[["not inferred"]])
-            if (calls == 0L) {
-                return(level)
-            }
-            sprintf(
-                "%s\n%.0f%% native",
-                level,
-                100 * sum(block == genotype_origin_levels[["native"]]) / calls
+        row_titles <- levels(droplevels(heatmap_split_vector))
+        variant_titles <- unname(heatmap_variant_native_labels(origin_final, selected_variants))
+        if (isTRUE(show_clone_native)) {
+            clone_native_annotation <- heatmap_clone_native_annotation(
+                heatmap_clone_native_labels(origin_final, heatmap_split_vector)
             )
-        }, character(1))
+        }
     }
     ## Heatmap
     heatmap <- ComplexHeatmap::Heatmap(
@@ -725,7 +722,10 @@ generate_dna_variant_heatmap <- function(
         row_split = heatmap_split_vector,
         show_column_dend = FALSE,
         column_split = selected_variants,
-        column_title = NULL,
+        column_title = variant_titles,
+        column_title_side = "top",
+        column_title_rot = if (length(variant_titles) > 6L) 90 else 0,
+        column_title_gp = grid::gpar(fontsize = 9),
         column_labels = new_colnames,
         cluster_rows = FALSE,
         show_row_names = FALSE,
@@ -733,8 +733,7 @@ generate_dna_variant_heatmap <- function(
         col = encoding$col,
         show_heatmap_legend = TRUE,
         left_annotation = dna_variant_annotation,
-        right_annotation = origin_strips$right,
-        top_annotation = origin_strips$top,
+        right_annotation = clone_native_annotation,
         heatmap_legend_param = encoding$legend
     )
     return(list(
