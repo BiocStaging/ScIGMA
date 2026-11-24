@@ -191,7 +191,9 @@ mod_help_panel_ui <- function(id) {
         right of its rows (the option *Show the native share of each cluster* leaves the latter out); inside a
         clone the cells run from the most native to the least native. The coloured bar at the left is the colour
         of the clone in the other figures. The *Genotype provenance* panel gives the same numbers as tables. The
-        option *Show genotype origin* draws the heatmap without this information.
+        option *Show genotype origin* draws the heatmap without this information. The options that concern the
+        origin of the genotypes (in the DNA, CNV, protein and multi-omics tabs) appear once COMPASS has run: before,
+        every genotype is native and there is nothing to show.
         ")
                 )
             ),

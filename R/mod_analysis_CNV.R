@@ -26,6 +26,7 @@ mod_analysis_CNV_server <- function(id, ScIGMA_data) {
             watch("dnaVariant_selected")
             watch("dataLoaded")
             watch("CNV_filtered")
+            watch("compass_completed")
 
             if (is.null(ScIGMA_data$dna.clones)) {
                 tagList(
@@ -85,11 +86,14 @@ mod_analysis_CNV_server <- function(id, ScIGMA_data) {
                                         value = FALSE,
                                         status = "primary"
                                     ),
-                                    checkboxInput(
-                                        ns("cnv_show_origin"),
-                                        "Show the native share of the clone in the line plot title",
-                                        TRUE
-                                    ),
+                                    # Where the genotypes come from is known once COMPASS has run
+                                    if (has_compass(ScIGMA_data)) {
+                                        checkboxInput(
+                                            ns("cnv_show_origin"),
+                                            "Show the native share of the clone in the line plot title",
+                                            TRUE
+                                        )
+                                    },
                                     native_support_ui(
                                         ns,
                                         ScIGMA_data,

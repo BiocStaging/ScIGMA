@@ -2,7 +2,7 @@
 # failure is a notification, not the end of the session
 
 cnv_flags <- c(
-    "dnaVariant_selected", "dataLoaded", "dna_clones_renamed", "CNV_filtered",
+    "dnaVariant_selected", "dataLoaded", "dna_clones_renamed", "CNV_filtered", "compass_completed",
     "CNV_ploidy_computed", "CNV_ui_cnv_plot_parameters_rendered",
     "CNV_ui_cnv_plot_additionalParameters_rendered"
 )

@@ -62,21 +62,21 @@ mod_analysis_multiomics_server <- function(id, ScIGMA_data) {
 
             compass_exists <- has_compass(ScIGMA_data)
 
-            # "Show genotype origin ?": on by default, only with COMPASS genotypes
+            # "Show genotype origin ?": on by default, offered once COMPASS has run (before, there
+            # is no origin to show, and the switch is not there)
             origin_switch_ui <- function(id, label = "Show genotype origin (native / imputed) ?") {
-                switch <- shinyWidgets::materialSwitch(
-                    inputId = ns(id),
-                    label = label,
-                    value = TRUE,
-                    status = "success"
-                )
                 if (!compass_exists) {
-                    switch <- shiny::div(
-                        style = "pointer-events: none; opacity: 0.5;",
-                        switch
-                    )
+                    return(NULL)
                 }
-                shiny::div(switch, align = "left")
+                shiny::div(
+                    shinyWidgets::materialSwitch(
+                        inputId = ns(id),
+                        label = label,
+                        value = TRUE,
+                        status = "success"
+                    ),
+                    align = "left"
+                )
             }
 
             # Panel 1 : Protein UMAP x SNV

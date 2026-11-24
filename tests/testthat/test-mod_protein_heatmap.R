@@ -12,7 +12,7 @@ test_that("the height follows the number of proteins and the mode", {
 })
 
 test_that("the controls keep the values they had before the interface was rebuilt", {
-    html <- as.character(mod_protein_heatmap_ui("h"))
+    html <- as.character(mod_protein_heatmap_ui("h", compass = TRUE))
     expect_match(html, 'value="cells"[^>]*checked')
     expect_match(html, 'id="h-clip"[^>]*value="3"')
     expect_match(html, 'id="h-max_cells"[^>]*value="2000"')
@@ -23,7 +23,8 @@ test_that("the controls keep the values they had before the interface was rebuil
 
     html <- as.character(mod_protein_heatmap_ui(
         "h",
-        current = list(mode = "clones", clip = 2, unassigned = TRUE, cluster_clones = FALSE)
+        current = list(mode = "clones", clip = 2, unassigned = TRUE, cluster_clones = FALSE),
+        compass = TRUE
     ))
     expect_match(html, 'value="clones"[^>]*checked')
     expect_no_match(html, 'value="cells"[^>]*checked')
@@ -31,8 +32,18 @@ test_that("the controls keep the values they had before the interface was rebuil
     expect_match(html, 'id="h-unassigned"[^>]*type="checkbox"[^>]*checked|checked[^>]*id="h-unassigned"')
     expect_no_match(html, 'id="h-cluster_clones"[^>]*checked')
 
-    off <- as.character(mod_protein_heatmap_ui("h", current = list(show_origin = FALSE)))
+    off <- as.character(mod_protein_heatmap_ui("h", current = list(show_origin = FALSE), compass = TRUE))
     expect_no_match(off, 'id="h-show_origin"[^>]*checked')
+})
+
+test_that("the option of the native share is offered once COMPASS has run, and not before", {
+    before <- as.character(mod_protein_heatmap_ui("h"))
+    expect_false(grepl("h-show_origin", before, fixed = TRUE))
+    expect_false(grepl("native", before, ignore.case = TRUE))
+    for (control in c("mode", "cluster_proteins", "clip", "max_cells", "plot", "download")) {
+        expect_match(before, paste0("h-", control), fixed = TRUE) # the other controls are there
+    }
+    expect_match(as.character(mod_protein_heatmap_ui("h", compass = TRUE)), "h-show_origin", fixed = TRUE)
 })
 
 test_that("without variant clusters the module says so and draws nothing", {

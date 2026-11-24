@@ -73,25 +73,8 @@ mod_analysis_DNA_ui <- function(id) {
                                 ),
                                 column(
                                     3,
-                                    div(
-                                        shinyWidgets::materialSwitch(
-                                            inputId = ns(
-                                                "heatmap_show_origin"
-                                            ),
-                                            label = "Show genotype origin (native / imputed) ?",
-                                            value = TRUE,
-                                            status = "success"
-                                        ),
-                                        shinyWidgets::materialSwitch(
-                                            inputId = ns(
-                                                "heatmap_show_clone_native"
-                                            ),
-                                            label = "Show the native share of each cluster ?",
-                                            value = TRUE,
-                                            status = "success"
-                                        ),
-                                        align = "left"
-                                    )
+                                    # The options of the native genotypes exist once COMPASS has run
+                                    shiny::uiOutput(ns("heatmap_origin_controls"))
                                 ),
                                 column(
                                     3,
@@ -257,6 +240,34 @@ mod_analysis_DNA_server <- function(id, ScIGMA_data) {
         # The heatmap on screen, for its download
         current_heatmap <- shiny::reactiveVal(NULL)
 
+        # Whether COMPASS results are there: the options that say where a genotype comes
+        # from (native or imputed) are offered then, and not before
+        compass_available <- shiny::reactiveVal(shiny::isolate(has_compass(ScIGMA_data)))
+        shiny::observeEvent(
+            watch("dataLoaded"),
+            compass_available(has_compass(ScIGMA_data)),
+            ignoreInit = TRUE,
+            priority = 10
+        )
+        output$heatmap_origin_controls <- shiny::renderUI({
+            shiny::req(compass_available())
+            shiny::div(
+                shinyWidgets::materialSwitch(
+                    inputId = ns("heatmap_show_origin"),
+                    label = "Show genotype origin (native / imputed) ?",
+                    value = TRUE,
+                    status = "success"
+                ),
+                shinyWidgets::materialSwitch(
+                    inputId = ns("heatmap_show_clone_native"),
+                    label = "Show the native share of each cluster ?",
+                    value = TRUE,
+                    status = "success"
+                ),
+                align = "left"
+            )
+        })
+
         bslib::nav_hide(id = "dna_tabs", target = "compass_tab")
 
         observeEvent(
@@ -280,6 +291,7 @@ mod_analysis_DNA_server <- function(id, ScIGMA_data) {
                                 SummarizedExperiment::assayNames(ScIGMA_data$mae[["dna_variants"]]))
                 ) {
                     drop_compass_results(ScIGMA_data)
+                    compass_available(FALSE)
 
                     shinyWidgets::updateMaterialSwitch(
                         session,
@@ -843,6 +855,7 @@ mod_analysis_DNA_server <- function(id, ScIGMA_data) {
                         duration = 10,
                         type = "message"
                     )
+                    compass_available(TRUE)
                     trigger("compass_completed")
                 } else {
                     compass_stopped("error")

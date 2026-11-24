@@ -122,16 +122,30 @@ test_that("the tab offers the switches of the origin, only usable once COMPASS h
         })
     })
 
-    # Without COMPASS results the switches are there but disabled, as those of the matrix
+    # Without COMPASS results the switches of the origin are not there; those of the matrix are
+    # there, disabled
     S4Vectors::metadata(obj$mae)$compass <- NULL
     run_multiomics(obj, function(env) {
         with(env, {
             html <- as.character(output$multiomics_main_ui$html)
-            expect_match(html, "show_origin_cluster", fixed = TRUE)
+            for (id in c("show_origin_variant", "show_origin_cluster", "show_origin_biplot", "show_origin_clones")) {
+                expect_false(grepl(id, html, fixed = TRUE), info = id)
+            }
+            expect_false(grepl("native", html, ignore.case = TRUE))
             # Before COMPASS every genotype is native: no threshold to set
             expect_false(grepl("min_native_pct", html, fixed = TRUE))
-            # The four switches of the matrix and the four of the origin are disabled
-            expect_length(regmatches(html, gregexpr("pointer-events: none", html, fixed = TRUE))[[1]], 8L)
+            # The four switches of the matrix are disabled
+            expect_length(regmatches(html, gregexpr("pointer-events: none", html, fixed = TRUE))[[1]], 4L)
+
+            # COMPASS completes: the switches appear in the rebuilt tab
+            S4Vectors::metadata(ScIGMA_data$mae)$compass <- list(target_variants = origin_variant_ids()[1:4], seed = 1L)
+            gargoyle::trigger("compass_completed")
+            session$flushReact()
+            html <- as.character(output$multiomics_main_ui$html)
+            for (id in c("show_origin_variant", "show_origin_cluster", "show_origin_biplot", "show_origin_clones")) {
+                expect_match(html, id, fixed = TRUE)
+            }
+            expect_false(grepl("pointer-events: none", html, fixed = TRUE))
         })
     })
 })

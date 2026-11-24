@@ -8,9 +8,11 @@
 #'   interface was rebuilt (names: `mode`, `cluster_proteins`, `cluster_within`,
 #'   `cluster_clones`, `unassigned`, `show_origin`, `clip`, `max_cells`);
 #'   missing entries get the defaults.
+#' @param compass Whether COMPASS has run: the option that shows the native share
+#'   of each clone and cell is only offered then.
 #'
 #' @noRd
-mod_protein_heatmap_ui <- function(id, current = list()) {
+mod_protein_heatmap_ui <- function(id, current = list(), compass = FALSE) {
     ns <- shiny::NS(id)
     value <- function(name, default) {
         if (is.null(current[[name]])) default else current[[name]]
@@ -62,11 +64,13 @@ mod_protein_heatmap_ui <- function(id, current = list()) {
                     "Show the unassigned cells",
                     value = value("unassigned", FALSE)
                 ),
-                shiny::checkboxInput(
-                    ns("show_origin"),
-                    "Show the native share of each clone and cell",
-                    value = value("show_origin", TRUE)
-                ),
+                if (isTRUE(compass)) {
+                    shiny::checkboxInput(
+                        ns("show_origin"),
+                        "Show the native share of each clone and cell",
+                        value = value("show_origin", TRUE)
+                    )
+                },
                 shiny::numericInput(
                     ns("clip"),
                     "Bound the z-score at \u00b1",

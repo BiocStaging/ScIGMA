@@ -229,7 +229,8 @@ mod_analysis_Protein_server <- function(id, ScIGMA_data) {
                                     ),
                                     mod_protein_heatmap_ui(
                                         ns("abundance_heatmap"),
-                                        current = heatmap_state
+                                        current = heatmap_state,
+                                        compass = has_compass(ScIGMA_data)
                                     )
                                 )
                             ),
@@ -283,11 +284,14 @@ mod_analysis_Protein_server <- function(id, ScIGMA_data) {
                                             levels(ScIGMA_data$dna.clones)
                                         )
                                     ),
-                                    checkboxInput(
-                                        ns("biplot_show_origin"),
-                                        "Show the native share of each clone",
-                                        TRUE
-                                    ),
+                                    # Where the genotypes come from is known once COMPASS has run
+                                    if (has_compass(ScIGMA_data)) {
+                                        checkboxInput(
+                                            ns("biplot_show_origin"),
+                                            "Show the native share of each clone",
+                                            TRUE
+                                        )
+                                    },
                                     native_support_ui(
                                         ns,
                                         ScIGMA_data,

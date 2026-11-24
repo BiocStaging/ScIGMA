@@ -159,7 +159,7 @@ test_that("the CNV tab offers the native share of the clones, on by default", {
         args = list(ScIGMA_data = obj),
         {
             do.call(gargoyle::init, as.list(c(
-                "dnaVariant_selected", "dataLoaded", "dna_clones_renamed", "CNV_filtered",
+                "dnaVariant_selected", "dataLoaded", "dna_clones_renamed", "CNV_filtered", "compass_completed",
                 "CNV_ploidy_computed", "CNV_ui_cnv_plot_parameters_rendered",
                 "CNV_ui_cnv_plot_additionalParameters_rendered"
             )))
@@ -395,7 +395,7 @@ test_that("the CNV tab offers the minimum of native support once COMPASS has run
     obj <- origin_module_object(with_cnv = TRUE)
     obj$is_cnv_filtered <- FALSE
     flags <- c(
-        "dnaVariant_selected", "dataLoaded", "dna_clones_renamed", "CNV_filtered",
+        "dnaVariant_selected", "dataLoaded", "dna_clones_renamed", "CNV_filtered", "compass_completed",
         "CNV_ploidy_computed", "CNV_ui_cnv_plot_parameters_rendered",
         "CNV_ui_cnv_plot_additionalParameters_rendered"
     )
