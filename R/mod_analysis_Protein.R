@@ -1665,56 +1665,35 @@ mod_analysis_Protein_server <- function(id, ScIGMA_data) {
 
                 # Extract UMAP base
                 req("umap" %in% names(ScIGMA_data$seurat_object@reductions))
-                umap_df <- ScIGMA_data$seurat_object@reductions$umap@cell.embeddings |>
-                    as.data.frame()
-                umap_df$barcode <- rownames(umap_df)
-
-                assay_to_use <- ifelse(
-                    "normalized" %in%
-                        SummarizedExperiment::assayNames(ScIGMA_data$mae[[
-                            "proteins"
-                        ]]),
-                    "normalized",
-                    "counts"
-                )
 
                 if (
                     length(umap_marker_choice) == 0 ||
                         "None" %in% umap_marker_choice
                 ) {
+                    umap_df <- ScIGMA_data$seurat_object@reductions$umap@cell.embeddings |>
+                        as.data.frame()
                     umap_df$ptn_expression <- 0
                     umap_df$marker <- "No marker selected"
+                    ScIGMA_data$umaps$umap_protein_markers <- umap_df |>
+                        ggplot(aes(
+                            x = umap_1,
+                            y = umap_2,
+                            color = ptn_expression
+                        )) +
+                        geom_point(size = 1.2, alpha = 0.9) +
+                        facet_wrap(~marker) +
+                        scale_color_viridis_c("inferno", name = "z-score") +
+                        xlab("UMAP 1") +
+                        ylab("UMAP 2") +
+                        ggprism::theme_prism(base_size = 14, base_fontface = "bold")
                 } else {
-                    expr_mat <- SummarizedExperiment::assay(
-                        ScIGMA_data$mae[["proteins"]],
-                        assay_to_use
-                    )[umap_marker_choice, , drop = FALSE]
-
-                    expr_df <- t(expr_mat) |> as.data.frame()
-                    expr_df$barcode <- rownames(expr_df)
-
-                    umap_df <- merge(umap_df, expr_df, by = "barcode")
-
-                    umap_df <- umap_df |>
-                        tidyr::pivot_longer(
-                            cols = tidyr::all_of(umap_marker_choice),
-                            values_to = "ptn_expression",
-                            names_to = "marker"
-                        )
+                    # The z-score of each marker, bounded at +-3 as the heatmap: the
+                    # figure of the API, so that the two cannot differ
+                    ScIGMA_data$umaps$umap_protein_markers <- generate_protein_umap_markers(
+                        ScIGMA_data,
+                        umap_marker_choice
+                    )
                 }
-
-                ScIGMA_data$umaps$umap_protein_markers <- umap_df |>
-                    ggplot(aes(
-                        x = umap_1,
-                        y = umap_2,
-                        color = ptn_expression
-                    )) +
-                    geom_point(size = 1.2, alpha = 0.9) +
-                    facet_wrap(~marker) +
-                    scale_color_viridis_c("inferno", name = "Expression") +
-                    xlab("UMAP 1") +
-                    ylab("UMAP 2") +
-                    ggprism::theme_prism(base_size = 14, base_fontface = "bold")
 
                 output$umap_plot_markers <- renderPlot(
                     ScIGMA_data$umaps$umap_protein_markers

@@ -902,27 +902,54 @@ generate_protein_umap <- function(obj) {
 }
 
 #' Generate Protein UMAP with Markers
-#' @return See function documentation for details.
+#'
+#' @description
+#' The UMAP of the proteins, one panel per marker, coloured by the z-score of the
+#' marker: its abundance centred on its mean and divided by its standard
+#' deviation over every cell of the protein experiment, so that the markers share
+#' one scale and a marker with large values does not flatten the others. The
+#' colour scale is bounded to `[-clip, clip]`: a cell beyond saturates instead of
+#' stretching the scale. The "normalized" assay is used when it exists, "counts"
+#' otherwise.
+#'
+#' @param obj A `ScIGMA_object` (R6) with a protein UMAP.
+#' @param markers Character vector of the proteins to show.
+#' @param clip Numeric. The colours are bounded to `[-clip, clip]` (3 by default,
+#'   as the protein heatmap); `Inf` keeps the whole range of the z-scores.
+#' @return A ggplot.
 #' @examples
-#' x <- 1
+#' \dontrun{
+#' generate_protein_umap_markers(scigma, c("CD19", "CD33"))
+#' }
 #' @export
-generate_protein_umap_markers <- function(obj, markers) {
+generate_protein_umap_markers <- function(obj, markers, clip = 3) {
     if (is.null(obj$seurat_object) || is.null(obj$seurat_object@reductions$umap)) stop("UMAP not computed.")
+    if (!is.numeric(clip) || length(clip) != 1L || is.na(clip) || clip <= 0) {
+        stop("`clip` must be a single positive number.", call. = FALSE)
+    }
     umap_df <- as.data.frame(obj$seurat_object@reductions$umap@cell.embeddings)
     umap_df$barcode <- rownames(umap_df)
-    
-    assay_to_use <- ifelse("normalized" %in% SummarizedExperiment::assayNames(obj$mae[["proteins"]]), "normalized", "counts")
-    expr_mat <- SummarizedExperiment::assay(obj$mae[["proteins"]], assay_to_use)[markers, , drop = FALSE]
-    expr_df <- as.data.frame(t(expr_mat))
+
+    zscores <- protein_zscore_matrix(obj, clip = clip)
+    unknown <- setdiff(markers, rownames(zscores))
+    if (length(unknown) > 0L) {
+        stop("Unknown markers: ", paste(unknown, collapse = ", "), ".", call. = FALSE)
+    }
+    expr_df <- as.data.frame(t(zscores[markers, , drop = FALSE]))
     expr_df$barcode <- rownames(expr_df)
-    
+
     umap_df <- merge(umap_df, expr_df, by = "barcode")
     umap_df <- tidyr::pivot_longer(umap_df, cols = tidyr::all_of(markers), values_to = "ptn_expression", names_to = "marker")
-    
+
     p <- ggplot2::ggplot(umap_df, ggplot2::aes(x = umap_1, y = umap_2, color = ptn_expression)) +
         ggplot2::geom_point(size = 1.2, alpha = 0.9) +
         ggplot2::facet_wrap(~marker) +
-        ggplot2::scale_color_viridis_c(option = "inferno", name = "Expression") +
+        ggplot2::scale_color_viridis_c(
+            option = "inferno",
+            name = "z-score",
+            limits = if (is.finite(clip)) c(-clip, clip),
+            oob = scales::squish
+        ) +
         ggplot2::xlab("UMAP 1") +
         ggplot2::ylab("UMAP 2") +
         ggprism::theme_prism(base_size = 14, base_fontface = "bold")

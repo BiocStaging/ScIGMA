@@ -4,14 +4,30 @@
 \alias{generate_protein_umap_markers}
 \title{Generate Protein UMAP with Markers}
 \usage{
-generate_protein_umap_markers(obj, markers)
+generate_protein_umap_markers(obj, markers, clip = 3)
+}
+\arguments{
+\item{obj}{A `ScIGMA_object` (R6) with a protein UMAP.}
+
+\item{markers}{Character vector of the proteins to show.}
+
+\item{clip}{Numeric. The colours are bounded to `[-clip, clip]` (3 by default,
+as the protein heatmap); `Inf` keeps the whole range of the z-scores.}
 }
 \value{
-See function documentation for details.
+A ggplot.
 }
 \description{
-Generate Protein UMAP with Markers
+The UMAP of the proteins, one panel per marker, coloured by the z-score of the
+marker: its abundance centred on its mean and divided by its standard
+deviation over every cell of the protein experiment, so that the markers share
+one scale and a marker with large values does not flatten the others. The
+colour scale is bounded to `[-clip, clip]`: a cell beyond saturates instead of
+stretching the scale. The "normalized" assay is used when it exists, "counts"
+otherwise.
 }
 \examples{
-x <- 1
+\dontrun{
+generate_protein_umap_markers(scigma, c("CD19", "CD33"))
+}
 }
