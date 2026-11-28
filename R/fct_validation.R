@@ -1141,3 +1141,213 @@ validation_masking_task <- function(
     )
     list(calls = calls, metrics = metrics, paired = paired, intervals = intervals, summary = summary)
 }
+
+# ---- Copy number of the clones (CNV tab) ---------------------------------------------------
+
+#' Hide a share of the amplicon counts of the CNV analysis
+#'
+#' @description
+#' `entries` sets a share of the counts (amplicon x cell), drawn uniformly, to `NA`:
+#' the CNV functions of ScIGMA leave missing counts out of their medians. `cells`
+#' removes a share of the cells of each clone (the reference clone included), at least
+#' one cell being kept per clone.
+#'
+#' @param counts Matrix of read counts (amplicons x cells).
+#' @param clones Clone of each cell (named by cell); the cells without clone are left out.
+#' @param fraction Share of the counts, or of the cells of each clone, to hide.
+#' @param scheme `entries` or `cells`.
+#' @param seed Seed of the draw.
+#' @return A list: `counts`, `clones` (what is left), `hidden` (logical matrix of the
+#'   hidden counts for `entries`, `NULL` otherwise) and `dropped` (the removed cells).
+#' @noRd
+validation_cnv_mask <- function(counts, clones, fraction, scheme = c("entries", "cells"), seed) {
+    scheme <- match.arg(scheme)
+    if (is.null(seed)) {
+        stop("A seed is needed to hide counts.", call. = FALSE)
+    }
+    if (fraction < 0 || fraction > 1) {
+        stop("`fraction` must be between 0 and 1.", call. = FALSE)
+    }
+    scigma_local_seed(seed)
+    cells <- intersect(colnames(counts), names(clones)[!is.na(clones)])
+    counts <- as.matrix(counts[, cells, drop = FALSE])
+    storage.mode(counts) <- "double"
+    clones <- clones[cells]
+    if (identical(scheme, "entries")) {
+        candidates <- which(!is.na(counts))
+        chosen <- candidates[sample.int(length(candidates), round(fraction * length(candidates)))]
+        hidden <- matrix(FALSE, nrow(counts), ncol(counts), dimnames = dimnames(counts))
+        hidden[chosen] <- TRUE
+        counts[hidden] <- NA_real_
+        return(list(counts = counts, clones = clones, hidden = hidden, dropped = character(0)))
+    }
+    by_clone <- split(cells, as.character(clones))
+    dropped <- unlist(lapply(by_clone, function(members) {
+        n <- min(round(fraction * length(members)), length(members) - 1L)
+        members[sample.int(length(members), n)]
+    }), use.names = FALSE)
+    kept <- setdiff(cells, dropped)
+    list(counts = counts[, kept, drop = FALSE], clones = clones[kept], hidden = NULL, dropped = dropped)
+}
+
+#' Copy-number profile of the clones, by amplicon and by gene
+#'
+#' The profile of the CNV tab (`process_cnv_to_clonal_profile()`): counts scaled by
+#' the size factor of each cell against the reference clone, median per clone,
+#' twice the ratio to the reference clone. The value of a gene is the median of its
+#' amplicons.
+#'
+#' @param counts Matrix of read counts (amplicons x cells).
+#' @param clones Clone of each cell (named by cell).
+#' @param ref_clone The reference clone (2 copies by construction).
+#' @param genes Gene of each amplicon (named by amplicon), or `NULL`.
+#' @return A list: `amplicon` (amplicons x clones) and `gene` (genes x clones, or `NULL`).
+#' @noRd
+validation_cnv_profile <- function(counts, clones, ref_clone, genes = NULL) {
+    amplicon <- suppressWarnings(process_cnv_to_clonal_profile(
+        list(filtered_cnv_mtx = counts),
+        clones,
+        diploid_ref = ref_clone,
+        exclude_clone = "small"
+    ))
+    gene <- NULL
+    if (!is.null(genes)) {
+        of_amplicon <- genes[rownames(amplicon)]
+        keep <- !is.na(of_amplicon)
+        gene <- apply(amplicon[keep, , drop = FALSE], 2L, function(x) {
+            tapply(x, of_amplicon[keep], stats::median, na.rm = TRUE)
+        })
+        gene <- matrix(
+            gene,
+            ncol = ncol(amplicon),
+            dimnames = list(sort(unique(of_amplicon[keep])), colnames(amplicon))
+        )
+    }
+    list(amplicon = amplicon, gene = gene)
+}
+
+#' Copy-number states: loss, neutral, gain
+#'
+#' @param ploidy Numeric matrix or vector of copy numbers.
+#' @param loss,gain Below `loss` a loss (0), above `gain` a gain (2), neutral (1) between.
+#' @return Integer states with the shape of `ploidy` (`NA` stays `NA`).
+#' @noRd
+validation_cnv_states <- function(ploidy, loss = 1.5, gain = 2.5) {
+    states <- ifelse(ploidy < loss, 0L, ifelse(ploidy > gain, 2L, 1L))
+    storage.mode(states) <- "integer"
+    states
+}
+
+#' Agreement of a copy-number profile with a reference profile
+#'
+#' Only the rows and columns present in both, and the values finite in both, are compared.
+#'
+#' @param observed,truth Numeric matrices (amplicons or genes x clones).
+#' @param loss,gain Limits of the states (see `validation_cnv_states()`).
+#' @return A one-row data frame: `n`, `mae`, `rmse`, `max_error`, `pearson`, `spearman`
+#'   (`NA` with fewer than 3 values or no variation), `state_agreement` and `state_kappa`.
+#' @noRd
+validation_cnv_agreement <- function(observed, truth, loss = 1.5, gain = 2.5) {
+    rows <- intersect(rownames(observed), rownames(truth))
+    columns <- intersect(colnames(observed), colnames(truth))
+    o <- as.vector(observed[rows, columns, drop = FALSE])
+    t <- as.vector(truth[rows, columns, drop = FALSE])
+    keep <- is.finite(o) & is.finite(t)
+    o <- o[keep]
+    t <- t[keep]
+    correlation <- function(method) {
+        if (length(o) < 3L || stats::sd(o) == 0 || stats::sd(t) == 0) {
+            return(NA_real_)
+        }
+        stats::cor(o, t, method = method)
+    }
+    states_o <- validation_cnv_states(o, loss, gain)
+    states_t <- validation_cnv_states(t, loss, gain)
+    data.frame(
+        n = length(o),
+        mae = if (length(o) > 0L) mean(abs(o - t)) else NA_real_,
+        rmse = if (length(o) > 0L) sqrt(mean((o - t)^2)) else NA_real_,
+        max_error = if (length(o) > 0L) max(abs(o - t)) else NA_real_,
+        pearson = correlation("pearson"),
+        spearman = correlation("spearman"),
+        state_agreement = if (length(o) > 0L) mean(states_o == states_t) else NA_real_,
+        state_kappa = if (length(o) > 0L) validation_genotype_metrics(states_t, states_o)$kappa else NA_real_
+    )
+}
+
+#' Copy ratio of genes from segments
+#'
+#' The value of a gene is the mean of the copy ratios of the segments that overlap it,
+#' weighted by the length of the overlap (as DepMap computes its gene-level table).
+#'
+#' @param segments Data frame: `ProfileID`, `Chromosome`, `Start`, `End`, `SegmentMean`.
+#' @param genes Data frame: `symbol`, `chrom`, `start`, `end` (same genome build as the
+#'   segments, chromosomes written the same way).
+#' @param profiles Profiles to keep (named: the names become the column names).
+#' @return A numeric matrix genes x profiles (`NA` where no segment overlaps).
+#' @noRd
+validation_segment_gene_ratio <- function(segments, genes, profiles) {
+    result <- matrix(
+        NA_real_,
+        nrow(genes),
+        length(profiles),
+        dimnames = list(genes$symbol, names(profiles))
+    )
+    for (p in seq_along(profiles)) {
+        own <- segments[segments$ProfileID == profiles[[p]], , drop = FALSE]
+        for (g in seq_len(nrow(genes))) {
+            on_chrom <- own[as.character(own$Chromosome) == as.character(genes$chrom[g]), , drop = FALSE]
+            overlap <- pmin(on_chrom$End, genes$end[g]) - pmax(on_chrom$Start, genes$start[g]) + 1
+            hit <- overlap > 0 & is.finite(on_chrom$SegmentMean)
+            if (any(hit)) {
+                result[g, p] <- sum(on_chrom$SegmentMean[hit] * overlap[hit]) / sum(overlap[hit])
+            }
+        }
+    }
+    result
+}
+
+#' Copy numbers that the CNV tab should find, from published copy ratios
+#'
+#' The profile of a clone is twice the ratio of its counts to those of the reference
+#' clone, after each cell has been scaled by its median ratio over the amplicons. The
+#' published copy ratios (relative to the ploidy of each line) give the same quantity:
+#' each amplicon takes the ratio of its gene, the ratio of a line to the reference line
+#' is divided by its median over the amplicons, and the genes take the median of their
+#' amplicons.
+#'
+#' @param ratio Numeric matrix genes x lines of published copy ratios.
+#' @param ref_line The reference line (its column of `ratio`).
+#' @param genes Gene of each amplicon of the profile (named by amplicon).
+#' @return A numeric matrix genes x lines (the reference line at 2).
+#' @noRd
+validation_cnv_expected <- function(ratio, ref_line, genes) {
+    genes <- genes[!is.na(genes) & genes %in% rownames(ratio)]
+    per_amplicon <- ratio[genes, , drop = FALSE] / ratio[genes, ref_line]
+    per_amplicon <- sweep(per_amplicon, 2L, apply(per_amplicon, 2L, stats::median, na.rm = TRUE), "/")
+    expected <- apply(2 * per_amplicon, 2L, function(x) tapply(x, genes, stats::median, na.rm = TRUE))
+    matrix(expected, ncol = ncol(ratio), dimnames = list(sort(unique(genes)), colnames(ratio)))
+}
+
+#' Log2 ratios between lines, centred
+#'
+#' The ratio of two lines does not depend on the reference clone, up to a factor; the
+#' log2 ratio of each gene is centred on its median over the genes.
+#'
+#' @param profile Numeric matrix genes x lines.
+#' @param pairs List of pairs of lines, `c(first, second)`.
+#' @return A data frame: `pair`, `gene`, `log2_ratio`.
+#' @noRd
+validation_cnv_pair_ratios <- function(profile, pairs) {
+    do.call(rbind, lapply(pairs, function(pair) {
+        values <- log2(profile[, pair[[1L]]]) - log2(profile[, pair[[2L]]])
+        values[!is.finite(values)] <- NA_real_
+        data.frame(
+            pair = paste(pair, collapse = "/"),
+            gene = rownames(profile),
+            log2_ratio = values - stats::median(values, na.rm = TRUE),
+            stringsAsFactors = FALSE,
+            row.names = NULL
+        )
+    }))
+}
