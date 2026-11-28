@@ -29,29 +29,8 @@ invisible(file.copy(file.path(validation_dir(), "validation.yml"), file.path(out
 
 # ---- The cells and the variants of the pipeline
 f <- cfg$filters
-h5 <- normalizePath(file.path(validation_dir(), cfg$dataset$file), mustWork = TRUE)
-message("Loading ", h5)
-obj <- suppressMessages(v("loadH5_HDF5_biocond")(filepath = h5, sample_name = cfg$dataset$sample_name))
-obj <- suppressMessages(v("filter_variant_ScIGMA_mae")(
-    obj,
-    min.dp = f$min_dp,
-    min.gq = f$min_gq,
-    vaf.ref = f$vaf_ref,
-    vaf.hom = f$vaf_hom,
-    vaf.het = f$vaf_het,
-    min.cell.pt = f$min_cell_pt,
-    min.mut.cell.pt = f$min_mut_cell_pt
-))
+obj <- load_filtered_object(cfg)
 variants <- unlist(cfg$variants)
-absent <- setdiff(variants, rownames(obj$mae[["dna_variants"]]))
-if (length(absent) > 0L) {
-    stop("Variants absent after the filters: ", paste(absent, collapse = ", "), call. = FALSE)
-}
-# Without the online annotation: COMPASS takes the gene of a variant as a label only
-rowdata <- SummarizedExperiment::rowData(obj$mae[["dna_variants"]])
-if (!"gene" %in% colnames(rowdata)) {
-    SummarizedExperiment::rowData(obj$mae[["dna_variants"]]) <- v("unannotated_variant_rowdata")(rowdata)
-}
 
 # ---- COMPASS inputs, native calls and populations
 inputs <- suppressMessages(v("prepare_compass_inputs")(obj, variants))

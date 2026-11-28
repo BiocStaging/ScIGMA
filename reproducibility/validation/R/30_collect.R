@@ -147,6 +147,41 @@ per_variant$recall <- ifelse(per_variant$answered > 0, per_variant$correct / per
 per_variant <- per_variant[order(per_variant$population, per_variant$method, per_variant$variant, per_variant$truth, per_variant$fraction), ]
 utils::write.csv(per_variant, file.path(out, "per_variant.csv"), row.names = FALSE)
 
+# Per line (labels file of validation.yml), pooled over the runs of a fraction: share of the
+# answered hidden genotypes that are right, by true genotype and over all of them
+labels <- read_cell_labels(cfg)
+per_line <- NULL
+if (!is.null(labels)) {
+    calls$line <- ifelse(is.na(labels[calls$cell]), "absent", labels[calls$cell])
+    per_line <- do.call(rbind, lapply(methods, function(method) {
+        predicted <- calls[[method]]
+        judged <- data.frame(
+            calls[, c("population", "fraction", "kind", "line", "truth")],
+            n = 1L,
+            answered = as.integer(!is.na(predicted)),
+            correct = as.integer(!is.na(predicted) & predicted == calls$truth)
+        )
+        by_truth <- stats::aggregate(
+            cbind(n, answered, correct) ~ population + fraction + kind + line + truth,
+            data = judged,
+            FUN = sum
+        )
+        overall <- stats::aggregate(
+            cbind(n, answered, correct) ~ population + fraction + kind + line,
+            data = judged,
+            FUN = sum
+        )
+        overall$truth <- "all"
+        counts <- rbind(by_truth, overall[, names(by_truth)])
+        counts$method <- method
+        counts
+    }))
+    per_line$share_right <- ifelse(per_line$answered > 0, per_line$correct / per_line$answered, NA_real_)
+    per_line$coverage <- per_line$answered / per_line$n
+    per_line <- per_line[order(per_line$population, per_line$line, per_line$method, per_line$truth, per_line$fraction), ]
+    utils::write.csv(per_line, file.path(out, "per_line.csv"), row.names = FALSE)
+}
+
 # ---- Figures (the tables above are their table view)
 method_colours <- c(COMPASS = "#257de0", B0 = "#f47230", B2 = "#00b894", B3 = "#f2a600")
 method_shapes <- c(COMPASS = 16, B0 = 17, B2 = 15, B3 = 18)
@@ -241,5 +276,27 @@ if (nrow(mutants) > 0L) {
         ) +
         theme_validation
     ggsave(file.path(out, "compass_mutants_by_variant.pdf"), figure_variants, width = 9, height = 6)
+}
+if (!is.null(per_line)) {
+    by_line <- per_line[per_line$kind == "hidden" & per_line$truth == "all", ]
+    line_order <- c(names(cfg$cnv$lines), unlist(cfg$labels$exclude), "absent")
+    by_line$line <- factor(by_line$line, levels = c(line_order, setdiff(unique(by_line$line), line_order)))
+    by_line <- by_line[!is.na(by_line$line), ]
+    by_line$line_label <- sprintf("%s", by_line$line)
+    figure_lines <- ggplot(by_line, aes(100 * fraction, share_right, colour = method, shape = method)) +
+        geom_line(linewidth = 0.6) +
+        geom_point(size = 2) +
+        facet_wrap(~line, nrow = 2L) +
+        scale_colour_manual(values = method_colours, labels = method_labels, breaks = names(method_colours)) +
+        scale_shape_manual(values = method_shapes, labels = method_labels, breaks = names(method_colours)) +
+        scale_x_continuous(breaks = fraction_breaks) +
+        coord_cartesian(ylim = c(0, 1)) +
+        labs(
+            x = "Known genotypes hidden (%)",
+            y = "Hidden genotypes found (share of those answered)",
+            caption = "Lines from the labels file; pooled over the runs of a fraction; per_line.csv gives the counts and the coverage."
+        ) +
+        theme_validation
+    ggsave(file.path(out, "accuracy_by_line.pdf"), figure_lines, width = 10, height = 6)
 }
 message("Tables and figures written to ", out)

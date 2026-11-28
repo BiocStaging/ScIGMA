@@ -19,8 +19,9 @@ default:
   confident:
     min_dp: 30
     min_gq: 60
-  # complete: the cells with a known call at every variant (main analysis); all: every filtered cell
-  populations: ["complete", "all"]
+  # all: every filtered cell. The other option, complete (the cells with a known call at every
+  # variant), is not used: its result depends on the composition of that subset (README.md, Limits)
+  populations: ["all"]
   masking:
     # Shares of the known genotypes of the population that are hidden
     fractions: [0.05, 0.10, 0.20, 0.30, 0.50, 0.70, 0.90]
@@ -37,3 +38,47 @@ default:
   bootstrap:
     replicates: 1000
     seed: 4001
+  # Line of each cell, given by the user on 2026-11-28 (1,313 barcodes; git-ignored data folder).
+  # Cells with an excluded label are kept apart (genotypes) or left out (copy number)
+  labels:
+    file: "../data/barcodes_lignees.csv"
+    md5: "92bfc73b326d70e3bed6f641d52b7b12"
+    exclude: ["Doublet_probable", "Indetermine"]
+  # Copy number of the clones (CNV tab): robustness to hidden counts and agreement with the
+  # published copy ratios of the four lines (README.md, "Copy number")
+  cnv:
+    # The CNV filters of the pipeline (reproducibility/config.yml)
+    filters: {completeness: 50, read_depth: 10, mean_read_depth: 10}
+    # Identity of the cells: `labels` (the file above) or `compass` (the nodes of one COMPASS run on
+    # all the cells, named after the line whose TP53 genotypes they carry, in the order of `variants`).
+    # The COMPASS nodes attach a cell without its line-defining TP53 call to the largest compatible
+    # node (README.md, Limits), so `labels` is used; the run is kept to compare both identities
+    identity: "labels"
+    compass_seed: 42
+    lines:
+      Raji: [1, 0, 1, 0]
+      KG1: [0, 2, 0, 0]
+      K562: [0, 0, 0, 2]
+      TOM1: [0, 0, 0, 0]
+    reference_line: "TOM1"
+    # Copy-number states of a profile: loss below, gain above
+    states: {loss: 1.5, gain: 2.5}
+    masking:
+      schemes: ["entries", "cells"]
+      fractions: [0.05, 0.10, 0.20, 0.30, 0.50, 0.70, 0.90]
+      seeds: [101, 102, 103, 104, 105, 106, 107, 108, 109, 110]
+    bootstrap:
+      replicates: 1000
+      seed: 4001
+    # Published copy ratios: DepMap 24Q4 Public (CC BY 4.0), segments of the default DNA profile
+    # of each line (GATK copy-ratio segments, hg38); genes placed with EnsDb.Hsapiens.v86 (GRCh38)
+    depmap:
+      release: "DepMap 24Q4 Public"
+      doi: "10.25452/figshare.plus.27993248.v1"
+      models: {Raji: "ACH-000654", KG1: "ACH-000386", K562: "ACH-000551", TOM1: "ACH-001209"}
+      profiles:
+        url: "https://ndownloader.figshare.com/files/51065339"
+        md5: "4d342a03701c0a4c0742fedb56c1de40"
+      segments:
+        url: "https://ndownloader.figshare.com/files/51065333"
+        md5: "79fc5cf5c46f215ef085dddaa0e56860"

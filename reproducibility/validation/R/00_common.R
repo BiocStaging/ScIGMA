@@ -35,9 +35,9 @@ read_validation_config <- function() {
     config::get(file = file.path(validation_dir(), "validation.yml"))
 }
 
-# New dated output folder: an existing folder is never reused
-new_output_dir <- function() {
-    root <- file.path(validation_dir(), "..", "results", "validation", "masking")
+# New dated output folder (under results/validation/<kind>/): an existing folder is never reused
+new_output_dir <- function(kind = "masking") {
+    root <- file.path(validation_dir(), "..", "results", "validation", kind)
     dir <- file.path(root, format(Sys.time(), "%Y%m%d_%H%M%S"))
     if (dir.exists(dir)) {
         stop("The output folder exists already: ", dir, call. = FALSE)
@@ -106,4 +106,60 @@ write_session_info <- function(out) {
         ),
         file.path(out, "session_info.txt")
     )
+}
+
+# The 4-cell-lines file, filtered as the pipeline does, without the online annotation
+# (COMPASS takes the gene of a variant as a label only)
+load_filtered_object <- function(cfg) {
+    f <- cfg$filters
+    h5 <- normalizePath(file.path(validation_dir(), cfg$dataset$file), mustWork = TRUE)
+    message("Loading ", h5)
+    obj <- suppressMessages(v("loadH5_HDF5_biocond")(filepath = h5, sample_name = cfg$dataset$sample_name))
+    obj <- suppressMessages(v("filter_variant_ScIGMA_mae")(
+        obj,
+        min.dp = f$min_dp,
+        min.gq = f$min_gq,
+        vaf.ref = f$vaf_ref,
+        vaf.hom = f$vaf_hom,
+        vaf.het = f$vaf_het,
+        min.cell.pt = f$min_cell_pt,
+        min.mut.cell.pt = f$min_mut_cell_pt
+    ))
+    variants <- unlist(cfg$variants)
+    absent <- setdiff(variants, rownames(obj$mae[["dna_variants"]]))
+    if (length(absent) > 0L) {
+        stop("Variants absent after the filters: ", paste(absent, collapse = ", "), call. = FALSE)
+    }
+    rowdata <- SummarizedExperiment::rowData(obj$mae[["dna_variants"]])
+    if (!"gene" %in% colnames(rowdata)) {
+        SummarizedExperiment::rowData(obj$mae[["dna_variants"]]) <- v("unannotated_variant_rowdata")(rowdata)
+    }
+    obj
+}
+
+# Line of each cell from the labels file of validation.yml (checked by MD5): a named character
+# vector by barcode; `NULL` when the file is absent. With `drop_excluded`, the excluded labels
+# (doublets, undetermined) become NA.
+read_cell_labels <- function(cfg, drop_excluded = FALSE) {
+    if (is.null(cfg$labels$file)) {
+        return(NULL)
+    }
+    path <- file.path(validation_dir(), cfg$labels$file)
+    if (!file.exists(path)) {
+        warning("The labels file is absent: ", path, call. = FALSE)
+        return(NULL)
+    }
+    md5 <- unname(tools::md5sum(path))
+    if (!is.null(cfg$labels$md5) && !identical(md5, cfg$labels$md5)) {
+        stop(sprintf("MD5 of the labels file is %s, expected %s.", md5, cfg$labels$md5), call. = FALSE)
+    }
+    table <- utils::read.csv(path, stringsAsFactors = FALSE)
+    if (!all(c("barcode", "cell_line") %in% names(table)) || anyDuplicated(table$barcode)) {
+        stop("The labels file needs the columns barcode and cell_line, one row per barcode.", call. = FALSE)
+    }
+    labels <- stats::setNames(table$cell_line, table$barcode)
+    if (drop_excluded) {
+        labels[labels %in% unlist(cfg$labels$exclude)] <- NA_character_
+    }
+    labels
 }
