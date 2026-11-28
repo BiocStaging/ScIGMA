@@ -41,6 +41,11 @@ run_scigma_pipeline <- function(
         dplyr::filter(cdna %in% params$indels_selected)
     ScIGMA_data$variants.filtered <- selected_variants
 
+    # The clones of the native calls name the clones once, as in the application:
+    # a COMPASS clone takes the name of the native clone with the same genotype
+    # (config: cnv_clonal_inference$ref_clone is such a name)
+    ScIGMA:::build_native_clones(ScIGMA_data, selected_variants)
+
     # 4. Run COMPASS
     message("Run COMPASS...")
     ScIGMA_data <- ScIGMA:::run_compass_inference(

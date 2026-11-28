@@ -23,6 +23,8 @@ ScIGMA_object <- R6::R6Class(
         cnv.active.clones = NULL,
         dna.clones_pre_compass = NULL,
         dna_clone_colors = NULL,
+        # One name per genotype signature, native and COMPASS (see utils_clone_names.R)
+        dna_clone_names = NULL,
         protein_gates = NULL,
         seed_log = list(), # Seeds used by the stochastic steps (step = seed)
 
@@ -51,6 +53,10 @@ ScIGMA_object <- R6::R6Class(
             }
             if (!is.null(self$dna_clone_colors)) {
                 names(self$dna_clone_colors)[names(self$dna_clone_colors) == old_name] <- new_name
+            }
+            # A name is one genotype: the native and the COMPASS views both take the new name
+            if (!is.null(self$dna_clone_names)) {
+                self$dna_clone_names$Clone[self$dna_clone_names$Clone == old_name] <- new_name
             }
             gargoyle::trigger("dna_clones_renamed")
             invisible(self)
@@ -95,6 +101,7 @@ ScIGMA_object <- R6::R6Class(
             self$cnv.active.clones <- NULL
             self$dna.clones_pre_compass <- NULL
             self$dna_clone_colors <- NULL
+            self$dna_clone_names <- NULL
             self$protein_gates <- NULL
             self$seed_log <- list()
 

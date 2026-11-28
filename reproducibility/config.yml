@@ -14,7 +14,9 @@ default:
     cnv_ampReadDepth: 10
     cnv_meanCellReadDepth: 10
   cnv_clonal_inference:
-    ref_clone: "clone_04"
+    # The clone WT on the four TP53 variants. COMPASS clones take the name of the native clone
+    # with the same genotype; numbered by their own sizes, this one was "clone_04"
+    ref_clone: "clone_03"
   protein_normalization:
     normalization_method: "NSP"
   protein_umap:

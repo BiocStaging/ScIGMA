@@ -285,7 +285,13 @@ filter_variant_ScIGMA_mae <- function(
 #'   or 3/NA (MISS).
 #' @param target_variants_df Data.frame. Must contain a `variant_id` column
 #'   with full variant nomenclatures (e.g., used as ground truth for labels).
+#' @param ignore_missing Logical. Cells with a missing genotype
 #'   (`MISS`) for any target variant are flagged as 'unassigned'. Default FALSE.
+#' @param clone_names Named character vector of clone names by signature key
+#'   (see `clone_name_lookup()`), or `NULL`. A signature with a known name keeps
+#'   it; the others are numbered after the largest number in use. `NULL`:
+#'   `clone_01`, `clone_02`, ... from the largest clone, ties broken by the
+#'   signature key.
 #'
 #' @return A named list containing two elements:
 #'   \item{cell_metadata}{Tibble mapping `cell_barcode` to `clonal_cluster_id`}
@@ -301,7 +307,8 @@ filter_variant_ScIGMA_mae <- function(
 generate_clonal_labels <- function(
     ngt_matrix,
     target_variants_df,
-    ignore_missing = FALSE
+    ignore_missing = FALSE,
+    clone_names = NULL
 ) {
     # 1. Data preparation and variant mapping
     # Extract full nomenclature (ground truth for biological labels)
@@ -360,15 +367,23 @@ generate_clonal_labels <- function(
         processed_cells <- processed_cells %>% mutate(is_valid = TRUE)
     }
 
-    # 6. Build cluster lookup table (Definitions)
+    # 6. Build cluster lookup table (Definitions): largest clone first, ties broken
+    # by the signature key (independent of the order of the variants); the names
+    # already known for a signature are kept (see utils_clone_names.R)
     cluster_definitions <- processed_cells %>%
         filter(is_valid) %>%
         group_by(signature_string) %>%
         mutate(n_cells = n()) %>%
         ungroup() %>%
-        distinct(signature_string, n_cells) %>%
-        arrange(desc(n_cells), signature_string) %>%
-        mutate(clonal_cluster_id = sprintf("clone_%02d", row_number())) %>%
+        distinct(signature_string, n_cells)
+    cluster_definitions$signature_key <- clone_signature_key(cluster_definitions$signature_string)
+    cluster_definitions <- cluster_definitions %>%
+        arrange(desc(n_cells), signature_key)
+    cluster_definitions$clonal_cluster_id <- name_clone_signatures(
+        cluster_definitions$signature_key,
+        clone_names
+    )
+    cluster_definitions <- cluster_definitions %>%
         select(clonal_cluster_id, genotype_signature = signature_string)
 
     # 7. Final assignment via relational join
@@ -543,10 +558,14 @@ generate_dna_variant_heatmap <- function(
             tmp_heamtap_matrix_filtered_withMissing == 3
         ] <- NA
     }
+    # The names of the clones are those of the table of the object (one name per
+    # genotype, in the native and the COMPASS views, renaming included)
+    clone_names <- clone_name_lookup(obj)
     results_clustering <- generate_clonal_labels(
         ngt_matrix = tmp_heamtap_matrix_filtered_noMissing,
         target_variants_df = selected_variants_df,
-        ignore_missing = TRUE
+        ignore_missing = TRUE,
+        clone_names = clone_names
     )
 
     clustered_samples <- setNames(
@@ -566,17 +585,16 @@ generate_dna_variant_heatmap <- function(
     nonSmall_cluster <- clustered_samples[clustered_samples != "small"] |>
         sort() |>
         as.factor()
+    # Largest clone first; the names are those of generate_clonal_labels(), not
+    # renumbered here (without a table of the names they already follow the sizes)
     nonSmall_cluster <- forcats::fct_infreq(nonSmall_cluster)
-    levels(nonSmall_cluster) <- sprintf(
-        "clone_%02d",
-        seq_along(levels(nonSmall_cluster))
-    )
     clustered_samples <- forcats::fct_c(nonSmall_cluster, small_cluster)
     names(clustered_samples) <- c(names(nonSmall_cluster), names(small_cluster))
 
     clustered_samples <- forcats::fct_infreq(clustered_samples)
 
-    if (!is.null(obj$dna_clones_renamed)) {
+    # Objects without a table of the names keep the clones renamed by the user
+    if (is.null(clone_names) && !is.null(obj$dna_clones_renamed)) {
         valid_cells <- intersect(
             names(obj$dna_clones_renamed),
             rownames(tmp_heamtap_matrix_filtered_noMissing)
@@ -1011,18 +1029,26 @@ apply_compass_results <- function(
         target_variants_df <- obj$variants.filtered
     }
 
+    # A COMPASS clone takes the name of the native clone with the same genotype;
+    # a genotype that only COMPASS sees takes the next free number
     clustering_res <- generate_clonal_labels(
         ngt_matrix = mat_imputed_for_clones,
         target_variants_df = target_variants_df,
-        ignore_missing = FALSE
+        ignore_missing = FALSE,
+        clone_names = clone_name_lookup(obj, "native")
     )
 
     obj$dna.clones <- setNames(
         as.factor(clustering_res$cell_metadata$clonal_cluster_id),
         clustering_res$cell_metadata$cell_barcode
     )
+    record_clone_names(obj, clustering_res$cluster_definitions, "compass")
 
-    obj$dna_clone_colors <- generate_clone_palette(obj$dna.clones)
+    # One colour per name, hence per genotype, in the native and the COMPASS figures
+    obj$dna_clone_colors <- generate_clone_palette(c(
+        levels(obj$dna.clones),
+        setdiff(levels(obj$dna.clones_pre_compass), "small")
+    ))
 
     tree_dot_content <- if (file.exists(tree_dot_path)) {
         paste(readLines(tree_dot_path, warn = FALSE), collapse = "\n")
@@ -1084,6 +1110,11 @@ drop_compass_results <- function(obj) {
     obj$dna.clones <- NULL
     obj$dna_clones_renamed <- NULL
     obj$cnv.active.clones <- NULL
+    # The names of the native clones stay; those of the COMPASS genotypes go
+    if (!is.null(obj$dna_clone_names)) {
+        native <- obj$dna_clone_names[obj$dna_clone_names$Source == "native", , drop = FALSE]
+        obj$dna_clone_names <- if (nrow(native) > 0L) native else NULL
+    }
     invisible(obj)
 }
 

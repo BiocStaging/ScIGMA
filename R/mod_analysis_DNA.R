@@ -327,45 +327,8 @@ mod_analysis_DNA_server <- function(id, ScIGMA_data) {
                         ) # Add label
                         ScIGMA_data$variants.filtered <- selected_df
 
-                        short_vars <- rownames(selected_df)
-                        gt_raw <- t(as.matrix(SummarizedExperiment::assay(
-                            ScIGMA_data$mae[["dna_variants"]],
-                            "gt"
-                        ))[short_vars, , drop = FALSE])
-                        msk_raw <- t(as.matrix(SummarizedExperiment::assay(
-                            ScIGMA_data$mae[["dna_variants"]],
-                            "variant_filter_mask"
-                        ))[short_vars, , drop = FALSE]) !=
-                            0
-
-                        # Apply mask (3 = Missing/Dropout)
-                        gt_raw[cbind(
-                            row(msk_raw)[msk_raw],
-                            col(msk_raw)[msk_raw]
-                        )] <- 3L
-                        gt_complete_cells <- gt_raw[
-                            rowSums(gt_raw == 3L) == 0,
-                            ,
-                            drop = FALSE
-                        ]
-
-                        if (nrow(gt_complete_cells) > 0) {
-                            res_raw <- generate_clonal_labels(
-                                gt_complete_cells,
-                                selected_df,
-                                ignore_missing = TRUE
-                            )
-                            ScIGMA_data$dna.clones <- setNames(
-                                as.factor(
-                                    res_raw$cell_metadata$clonal_cluster_id
-                                ),
-                                res_raw$cell_metadata$cell_barcode
-                            )
-                            ScIGMA_data$dna.clones_pre_compass <- ScIGMA_data$dna.clones
-                            ScIGMA_data$dna_clone_colors <- generate_clone_palette(
-                                ScIGMA_data$dna.clones
-                            )
-
+                        # The native clones name the clones once: COMPASS reuses their names
+                        if (!is.null(build_native_clones(ScIGMA_data, selected_df))) {
                             bslib::nav_show(
                                 id = "dna_tabs",
                                 target = "compass_tab"

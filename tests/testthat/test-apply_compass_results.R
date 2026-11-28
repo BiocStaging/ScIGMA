@@ -153,4 +153,11 @@ test_that("a new selection of variants in the DNA tab removes the stale COMPASS 
     # not the COMPASS clones of the eight singlets
     expect_false(identical(obj$dna.clones, stale_clones))
     expect_setequal(names(obj$dna.clones), c("c1", "c3", "c4", "c7"))
+    # Four signatures of one cell each, numbered by their keys: they start the table of the names
+    expect_identical(
+        as.character(obj$dna.clones[c("c7", "c4", "c3", "c1")]),
+        c("clone_01", "clone_02", "clone_03", "clone_04")
+    )
+    expect_identical(obj$dna_clone_names$Source, rep("native", 4))
+    expect_setequal(obj$dna_clone_names$Clone, levels(obj$dna.clones))
 })

@@ -10,7 +10,7 @@ utils::globalVariables(c(
     "gene_symbol", "group", "group_by", "h5ls", "hgvsc", "hgvsp", "if_else", "input",
     "is_valid", "n", "n_cells", "n_variants", "name",
     "original_variant", "otype", "percent", "protein", "ptn_expression",
-    "rename", "seqnames", "signature_string", "start_pos", "summarise",
+    "rename", "seqnames", "signature_key", "signature_string", "start_pos", "summarise",
     "transcript_consequences", "transcript_id", "umap_1", "umap_2", "ungroup",
     "value", "variant_id", "variant_type", "where", "x_position"
 ))
