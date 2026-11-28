@@ -101,23 +101,32 @@ clone_colour_values <- function(colors, labels, shown, grey_label = NULL) {
 #' Clones for the CNV analysis, restricted to the cells with native support
 #'
 #' The cells below the threshold are left out (they get no clone), and the number
-#' of them is kept with the clones, for the figures to say it.
+#' of them is kept with the clones, for the figures to say it. Only the COMPASS
+#' clones are restricted: the clones built from the native calls are native by
+#' construction.
 #'
 #' @param obj A `ScIGMA_object` (R6).
 #' @param clones Named factor of clones by barcode.
 #' @param min_native_pct Smallest share of native calls of a cell that stays; 0
 #'   leaves everything.
+#' @param use_compass Whether `clones` are the COMPASS clones (`FALSE`: the
+#'   clones built from the native calls, see `select_dna_clones()`).
 #' @return The clones, with the attribute `native_filter` (list: `min_native_pct`,
-#'   `n_below`) when cells were left out. Stops when no cell stays.
+#'   `n_below`) when cells were left out, and the attribute `compass_clones` set
+#'   to `FALSE` for the clones built from the native calls (read by
+#'   `cnv_clone_labels()`). Stops when no cell stays.
 #' @noRd
-cnv_active_clones <- function(obj, clones, min_native_pct = 0) {
+cnv_active_clones <- function(obj, clones, min_native_pct = 0, use_compass = TRUE) {
     restriction <- restrict_clones_by_native_support(
-        obj, clones, use_compass = TRUE, min_native_pct, "remove"
+        obj, clones, use_compass = use_compass, min_native_pct, "remove"
     )
     if (!is.null(native_support_message(restriction))) {
         stop(native_support_message(restriction), call. = FALSE)
     }
     kept <- restriction$kept
+    if (!isTRUE(use_compass) && !is.null(kept)) {
+        attr(kept, "compass_clones") <- FALSE
+    }
     if (restriction$active) {
         attr(kept, "native_filter") <- list(
             min_native_pct = restriction$min_native_pct,

@@ -963,7 +963,9 @@ generate_cnv_heatmap_filtered <- function(
 #' Labels of the clones of the CNV figures
 #'
 #' The clones that the CNV analysis uses (`cnv.active.clones`, or `dna.clones`),
-#' with their size and their share of native genotype calls after COMPASS.
+#' with their size and their share of native genotype calls after COMPASS. The
+#' clones built from the native calls (switch "Use COMPASS imputed clones" off,
+#' attribute `compass_clones` set by `cnv_active_clones()`) keep their names.
 #'
 #' @param obj A `ScIGMA_object` (R6).
 #' @param show_origin Whether to give the support.
@@ -977,7 +979,8 @@ cnv_clone_labels <- function(obj, show_origin = TRUE) {
     if (is.null(clones)) {
         return(NULL)
     }
-    clone_support_labels(obj, clones, use_compass = TRUE, show_origin = show_origin)
+    use_compass <- !isFALSE(attr(clones, "compass_clones"))
+    clone_support_labels(obj, clones, use_compass = use_compass, show_origin = show_origin)
 }
 
 #' Generate CNV Lineplot (Filtered)

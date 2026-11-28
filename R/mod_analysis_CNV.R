@@ -100,8 +100,8 @@ mod_analysis_CNV_server <- function(id, ScIGMA_data) {
                                         slider_id = "cnv_min_native_pct",
                                         value = shiny::isolate(input$cnv_min_native_pct),
                                         help = paste(
-                                            "Applied with Apply Filters: the cells below the minimum are left",
-                                            "out of the CNV analysis. 0 keeps every cell."
+                                            "Applied with Apply Filters to the COMPASS imputed clones: the cells",
+                                            "below the minimum are left out of the CNV analysis. 0 keeps every cell."
                                         )
                                     )
                                 ),
@@ -359,7 +359,20 @@ mod_analysis_CNV_server <- function(id, ScIGMA_data) {
                     }
                     req(ScIGMA_data$variants.filtered)
                 } else {
-                    req(ScIGMA_data$dna.clones)
+                    # After COMPASS `dna.clones` holds the COMPASS clones: the switch off asks
+                    # for the clones built from the native calls
+                    native_clones <- select_dna_clones(ScIGMA_data, use_compass = FALSE)
+                    if (is.null(native_clones)) {
+                        shiny::showNotification(
+                            paste(
+                                "The clones built from the native genotypes are not available:",
+                                "draw the DNA heatmap without the COMPASS genotypes, or turn",
+                                "'Use COMPASS imputed clones' on."
+                            ),
+                            type = "error"
+                        )
+                        return()
+                    }
                 }
 
                 min_native_pct <- native_pct_value(input$cnv_min_native_pct)
@@ -383,14 +396,15 @@ mod_analysis_CNV_server <- function(id, ScIGMA_data) {
                         )
                         ht_res$clones
                     } else {
-                        ScIGMA_data$dna.clones
+                        native_clones
                     }
 
-                    # The cells whose clone rests on too few native genotype calls are left out
+                    # The cells whose COMPASS clone rests on too few native genotype calls are left out
                     active_clones <- cnv_active_clones(
                         ScIGMA_data,
                         active_clones,
-                        min_native_pct
+                        min_native_pct,
+                        use_compass = use_compass
                     )
 
                     list(

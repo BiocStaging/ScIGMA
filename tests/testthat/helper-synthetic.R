@@ -414,6 +414,19 @@ origin_clones <- function() {
         names(origin_cell_nodes())
     )
 }
+# The clones built from the native calls of precompass_origin_object(), as the DNA heatmap
+# gives them (cells whose four target calls are all native and usable: c1, c3, c4, c7, d1, d2;
+# signatures, ties broken in the C locale: c1 and d1 all WT; c7 HET-HET-WT-HOM; d2 HET-HET-WT-WT;
+# c4 HET-WT-WT-WT; c3 WT-HET-WT-WT). The doublets d1 and d2 are not in compass_origin_object().
+origin_native_clones <- function() {
+    stats::setNames(
+        factor(
+            c("clone_01", "clone_01", "clone_02", "clone_03", "clone_04", "clone_05"),
+            levels = sprintf("clone_%02d", 1:5)
+        ),
+        c("c1", "d1", "c7", "d2", "c4", "c3")
+    )
+}
 origin_variants_filtered <- function() {
     ids <- origin_variant_ids()[1:4]
     # A data frame, as the DNA tab builds it from the annotation of the variants

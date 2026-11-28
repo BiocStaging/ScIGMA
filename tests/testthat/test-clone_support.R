@@ -142,6 +142,33 @@ test_that("the clones of the CNV analysis keep how many cells were left out", {
     expect_error(cnv_active_clones(obj, origin_clones(), 100.5), "No cell has at least 100.5%")
 })
 
+test_that("the native clones of the fixture are those of the DNA heatmap", {
+    obj <- precompass_origin_object()
+    clones <- generate_dna_variant_heatmap(obj, obj$variants.filtered)$clones
+    expect_identical(clones[names(origin_native_clones())], origin_native_clones())
+    expect_setequal(names(clones), names(origin_native_clones()))
+})
+
+test_that("the native clones of the CNV analysis are not restricted and carry no native share", {
+    obj <- compass_origin_object(with_origin = TRUE)
+    # The COMPASS clones: restricted by the threshold, labelled with their native share
+    compass_kept <- cnv_active_clones(obj, origin_clones(), 50)
+    expect_identical(attr(compass_kept, "native_filter")$n_below, 2L)
+    obj$cnv.active.clones <- compass_kept
+    expect_match(cnv_clone_labels(obj)[["clone_01"]], "% native)", fixed = TRUE)
+
+    # The native clones: the threshold leaves nothing out, the labels are the names
+    native <- origin_native_clones()
+    kept <- cnv_active_clones(obj, native, 50, use_compass = FALSE)
+    expect_identical(names(kept), names(native))
+    expect_identical(as.character(kept), as.character(native))
+    expect_null(attr(kept, "native_filter"))
+    expect_false(attr(kept, "compass_clones"))
+    obj$cnv.active.clones <- kept
+    expect_identical(cnv_clone_labels(obj), stats::setNames(levels(native), levels(native)))
+    expect_null(cnv_native_note(obj))
+})
+
 test_that("the caption says what the threshold left out, whether or not the origin is shown", {
     obj <- compass_origin_object()
     restriction <- restrict_clones_by_native_support(obj, origin_clones(), TRUE, 50)
