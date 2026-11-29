@@ -160,3 +160,21 @@ test_that("a renamed clone keeps its name in the native and the COMPASS views", 
     run_fake_compass(obj)
     expect_identical(as.character(obj$dna.clones[c("c1", "c2", "c3")]), rep("Normal", 3))
 })
+
+
+test_that("tiny native clones take no colour of their own", {
+    compass <- factor(c(rep("clone_01", 50), rep("clone_02", 30), rep("clone_03", 20)))
+    # Two large native clones and 150 native clones of one cell each, out of 1,000 cells
+    native <- factor(c(rep("clone_01", 400), rep("clone_04", 50), sprintf("clone_%03d", 100:249)))
+    expect_identical(
+        clone_palette_names(compass, native, n_cells = 1000),
+        c("clone_01", "clone_02", "clone_03", "clone_04")
+    )
+    expect_identical(clone_palette_names(compass, NULL, n_cells = 1000), levels(compass))
+    # "small" never takes a colour
+    small <- factor(c(rep("small", 500), rep("clone_05", 20)))
+    expect_identical(clone_palette_names(compass, small, n_cells = 1000), c(levels(compass), "clone_05"))
+    # The COMPASS clones keep distinct colours whatever the number of tiny native clones
+    colours <- generate_clone_palette(clone_palette_names(compass, native, n_cells = 1000))
+    expect_length(unique(colours[levels(compass)]), 3L)
+})

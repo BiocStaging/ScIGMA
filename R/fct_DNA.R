@@ -1045,9 +1045,10 @@ apply_compass_results <- function(
     record_clone_names(obj, clustering_res$cluster_definitions, "compass")
 
     # One colour per name, hence per genotype, in the native and the COMPASS figures
-    obj$dna_clone_colors <- generate_clone_palette(c(
-        levels(obj$dna.clones),
-        setdiff(levels(obj$dna.clones_pre_compass), "small")
+    obj$dna_clone_colors <- generate_clone_palette(clone_palette_names(
+        obj$dna.clones,
+        obj$dna.clones_pre_compass,
+        n_cells = ncol(obj$mae[["dna_variants"]])
     ))
 
     tree_dot_content <- if (file.exists(tree_dot_path)) {

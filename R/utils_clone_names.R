@@ -156,3 +156,28 @@ build_native_clones <- function(obj, selected_variants_df) {
     record_clone_names(obj, res$cluster_definitions, "native")
     invisible(clones)
 }
+
+
+#' Clone names that take a colour of their own
+#'
+#' The COMPASS clones and the native clones large enough to be drawn as clones (the DNA
+#' heatmap groups the clones of fewer than `min_share` of the cells as "small"). Without
+#' that limit, a patient with many tiny native clones (one per rare signature) gives a
+#' palette of hundreds of colours, and the COMPASS clones, the first names in it, get
+#' nearly the same colour.
+#'
+#' @param compass_clones Factor of the COMPASS clones.
+#' @param native_clones Factor of the native clones, or `NULL`.
+#' @param n_cells Number of cells the shares are counted on (the cells of the analysis).
+#' @param min_share Smallest share of the cells of a native clone with its own colour.
+#' @return A character vector of clone names.
+#' @noRd
+clone_palette_names <- function(compass_clones, native_clones, n_cells, min_share = 0.01) {
+    names_out <- levels(compass_clones)
+    if (!is.null(native_clones) && length(native_clones) > 0L) {
+        sizes <- table(as.character(native_clones))
+        large <- names(sizes)[sizes / max(n_cells, 1) >= min_share]
+        names_out <- union(names_out, setdiff(large, "small"))
+    }
+    names_out
+}
