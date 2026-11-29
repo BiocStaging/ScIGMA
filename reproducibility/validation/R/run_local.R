@@ -7,6 +7,7 @@
 #   Rscript validation/R/run_local.R --out=<folder>   # resume
 #   Rscript validation/R/run_local.R --tasks=1,3,10   # only these tasks (pilot)
 #   Rscript validation/R/run_local.R --config=<file>  # another configuration (e.g. a patient)
+#   Rscript validation/R/run_local.R --jobs=3         # three tasks at a time (default 1)
 script_dir <- local({
     file_arg <- grep("^--file=", commandArgs(FALSE), value = TRUE)
     if (length(file_arg) > 0L) dirname(sub("^--file=", "", file_arg[1L])) else "validation/R"
@@ -38,18 +39,26 @@ selected <- sub("^--tasks=", "", grep("^--tasks=", args, value = TRUE))
 if (length(selected) > 0L) {
     tasks <- intersect(tasks, as.integer(strsplit(selected[[1L]], ",", fixed = TRUE)[[1L]]))
 }
+jobs_arg <- sub("^--jobs=", "", grep("^--jobs=", args, value = TRUE))
+jobs <- if (length(jobs_arg) > 0L) suppressWarnings(as.integer(jobs_arg[[1L]])) else 1L
+if (is.na(jobs) || jobs < 1L) {
+    stop("--jobs takes a positive whole number.", call. = FALSE)
+}
 dir.create(file.path(out, "logs"), showWarnings = FALSE)
-failed <- integer(0)
-for (task in tasks) {
+run_one <- function(task) {
     log <- file.path(out, "logs", sprintf("task_%s.log", task_label(task)))
     status <- system2(rscript, c(script("20_task.R"), task, paste0("--out=", out)), stdout = log, stderr = log)
-    if (!identical(as.integer(status), 0L)) {
-        failed <- c(failed, task)
-        message("Task ", task, " failed: see ", log)
-    } else {
+    ok <- identical(as.integer(status), 0L)
+    if (ok) {
         message("Task ", task, " of ", nrow(grid), " done")
+    } else {
+        message("Task ", task, " failed: see ", log)
     }
+    ok
 }
+# Forked workers only start Rscript processes: no package, no HDF5 file is open in the parent
+done <- unlist(parallel::mclapply(tasks, run_one, mc.cores = jobs, mc.preschedule = FALSE))
+failed <- tasks[!vapply(done, isTRUE, logical(1))]
 system2(rscript, c(script("30_collect.R"), paste0("--out=", out)))
 if (length(failed) > 0L) {
     message("Failed tasks: ", paste(failed, collapse = ", "))
