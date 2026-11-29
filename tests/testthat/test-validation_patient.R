@@ -28,7 +28,11 @@ test_that("the sex comes from the germline heterozygous variants of chrX outside
     expect_identical(male$verdict, "male")
     expect_identical(male$table$variants_counted, c(6L, 4L))
     expect_identical(male$table$germline_heterozygous, c(0L, 2L))
-    expect_identical(infer(sex_fixture(1))$verdict, "female")
+    # One or two heterozygous chrX variants can be artefacts: no verdict; three make a female
+    expect_identical(infer(sex_fixture(1))$verdict, "undetermined")
+    expect_identical(infer(sex_fixture(2))$verdict, "undetermined")
+    expect_identical(infer(sex_fixture(3))$verdict, "female")
+    expect_identical(infer(sex_fixture(1), min_x_heterozygous = 1)$verdict, "female")
     # Low-frequency artefacts on chrX do not make a male female
     artefacts <- infer(sex_fixture(0, artefacts = 3))
     expect_identical(artefacts$verdict, "male")

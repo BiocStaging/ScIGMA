@@ -1365,7 +1365,9 @@ validation_cnv_pair_ratios <- function(profile, pairs) {
 #' `min_het_share` of its confident calls are heterozygous (a germline heterozygous SNP is
 #' heterozygous in nearly every cell) and the median allele frequency of these calls lies
 #' within `het_af` (low-level artefacts are called heterozygous at low frequencies). The
-#' autosomes show that such variants are found at all.
+#' autosomes show that such variants are found at all. No such variant on chrX gives a
+#' male; at least `min_x_heterozygous` give a female; fewer give no verdict, since one or
+#' two variants can be artefacts (a homologous region, a recurrent amplification error).
 #'
 #' @param gt Integer matrix of genotypes (variants x cells; 0, 1, 2, 3 = missing).
 #' @param gq Matrix of genotype qualities (same dimensions).
@@ -1376,6 +1378,7 @@ validation_cnv_pair_ratios <- function(profile, pairs) {
 #' @param min_het_share Share of heterozygous calls of a germline heterozygous variant.
 #' @param het_af Range of the median allele frequency (percent) of its heterozygous calls.
 #' @param par1_end,par2_start Limits of the pseudo-autosomal regions (hg19 by default).
+#' @param min_x_heterozygous Fewest germline heterozygous chrX variants for a female.
 #' @return A list: `verdict` (`female`, `male` or `undetermined`), `table` (per group chrX
 #'   outside the PARs and autosomes: variants counted and germline heterozygous ones) and
 #'   `variants` (the germline heterozygous variants found, with their shares).
@@ -1391,7 +1394,8 @@ validation_infer_sex <- function(
     min_het_share = 0.8,
     het_af = c(30, 70),
     par1_end = 2699520,
-    par2_start = 154931043
+    par2_start = 154931043,
+    min_x_heterozygous = 3L
 ) {
     chrom <- sub("^chr", "", as.character(chrom))
     confident <- !is.na(gt) & gt >= 0 & gt <= 2 & !is.na(gq) & gq >= min_gq
@@ -1415,8 +1419,10 @@ validation_infer_sex <- function(
         "undetermined"
     } else if (table$germline_heterozygous[1] == 0L) {
         "male"
-    } else {
+    } else if (table$germline_heterozygous[1] >= min_x_heterozygous) {
         "female"
+    } else {
+        "undetermined"
     }
     found <- which(germline_het & (on_x | autosome))
     variants <- data.frame(
