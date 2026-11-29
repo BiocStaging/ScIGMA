@@ -209,3 +209,72 @@ read_cell_labels <- function(cfg, drop_excluded = FALSE) {
     }
     labels
 }
+
+# The tuning grid of COMPASS: chains x chain length x seed (validation.yml, `tuning`), with the
+# number of chain steps of each run (its cost: the chains run one after another without OpenMP)
+tuning_grid <- function(cfg) {
+    grid <- expand.grid(
+        seed = as.integer(unlist(cfg$tuning$seeds)),
+        chain_length = as.integer(unlist(cfg$tuning$chain_lengths)),
+        chains = as.integer(unlist(cfg$tuning$chains))
+    )
+    grid$task <- seq_len(nrow(grid))
+    grid$cost <- grid$chains * grid$chain_length
+    grid[, c("task", "chains", "chain_length", "seed", "cost")]
+}
+
+# The time utility of the system with its options, or NULL when it is absent or does not give
+# the peak memory (macOS: /usr/bin/time -l -p; Linux: GNU /usr/bin/time -v)
+time_utility <- function() {
+    tool <- "/usr/bin/time"
+    if (!file.exists(tool)) {
+        return(NULL)
+    }
+    flags <- if (identical(Sys.info()[["sysname"]], "Darwin")) c("-l", "-p") else "-v"
+    probe <- tempfile("time_probe_")
+    status <- suppressWarnings(system2(tool, c(flags, "-o", probe, "true"), stdout = FALSE, stderr = FALSE, env = "LC_ALL=C"))
+    if (!identical(as.integer(status), 0L) || !file.exists(probe) ||
+        is.na(v("validation_parse_time_output")(readLines(probe))$peak_rss_mb)) {
+        return(NULL)
+    }
+    c(tool, flags)
+}
+
+# One COMPASS run in an R process of its own (validation/R/compass_process.R), under the time
+# utility: the time and the peak memory of COMPASS are measured apart from the rest of the task.
+# Returns the posteriors and one row of resources: the time of COMPASS in the process (elapsed and
+# CPU, user + system over all threads), the memory of the process before COMPASS (R, ScIGMA and the
+# inputs) and its peak (maximum resident set size; macOS also gives the peak memory footprint),
+# and the time of the whole process.
+run_compass_process <- function(inputs, seed, chains, chain_length, patient_sex, prefix) {
+    dir.create(dirname(prefix), recursive = TRUE, showWarnings = FALSE)
+    files <- paste0(prefix, c("_job.rds", "_result.rds", "_time.txt", "_process.log"))
+    names(files) <- c("job", "result", "time", "log")
+    saveRDS(
+        list(inputs = inputs, seed = seed, chains = chains, chain_length = chain_length, patient_sex = patient_sex, prefix = prefix),
+        files[["job"]]
+    )
+    timer <- time_utility()
+    rscript <- file.path(R.home("bin"), "Rscript")
+    child <- c(rscript, file.path(validation_dir(), "R", "compass_process.R"), files[["job"]], files[["result"]])
+    command <- if (is.null(timer)) child else c(timer, "-o", files[["time"]], child)
+    status <- system2(command[[1L]], command[-1L], stdout = files[["log"]], stderr = files[["log"]], env = "LC_ALL=C")
+    if (!identical(as.integer(status), 0L) || !file.exists(files[["result"]])) {
+        stop("The COMPASS process failed: see ", files[["log"]], call. = FALSE)
+    }
+    result <- readRDS(files[["result"]])
+    process <- if (is.null(timer)) {
+        data.frame(process_elapsed_s = NA_real_, process_cpu_s = NA_real_, peak_rss_mb = NA_real_, peak_footprint_mb = NA_real_)
+    } else {
+        v("validation_parse_time_output")(readLines(files[["time"]]))
+    }
+    unlink(files[c("job", "result")])
+    resources <- data.frame(
+        compass_elapsed_s = result$compass_elapsed_s,
+        compass_cpu_s = result$compass_cpu_s,
+        baseline_rss_mb = result$baseline_rss_mb,
+        process
+    )
+    resources$compass_rss_mb <- resources$peak_rss_mb - resources$baseline_rss_mb
+    list(posteriors = result$posteriors, resources = resources)
+}

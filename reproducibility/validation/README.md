@@ -171,12 +171,85 @@ patient); the COMPASS clones carry the node-size prior described above, the clon
 calls do not but hold only the cells with every call known; a sex inferred from few chrX variants is
 weak evidence.
 
+## Tuning
+
+Which number of chains and which chain length COMPASS needs. The grid of `tuning` in the
+configuration crosses the numbers of chains (1, 2, 4, 8), the chain lengths (100 to 4,000 steps) and
+six seeds: 168 runs per dataset, on the cell lines (`validation.yml`) and on the patient
+(`--config=`). Every run gets the same input: the cells of the preparation, with the share
+`tuning.masking.fraction` of the known genotypes hidden by one fixed mask, so that the runs differ
+only by their chains.
+
+Measured per run (`60_tuning_task.R`): the accuracy on the hidden genotypes (balanced over WT and
+HET: COMPASS calls no HOM at a HET variant, see the patient results), the best-tree score of every
+chain (log-likelihood + log-prior, `<prefix>_chain_scores.tsv` written by the C++ code), the imputed
+genotypes, and the time and memory of COMPASS. COMPASS runs in an R process of its own
+(`R/compass_process.R`, started under the time utility of the system: `/usr/bin/time -l -p` on macOS,
+GNU `/usr/bin/time -v` on Linux), which gives its elapsed and CPU time (user + system, all threads),
+the peak memory of the process (maximum resident set size; on macOS also the peak memory footprint)
+and the memory of the process just before COMPASS (R, ScIGMA and the inputs, about 1.2 GB), so that
+the memory COMPASS adds is the difference. Per configuration (`61_tuning_collect.R`): the agreement
+between the runs of the six seeds (adjusted Rand index of the clones, a clone being a genotype
+signature, and share of the genotypes that change), the agreement with the best-scoring run of the
+grid, the mean best-tree score, the median CPU and elapsed times with their range, the CPU time per
+chain step, and the peak memory (median and largest over the seeds).
+
+Choice rule (`tuning.plateau`): among the configurations with a median ARI between seeds of at
+least `min_ari`, a mean share of changed genotypes of at most `max_changed_calls`, an accuracy within
+`accuracy_tolerance` of the best one, a mean best-tree score within `score_relative_tolerance` x |best|
+of the best one and, when `max_memory_mb` is set, a peak memory (largest over the seeds) within that
+limit, take the one with the smallest `cost`: `cpu_s_median` (median CPU time of COMPASS, the default
+since the user asked on 2026-11-28 that time and memory decide) or `chain_steps` (chains x length, the
+first rule); in a tie, the smaller peak memory, then the fewer chains. With `max_miss`, the upper
+chance that every chain of a run misses the best score must also stay within that limit (below).
+No configuration on the plateau: no choice, the tables say which condition fails. Values set by the
+user on 2026-11-28, after the cell-line runs and before the patient runs: `cost: cpu_s_median`,
+`max_miss: 0.01`, `max_memory_mb: 8192`.
+
+Chance of a miss: the share of the chains whose best tree reaches the best score of the grid
+(within the score tolerance), by chain length, each chain counted once (the runs of a seed share
+their chains, see Limits), with its Clopper-Pearson interval; the chance that every chain of a run
+of k chains misses is (1 - p)^k, and its upper bound uses the lower end of the interval. It was added
+after the cell-line runs: six seeds can miss a failure rate of 20 %. On the cell lines a single chain
+of 200 steps reaches the best score in 38 of 48 chains, yet the six one-chain runs of 200 steps all
+did, and the rule without `max_miss` chose them (then 2 x 100, chance of a miss 0.37); with it, the
+choice is 8 x 200 (7.2 s of CPU, 1.24 GB).
+
+```sh
+Rscript validation/R/run_tuning_local.R --jobs=6                                  # cell lines
+Rscript validation/R/run_tuning_local.R --jobs=6 --config=data/patient_<id>.yml   # patient
+Rscript validation/R/run_tuning_local.R --jobs=6 --out=<folder>                   # resume
+Rscript validation/R/run_tuning_local.R --tasks=1,2,163 --jobs=3                  # pilot
+```
+
+On a Slurm cluster: `sbatch_tuning.sh`. Outputs, in `results/validation/[<output_kind>/]tuning/<date_time>/`:
+`tuning_grid.csv` (the runs and their seeds), `tuning_metrics_<task>.csv`,
+`tuning_scores_<task>.csv`, `tuning_genotypes_<task>.rds`, `compass/tuning_<task>/run_time.txt` (output of the
+time utility) (per run); `tuning_runs.csv`,
+`tuning_seed_pairs.csv`, `tuning_summary.csv` (one row per configuration with the conditions of the
+rule and the chance that all its chains miss), `tuning_chain_convergence.csv`, `tuning_choice.txt`,
+`tuning_heatmaps.pdf` and `tuning_frontier.pdf` (the tables are their table view).
+
+Limits: chain i of a run has the seed (seed, i), so at the same seed and length a run with more chains
+holds the chains of the runs with fewer: the configurations are compared on paired chains, and the
+best score cannot drop when chains are added. One mask: the accuracy describes this mask, the
+masking experiment above gives its spread across masks. Times depend on the machine and on the runs
+going on at the same time (`jobs` of each run; the longest runs start first, so the shortest ones end
+the grid with fewer neighbours): compare configurations measured in one grid. On Apple silicon a run
+may land on an efficiency core: the range over the seeds shows it. Memory is measured on the platform
+of the run: on macOS COMPASS has no OpenMP and its chains run one after another; on Linux with
+OpenMP they run at the same time, and the peak memory may grow with the number of chains. A run uses
+two R processes (the task and COMPASS), about 2.5 GB in all; GNU time before 1.8 reported the
+maximum resident set size four times too large.
+
 ## Files
 
 `validation.yml` (parameters and seeds), `R/00_common.R`, `R/10_prepare.R`, `R/20_task.R`,
 `R/30_collect.R`, `R/run_local.R`, `sbatch_masking.sh` (genotypes); `R/40_cnv_prepare.R`,
 `R/41_cnv_masking.R`, `R/42_cnv_reference.R`, `R/43_cnv_collect.R`, `R/run_cnv_local.R` (copy
 number); `patient.example.yml`, `R/50_patient_prepare.R`, `R/51_patient_singlecell.R`,
-`R/run_patient_local.R` (patient). The functions are internal to the package (`R/fct_validation.R`: `validation_masking_task()`,
+`R/run_patient_local.R` (patient); `R/60_tuning_task.R`, `R/compass_process.R`, `R/61_tuning_collect.R`,
+`R/run_tuning_local.R`, `sbatch_tuning.sh` (tuning). The functions are internal to the package
+(`R/fct_validation.R`: `validation_masking_task()`,
 `validation_run_compass()`, `validation_cnv_*()`, metrics, baselines, bootstrap) and tested in
 `tests/testthat/test-validation_*.R`.

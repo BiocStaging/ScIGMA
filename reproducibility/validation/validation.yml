@@ -82,3 +82,20 @@ default:
       segments:
         url: "https://ndownloader.figshare.com/files/51065333"
         md5: "79fc5cf5c46f215ef085dddaa0e56860"
+  # Tuning of COMPASS (README.md, "Tuning"): chains x chain length x seeds, every run on the same
+  # input with a share of the known genotypes hidden; the choice rule is fixed before the runs
+  tuning:
+    chains: [1, 2, 4, 8]
+    chain_lengths: [100, 200, 400, 800, 1800, 3200, 4000]
+    seeds: [42, 43, 44, 45, 46, 47]
+    masking: {fraction: 0.20, seed: 101}
+    population: "all"
+    # cost: "chain_steps" (chains x length) or a measured column of tuning_summary.csv, e.g.
+    # "cpu_s_median" (CPU time of COMPASS); max_memory_mb: limit on the peak memory of the COMPASS
+    # process (largest over the seeds), null for none; a tie goes to the smaller peak memory.
+    # max_miss: limit on the upper chance that every chain of a run misses the best score
+    # (tuning_chain_convergence.csv), null for none. Set by the user on 2026-11-28, before the patient
+    # runs: max_miss 0.01; max_memory_mb 8192 (8 GiB for the COMPASS process, so that it fits next to
+    # the application on a 16 GB machine)
+    plateau: {min_ari: 0.99, max_changed_calls: 0.005, accuracy_tolerance: 0.005, score_relative_tolerance: 0.0001,
+              cost: "cpu_s_median", max_memory_mb: 8192, max_miss: 0.01}
