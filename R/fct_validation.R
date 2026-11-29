@@ -1351,3 +1351,134 @@ validation_cnv_pair_ratios <- function(profile, pairs) {
         )
     }))
 }
+
+# ---- Patient data: sex, pseudobulk, clones ---------------------------------------------------
+
+#' Sex of the patient from the heterozygous germline calls on chrX
+#'
+#' @description
+#' A male has one X: outside the pseudo-autosomal regions, no germline variant can be
+#' heterozygous there. A variant counts as a germline heterozygous variant when at least
+#' `min_het_share` of its confident calls are heterozygous (a germline heterozygous SNP is
+#' heterozygous in nearly every cell) and the median allele frequency of these calls lies
+#' within `het_af` (low-level artefacts are called heterozygous at low frequencies). The
+#' autosomes show that such variants are found at all.
+#'
+#' @param gt Integer matrix of genotypes (variants x cells; 0, 1, 2, 3 = missing).
+#' @param gq Matrix of genotype qualities (same dimensions).
+#' @param af Matrix of allele frequencies in percent (same dimensions).
+#' @param chrom,pos Chromosome (with or without `chr`) and position of each variant.
+#' @param min_gq Smallest quality of a confident call.
+#' @param min_calls Fewest confident calls for a variant to count.
+#' @param min_het_share Share of heterozygous calls of a germline heterozygous variant.
+#' @param het_af Range of the median allele frequency (percent) of its heterozygous calls.
+#' @param par1_end,par2_start Limits of the pseudo-autosomal regions (hg19 by default).
+#' @return A list: `verdict` (`female`, `male` or `undetermined`), `table` (per group chrX
+#'   outside the PARs and autosomes: variants counted and germline heterozygous ones) and
+#'   `variants` (the germline heterozygous variants found, with their shares).
+#' @noRd
+validation_infer_sex <- function(
+    gt,
+    gq,
+    af,
+    chrom,
+    pos,
+    min_gq = 30,
+    min_calls = 20,
+    min_het_share = 0.8,
+    het_af = c(30, 70),
+    par1_end = 2699520,
+    par2_start = 154931043
+) {
+    chrom <- sub("^chr", "", as.character(chrom))
+    confident <- !is.na(gt) & gt >= 0 & gt <= 2 & !is.na(gq) & gq >= min_gq
+    het_call <- confident & gt == 1L
+    n_calls <- rowSums(confident)
+    n_het <- rowSums(het_call)
+    af_het <- af
+    af_het[!het_call] <- NA_real_
+    median_af <- apply(af_het, 1L, stats::median, na.rm = TRUE)
+    counted <- n_calls >= min_calls
+    germline_het <- counted & n_het / pmax(n_calls, 1) >= min_het_share &
+        is.finite(median_af) & median_af >= het_af[1L] & median_af <= het_af[2L]
+    on_x <- chrom == "X" & pos > par1_end & pos < par2_start
+    autosome <- chrom %in% as.character(1:22)
+    table <- data.frame(
+        group = c("chrX outside the PARs", "autosomes"),
+        variants_counted = c(sum(counted & on_x), sum(counted & autosome)),
+        germline_heterozygous = c(sum(germline_het & on_x), sum(germline_het & autosome))
+    )
+    verdict <- if (table$germline_heterozygous[2] == 0L || table$variants_counted[1] < 5L) {
+        "undetermined"
+    } else if (table$germline_heterozygous[1] == 0L) {
+        "male"
+    } else {
+        "female"
+    }
+    found <- which(germline_het & (on_x | autosome))
+    variants <- data.frame(
+        variant = if (is.null(rownames(gt))) as.character(found) else rownames(gt)[found],
+        chrom = chrom[found],
+        n_calls = as.integer(n_calls[found]),
+        het_share = n_het[found] / n_calls[found],
+        median_af_het = median_af[found],
+        stringsAsFactors = FALSE
+    )
+    list(verdict = verdict, table = table, variants = variants)
+}
+
+#' Pseudobulk allele frequency of variants
+#'
+#' @description
+#' The reads of all the cells are pooled: the allele frequency is the sum of the
+#' alternative reads (allele frequency in percent x depth / 100, rounded) over the sum of
+#' the depths. The genotypes give the share of mutated cells and the allele frequency
+#' expected from them, (HET + 2 HOM) / (2 x genotyped cells).
+#'
+#' @param af Matrix of allele frequencies in percent (variants x cells).
+#' @param dp Matrix of depths (same dimensions).
+#' @param ngt Matrix of genotypes (0, 1, 2, 3 = missing; same dimensions).
+#' @return A data frame, one row per variant: `variant`, `depth`, `alt_reads`,
+#'   `pseudobulk_vaf`, `n_genotyped`, `n_wt`, `n_het`, `n_hom`, `mutated_share`,
+#'   `genotype_vaf`.
+#' @noRd
+validation_pseudobulk_vaf <- function(af, dp, ngt) {
+    depth <- dp
+    depth[is.na(depth)] <- 0
+    alt <- round(af / 100 * depth)
+    alt[is.na(alt)] <- 0
+    genotyped <- !is.na(ngt) & ngt >= 0 & ngt <= 2
+    n_het <- as.integer(rowSums(genotyped & ngt == 1L))
+    n_hom <- as.integer(rowSums(genotyped & ngt == 2L))
+    n_genotyped <- as.integer(rowSums(genotyped))
+    data.frame(
+        variant = rownames(af),
+        depth = rowSums(depth),
+        alt_reads = rowSums(alt),
+        pseudobulk_vaf = ifelse(rowSums(depth) > 0, rowSums(alt) / rowSums(depth), NA_real_),
+        n_genotyped = n_genotyped,
+        n_wt = as.integer(rowSums(genotyped & ngt == 0L)),
+        n_het = n_het,
+        n_hom = n_hom,
+        mutated_share = ifelse(n_genotyped > 0, (n_het + n_hom) / n_genotyped, NA_real_),
+        genotype_vaf = ifelse(n_genotyped > 0, (n_het + 2 * n_hom) / (2 * n_genotyped), NA_real_),
+        row.names = NULL,
+        stringsAsFactors = FALSE
+    )
+}
+
+#' Allele frequency reconstructed from clones
+#'
+#' @param clones Clone of each cell (named by cell; `NA` left out).
+#' @param genotypes Integer matrix variants x clones of the genotype of each clone.
+#' @return A named numeric vector, one value per variant: the sum over the clones of
+#'   their share of the cells times their genotype / 2.
+#' @noRd
+validation_clone_vaf <- function(clones, genotypes) {
+    clones <- as.character(clones[!is.na(clones)])
+    shares <- table(clones) / length(clones)
+    known <- intersect(names(shares), colnames(genotypes))
+    shares <- shares[known] / sum(shares[known])
+    vaf <- genotypes[, known, drop = FALSE] %*% as.numeric(shares) / 2
+    stats::setNames(as.vector(vaf), rownames(genotypes))
+}
