@@ -33,7 +33,9 @@ if (is.null(runs)) {
 }
 runs <- runs[runs$method == "COMPASS", ]
 grid <- tuning_grid(cfg)
-missing_runs <- setdiff(grid$task, runs$task)
+# Runs compared by their parameters (a merged folder, 62_tuning_merge.R, numbers its runs otherwise)
+run_key <- function(x) paste(x$chains, x$chain_length, x$seed)
+missing_runs <- setdiff(run_key(grid), run_key(runs))
 if (length(missing_runs) > 0L) {
     warning(sprintf("%d of %d runs are not finished; the tables cover the others.", length(missing_runs), nrow(grid)), call. = FALSE)
 }
@@ -296,4 +298,68 @@ if (!is.null(convergence)) {
     print(figure)
 }
 grDevices::dev.off()
+
+# ---- Each run: CPU time of COMPASS against its peak memory, accuracy as colour and size
+measured <- all(c("compass_cpu_s", "peak_rss_mb") %in% names(runs)) &&
+    any(!is.na(runs$compass_cpu_s) & !is.na(runs$peak_rss_mb))
+if (measured) {
+    shown <- runs[!is.na(runs$compass_cpu_s) & !is.na(runs$peak_rss_mb), ]
+    shown$peak_rss_gb <- shown$peak_rss_mb / 1024
+    # The most accurate (largest) points first, so that the small ones stay visible on top
+    shown <- shown[order(-shown$balanced_accuracy_wt_het), ]
+    # Colour and size span the accuracies of the bulk of the runs: below its 5th percentile
+    # (the shortest chains) every run takes the lowest colour and size, and the legend says so
+    accuracy_low <- floor(100 * stats::quantile(shown$balanced_accuracy_wt_het, 0.05)) / 100
+    accuracy_high <- max(shown$balanced_accuracy_wt_het)
+    accuracy_breaks <- seq(accuracy_low, accuracy_high, by = 0.01)
+    accuracy_labels <- sprintf("%.2f", accuracy_breaks)
+    accuracy_labels[1] <- paste("\u2264", accuracy_labels[1])
+    accuracy_name <- "Accuracy on the\nhidden genotypes\n(balanced, WT/HET)"
+    shown$accuracy_shown <- pmin(pmax(shown$balanced_accuracy_wt_het, accuracy_low), accuracy_high)
+    chain_shapes <- stats::setNames(c(21, 24, 22, 23, 25)[seq_along(chain_levels)], chain_levels)
+    # One label per configuration, at the median of its runs
+    centres <- stats::aggregate(cbind(compass_cpu_s, peak_rss_gb) ~ chains + chain_length, data = shown, FUN = stats::median)
+    centres$label <- paste0(centres$chains, "\u00d7", centres$chain_length)
+    baseline_gb <- stats::median(shown$baseline_rss_mb, na.rm = TRUE) / 1024
+    figure <- ggplot(shown, aes(compass_cpu_s, peak_rss_gb)) +
+        geom_hline(yintercept = baseline_gb, linetype = "dashed", colour = "#9a9a9a", linewidth = 0.4) +
+        annotate(
+            "text", x = min(shown$compass_cpu_s), y = baseline_gb, vjust = -0.6, hjust = 0, size = 2.6, colour = "#6f6f6f",
+            label = sprintf("Process before COMPASS (R, ScIGMA, inputs): %.1f GB", baseline_gb)
+        ) +
+        geom_point(
+            aes(fill = accuracy_shown, size = accuracy_shown, shape = factor(chains)),
+            colour = "#3d3d3d", stroke = 0.3, alpha = 0.9
+        ) +
+        ggrepel::geom_text_repel(
+            data = centres, aes(label = label), size = 2.4, colour = "#4a4a4a", segment.colour = "#b5b5b5",
+            segment.size = 0.25, min.segment.length = 0, box.padding = 0.45, point.padding = 0.2,
+            max.overlaps = Inf, seed = 1
+        ) +
+        scale_x_log10(breaks = c(1, 3, 10, 30, 100, 300, 1000, 3000), labels = scales::label_comma()) +
+        scale_y_continuous(limits = c(0, NA), expand = expansion(mult = c(0, 0.05))) +
+        scale_fill_gradient(
+            low = "#84b9f3", high = "#0e3d7e", limits = c(accuracy_low, accuracy_high),
+            breaks = accuracy_breaks, labels = accuracy_labels, name = accuracy_name, guide = "legend"
+        ) +
+        scale_size(
+            range = c(1, 4.5), limits = c(accuracy_low, accuracy_high),
+            breaks = accuracy_breaks, labels = accuracy_labels, name = accuracy_name
+        ) +
+        scale_shape_manual(values = chain_shapes, name = "Chains") +
+        guides(
+            fill = guide_legend(order = 1, override.aes = list(shape = 21)),
+            size = guide_legend(order = 1),
+            shape = guide_legend(order = 2, override.aes = list(size = 3, fill = "#338ced"))
+        ) +
+        labs(
+            x = "CPU time of COMPASS (s, log scale)", y = "Peak memory of the COMPASS process (GB)",
+            title = sprintf("%d runs: CPU time, peak memory and accuracy", nrow(shown)),
+            caption = "One point per run (6 seeds per configuration); labels: chains \u00d7 chain length, at the median of its runs."
+        ) +
+        theme_tuning +
+        theme(legend.position = "right")
+    ggsave(file.path(out, "tuning_runs_cpu_ram.pdf"), figure, width = 8.5, height = 5.5, device = grDevices::cairo_pdf)
+    ggsave(file.path(out, "tuning_runs_cpu_ram.png"), figure, width = 8.5, height = 5.5, dpi = 200)
+}
 message(paste(readLines(file.path(out, "tuning_choice.txt")), collapse = "\n"))

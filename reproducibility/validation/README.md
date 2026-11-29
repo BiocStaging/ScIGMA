@@ -222,13 +222,22 @@ Rscript validation/R/run_tuning_local.R --jobs=6 --out=<folder>                 
 Rscript validation/R/run_tuning_local.R --tasks=1,2,163 --jobs=3                  # pilot
 ```
 
+A grid of other lengths or chains on the same input (e.g. one more length, run with a copy of the
+configuration that lists only that length) is merged with an earlier grid by
+`Rscript validation/R/62_tuning_merge.R <folder> <folder> [--config=<file>]`: it checks that the
+folders share the prepared input, the mask and the population, copies their runs into a new folder
+(`results/validation/[<output_kind>/]tuning_merged/<date_time>/`, the runs of the k-th folder numbered
+from 1000 x (k - 1) + 1, origins in `tuning_merged_sources.csv`) with the merged configuration, and
+collects it.
+
 On a Slurm cluster: `sbatch_tuning.sh`. Outputs, in `results/validation/[<output_kind>/]tuning/<date_time>/`:
 `tuning_grid.csv` (the runs and their seeds), `tuning_metrics_<task>.csv`,
 `tuning_scores_<task>.csv`, `tuning_genotypes_<task>.rds`, `compass/tuning_<task>/run_time.txt` (output of the
 time utility) (per run); `tuning_runs.csv`,
 `tuning_seed_pairs.csv`, `tuning_summary.csv` (one row per configuration with the conditions of the
 rule and the chance that all its chains miss), `tuning_chain_convergence.csv`, `tuning_choice.txt`,
-`tuning_heatmaps.pdf` and `tuning_frontier.pdf` (the tables are their table view).
+`tuning_heatmaps.pdf`, `tuning_frontier.pdf` and `tuning_runs_cpu_ram.pdf`/`.png` (one point per run: CPU time
+against peak memory, accuracy as colour and size, chains as shape) (the tables are their table view).
 
 Limits: chain i of a run has the seed (seed, i), so at the same seed and length a run with more chains
 holds the chains of the runs with fewer: the configurations are compared on paired chains, and the
@@ -249,7 +258,7 @@ maximum resident set size four times too large.
 `R/41_cnv_masking.R`, `R/42_cnv_reference.R`, `R/43_cnv_collect.R`, `R/run_cnv_local.R` (copy
 number); `patient.example.yml`, `R/50_patient_prepare.R`, `R/51_patient_singlecell.R`,
 `R/run_patient_local.R` (patient); `R/60_tuning_task.R`, `R/compass_process.R`, `R/61_tuning_collect.R`,
-`R/run_tuning_local.R`, `sbatch_tuning.sh` (tuning). The functions are internal to the package
+`R/run_tuning_local.R`, `R/62_tuning_merge.R`, `sbatch_tuning.sh` (tuning). The functions are internal to the package
 (`R/fct_validation.R`: `validation_masking_task()`,
 `validation_run_compass()`, `validation_cnv_*()`, metrics, baselines, bootstrap) and tested in
 `tests/testthat/test-validation_*.R`.
