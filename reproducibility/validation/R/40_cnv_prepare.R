@@ -16,7 +16,7 @@ args <- commandArgs(trailingOnly = TRUE)
 cfg <- read_validation_config()
 out <- output_dir_arg(args)
 if (is.null(out)) {
-    out <- new_output_dir("cnv")
+    out <- new_output_dir("cnv", cfg)
 } else {
     dir.create(out, recursive = TRUE, showWarnings = FALSE)
     if (file.exists(file.path(out, "cnv_inputs.rds"))) {
@@ -25,7 +25,7 @@ if (is.null(out)) {
 }
 load_scigma()
 write_session_info(out)
-invisible(file.copy(file.path(validation_dir(), "validation.yml"), file.path(out, "validation.yml"), overwrite = FALSE))
+copy_config(out)
 cnv <- cfg$cnv
 
 # ---- Amplicon counts of the CNV analysis
@@ -44,42 +44,81 @@ if (anyNA(genes)) {
     warning(sum(is.na(genes)), " amplicons without gene are left out of the profiles by gene.", call. = FALSE)
 }
 
-# ---- Lines of the COMPASS nodes, named after their TP53 genotypes
-variants <- unlist(cfg$variants)
-inputs <- suppressMessages(v("prepare_compass_inputs")(obj, variants))
-posteriors <- v("validation_run_compass")(
-    inputs,
-    seed = as.integer(cnv$compass_seed),
-    chains = as.integer(cfg$compass$chains),
-    chain_length = as.integer(cfg$compass$chain_length),
-    patient_sex = cfg$compass$patient_sex,
-    prefix = file.path(out, "compass", "run")
-)
-signature_of <- function(genotypes) apply(genotypes, 2L, paste, collapse = ",")
-line_signatures <- vapply(cnv$lines, function(g) paste(as.integer(g), collapse = ","), character(1L))
-cell_signatures <- signature_of(posteriors$genotype)
-compass_lines <- stats::setNames(names(line_signatures)[match(cell_signatures, line_signatures)], names(cell_signatures))
-compass_lines[posteriors$doublet[names(compass_lines)]] <- NA_character_
-unmatched <- setdiff(unique(cell_signatures[!posteriors$doublet[names(cell_signatures)]]), line_signatures)
-if (length(unmatched) > 0L) {
-    warning("Nodes whose genotypes match no line: ", paste(unmatched, collapse = "; "), call. = FALSE)
-}
-
 # ---- Identity of the cells used by the evaluation
+#   labels:  the labels file of the configuration (doublets and undetermined cells left out)
+#   compass: the nodes of one COMPASS run, named after their genotypes (`cnv.lines`)
+#   native:  the clones of the native calls (cells with every selected call known), the clone
+#            wild type at every variant named after `cnv.reference_line`; clones of fewer than
+#            `cnv.min_clone_cells` cells are left out
 labels <- read_cell_labels(cfg)
 identity <- cnv$identity
+variants <- unlist(cfg$variants)
+compass_lines <- NULL
+posteriors <- NULL
+if (identical(identity, "compass") || (!is.null(labels) && !is.null(cnv$lines))) {
+    inputs <- suppressMessages(v("prepare_compass_inputs")(obj, variants))
+    posteriors <- v("validation_run_compass")(
+        inputs,
+        seed = as.integer(cnv$compass_seed),
+        chains = as.integer(cfg$compass$chains),
+        chain_length = as.integer(cfg$compass$chain_length),
+        patient_sex = cfg$compass$patient_sex,
+        prefix = file.path(out, "compass", "run")
+    )
+    line_signatures <- vapply(cnv$lines, function(g) paste(as.integer(g), collapse = ","), character(1L))
+    cell_signatures <- apply(posteriors$genotype, 2L, paste, collapse = ",")
+    compass_lines <- stats::setNames(names(line_signatures)[match(cell_signatures, line_signatures)], names(cell_signatures))
+    compass_lines[posteriors$doublet[names(compass_lines)]] <- NA_character_
+    unmatched <- setdiff(unique(cell_signatures[!posteriors$doublet[names(cell_signatures)]]), line_signatures)
+    if (length(unmatched) > 0L) {
+        warning("Nodes whose genotypes match no line: ", paste(unmatched, collapse = "; "), call. = FALSE)
+    }
+}
 if (identical(identity, "labels")) {
     if (is.null(labels)) {
         stop("`cnv.identity` is labels but the labels file is absent.", call. = FALSE)
     }
     kept_labels <- read_cell_labels(cfg, drop_excluded = TRUE)
     clones <- kept_labels[!is.na(kept_labels) & kept_labels %in% names(cnv$lines)]
+} else if (identical(identity, "native")) {
+    selected <- as.data.frame(SummarizedExperiment::rowData(obj$mae[["dna_variants"]]))[variants, , drop = FALSE]
+    if (is.null(selected$variant_id) || anyNA(selected$variant_id)) {
+        selected$variant_id <- variants
+    }
+    native <- v("build_native_clones")(obj, selected)
+    if (is.null(native)) {
+        stop("No cell has every selected call known: no native clone.", call. = FALSE)
+    }
+    table_names <- obj$dna_clone_names
+    all_wt <- vapply(strsplit(table_names$Signature_Key, " & ", fixed = TRUE), function(t) all(endsWith(t, ":WT")), logical(1L))
+    clones <- stats::setNames(as.character(native), names(native))
+    clones[clones %in% table_names$Clone[all_wt]] <- cnv$reference_line
+    min_cells <- if (is.null(cnv$min_clone_cells)) 20L else as.integer(cnv$min_clone_cells)
+    sizes <- table(clones)
+    clones <- clones[clones %in% names(sizes)[sizes >= min_cells]]
+    # Genotype of each clone: its mutated variants (the terms of its signature that are not wild type)
+    mutated_terms <- vapply(strsplit(table_names$Signature_Key, " & ", fixed = TRUE), function(t) {
+        t <- t[!endsWith(t, ":WT")]
+        if (length(t) == 0L) "wild type" else paste(t, collapse = " & ")
+    }, character(1L))
+    genotype_of <- stats::setNames(mutated_terms, table_names$Clone)
+    genotype_of[[cnv$reference_line]] <- "wild type"
+    utils::write.csv(
+        data.frame(
+            clone = names(sizes),
+            n_cells = as.integer(sizes),
+            kept = as.integer(sizes) >= min_cells,
+            genotype = unname(genotype_of[names(sizes)])
+        ),
+        file.path(out, "cnv_native_clones.csv"),
+        row.names = FALSE
+    )
 } else {
     clones <- compass_lines[!is.na(compass_lines)]
 }
 clones <- clones[names(clones) %in% colnames(counts)]
 # Both identities side by side (all the cells of the CNV filters)
-if (!is.null(labels)) {
+if (!is.null(labels) && !is.null(compass_lines)) {
     cells <- colnames(counts)
     crossing <- as.data.frame(table(
         labels = ifelse(is.na(labels[cells]), "absent", labels[cells]),

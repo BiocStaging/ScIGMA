@@ -8,6 +8,8 @@ script_dir <- local({
     if (length(file_arg) > 0L) dirname(sub("^--file=", "", file_arg[1L])) else "validation/R"
 })
 source(file.path(script_dir, "00_common.R"))
+# The scripts started below read the same configuration (--config=<file>, README.md)
+Sys.setenv(VALIDATION_CONFIG = config_path())
 
 rscript <- file.path(R.home("bin"), "Rscript")
 run <- function(name, ...) {
@@ -19,7 +21,8 @@ run <- function(name, ...) {
     printed
 }
 out <- trimws(utils::tail(run("40_cnv_prepare.R"), 1L))
-for (name in c("41_cnv_masking.R", "42_cnv_reference.R", "43_cnv_collect.R")) {
+steps <- c("41_cnv_masking.R", if (!is.null(read_validation_config()$cnv$depmap)) "42_cnv_reference.R", "43_cnv_collect.R")
+for (name in steps) {
     message("Running ", name)
     run(name, paste0("--out=", out))
 }

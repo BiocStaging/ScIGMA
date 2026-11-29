@@ -16,7 +16,7 @@ args <- commandArgs(trailingOnly = TRUE)
 cfg <- read_validation_config()
 out <- output_dir_arg(args)
 if (is.null(out)) {
-    out <- new_output_dir()
+    out <- new_output_dir("masking", cfg)
 } else {
     dir.create(out, recursive = TRUE, showWarnings = FALSE)
     if (file.exists(file.path(out, "inputs.rds"))) {
@@ -25,7 +25,7 @@ if (is.null(out)) {
 }
 load_scigma()
 write_session_info(out)
-invisible(file.copy(file.path(validation_dir(), "validation.yml"), file.path(out, "validation.yml"), overwrite = FALSE))
+copy_config(out)
 
 # ---- The cells and the variants of the pipeline
 f <- cfg$filters

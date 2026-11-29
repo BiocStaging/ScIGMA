@@ -13,19 +13,25 @@ source(file.path(script_dir, "00_common.R"))
 args <- commandArgs(trailingOnly = TRUE)
 cfg <- read_validation_config()
 out <- output_dir_arg(args)
-needed <- c("cnv_inputs.rds", "cnv_masking_summary.csv", "cnv_masking_runs.csv", "cnv_reference.csv")
+needed <- c("cnv_inputs.rds", "cnv_masking_summary.csv", "cnv_masking_runs.csv")
 if (is.null(out) || !all(file.exists(file.path(out, needed)))) {
-    stop("Give a folder where 40, 41 and 42 have run, with --out=.", call. = FALSE)
+    stop("Give a folder where 40 and 41 have run, with --out=.", call. = FALSE)
 }
+# Without published copy numbers (a patient), only the robustness is collected
+has_reference <- file.exists(file.path(out, "cnv_reference.csv"))
 load_scigma()
 suppressPackageStartupMessages(library(ggplot2))
 prepared <- readRDS(file.path(out, "cnv_inputs.rds"))
 cnv <- cfg$cnv
 states <- cnv$states
 ref_line <- prepared$ref_line
-lines <- setdiff(names(cnv$lines), ref_line)
-pairs <- utils::combn(lines, 2L, simplify = FALSE)
+lines <- setdiff(sort(unique(as.character(prepared$clones))), ref_line)
+if (!is.null(cnv$lines)) {
+    lines <- intersect(names(cnv$lines), lines)
+}
+pairs <- if (length(lines) >= 2L) utils::combn(lines, 2L, simplify = FALSE) else list()
 
+if (has_reference) {
 # ---- Agreement with DepMap (the full data)
 reference <- utils::read.csv(file.path(out, "cnv_reference.csv"), stringsAsFactors = FALSE)
 expected <- with(reference, tapply(expected_ploidy, list(gene, line), mean))
@@ -107,9 +113,14 @@ comparisons <- rbind(
 comparisons$kind <- "descriptive, no test"
 utils::write.csv(comparisons, file.path(out, "cnv_comparisons_log.csv"), row.names = FALSE)
 
+}
+
 # ---- Figures (the tables above are their table view)
-line_colours <- stats::setNames(c("#257de0", "#f47230", "#00b894")[seq_along(lines)], lines)
-line_shapes <- stats::setNames(c(16, 17, 15)[seq_along(lines)], lines)
+palette <- c("#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2", "#ec4647")
+# More clones than categorical colours: every clone in light grey, their mean in colour
+many_clones <- length(lines) > length(palette)
+line_colours <- stats::setNames(palette[seq_len(min(length(lines), length(palette)))], lines[seq_len(min(length(lines), length(palette)))])
+line_shapes <- stats::setNames(rep(c(16, 17, 15, 18), length.out = length(lines)), lines)
 theme_validation <- theme_minimal(base_size = 10) +
     theme(
         panel.grid.minor = element_blank(),
@@ -125,23 +136,43 @@ runs <- utils::read.csv(file.path(out, "cnv_masking_runs.csv"), stringsAsFactors
 runs <- runs[runs$level == "gene" & runs$line %in% lines, ]
 runs$scheme_label <- factor(scheme_names[runs$scheme], levels = scheme_names)
 means <- stats::aggregate(cbind(mae, state_agreement) ~ scheme_label + fraction + line, data = runs, FUN = mean)
+all_runs <- utils::read.csv(file.path(out, "cnv_masking_runs.csv"), stringsAsFactors = FALSE)
+all_runs <- all_runs[all_runs$level == "gene" & all_runs$line == "all", ]
+all_runs$scheme_label <- factor(scheme_names[all_runs$scheme], levels = scheme_names)
+all_means <- stats::aggregate(cbind(mae, state_agreement) ~ scheme_label + fraction, data = all_runs, FUN = mean)
 for (measure in c("mae", "state_agreement")) {
     label <- c(mae = "Mean absolute error of the copy number by gene", state_agreement = "Genes in the same state as with the full data")[[measure]]
-    figure <- ggplot(runs, aes(100 * fraction, .data[[measure]], colour = line, shape = line)) +
-        geom_point(alpha = 0.3, size = 1.1, position = position_jitter(width = 0.6, height = 0, seed = 1)) +
-        geom_line(data = means, linewidth = 0.6) +
-        geom_point(data = means, size = 2) +
-        facet_wrap(~scheme_label) +
-        scale_colour_manual(values = line_colours, breaks = lines) +
-        scale_shape_manual(values = line_shapes, breaks = lines) +
+    figure <- if (many_clones) {
+        ggplot(means, aes(100 * fraction, .data[[measure]], group = line)) +
+            geom_line(colour = "#c8c8c8", linewidth = 0.4) +
+            geom_line(data = all_means, aes(group = 1), colour = palette[[1L]], linewidth = 0.9) +
+            geom_point(data = all_means, aes(group = 1), colour = palette[[1L]], size = 2) +
+            facet_wrap(~scheme_label)
+    } else {
+        ggplot(runs, aes(100 * fraction, .data[[measure]], colour = line, shape = line)) +
+            geom_point(alpha = 0.3, size = 1.1, position = position_jitter(width = 0.6, height = 0, seed = 1)) +
+            geom_line(data = means, linewidth = 0.6) +
+            geom_point(data = means, size = 2) +
+            facet_wrap(~scheme_label) +
+            scale_colour_manual(values = line_colours, breaks = lines) +
+            scale_shape_manual(values = line_shapes, breaks = lines)
+    }
+    figure <- figure +
         scale_x_continuous(breaks = fraction_breaks) +
         labs(
             x = "Share hidden (%)",
             y = label,
-            caption = sprintf(
-                "Reference: the profile of the full data, against %s. Points: runs (%d seeds); lines: their mean.",
-                ref_line, length(unlist(cnv$masking$seeds))
-            )
+            caption = if (many_clones) {
+                sprintf(
+                    "Reference: the profile of the full data, against %s. Grey: each of the %d clones (mean of %d seeds); blue: all the clones.",
+                    ref_line, length(lines), length(unlist(cnv$masking$seeds))
+                )
+            } else {
+                sprintf(
+                    "Reference: the profile of the full data, against %s. Points: runs (%d seeds); lines: their mean.",
+                    ref_line, length(unlist(cnv$masking$seeds))
+                )
+            }
         ) +
         theme_validation
     if (identical(measure, "state_agreement")) {
@@ -150,6 +181,7 @@ for (measure in c("mae", "state_agreement")) {
     ggsave(file.path(out, sprintf("cnv_masking_%s.pdf", measure)), figure, width = 9, height = 4.5)
 }
 
+if (has_reference) {
 points <- data.frame(
     gene = rep(genes, length(lines)),
     line = rep(lines, each = length(genes)),
@@ -192,4 +224,5 @@ figure_pairs <- ggplot(pair_agreement$values, aes(log2_ratio_depmap, log2_ratio_
     ) +
     theme_validation
 ggsave(file.path(out, "cnv_accuracy_pairs.pdf"), figure_pairs, width = 9, height = 3.8)
+}
 message("Tables and figures written to ", out)

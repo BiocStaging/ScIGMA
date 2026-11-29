@@ -6,11 +6,14 @@
 #   Rscript validation/R/run_local.R                  # new dated folder
 #   Rscript validation/R/run_local.R --out=<folder>   # resume
 #   Rscript validation/R/run_local.R --tasks=1,3,10   # only these tasks (pilot)
+#   Rscript validation/R/run_local.R --config=<file>  # another configuration (e.g. a patient)
 script_dir <- local({
     file_arg <- grep("^--file=", commandArgs(FALSE), value = TRUE)
     if (length(file_arg) > 0L) dirname(sub("^--file=", "", file_arg[1L])) else "validation/R"
 })
 source(file.path(script_dir, "00_common.R"))
+# The scripts started below read the same configuration (--config=<file>, README.md)
+Sys.setenv(VALIDATION_CONFIG = config_path())
 
 args <- commandArgs(trailingOnly = TRUE)
 cfg <- read_validation_config()

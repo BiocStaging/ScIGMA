@@ -55,8 +55,12 @@ spread <- function(x) {
     }
     c(mean = mean(x), sd = if (length(x) > 1L) stats::sd(x) else NA_real_, min = min(x), max = max(x))
 }
+# Balanced accuracy over WT and HET only: a COMPASS node carries no homozygous genotype at a
+# heterozygous variant, so native homozygous calls there (often allelic dropout) are never
+# predicted and pull the three-class balanced accuracy towards 2/3
+metrics$balanced_accuracy_wt_het <- rowMeans(cbind(metrics$recall_wt, metrics$recall_het), na.rm = TRUE)
 measures <- c(
-    "balanced_accuracy", "accuracy", "macro_f1", "mcc", "kappa", "weighted_kappa",
+    "balanced_accuracy", "balanced_accuracy_wt_het", "accuracy", "macro_f1", "mcc", "kappa", "weighted_kappa",
     "recall_wt", "recall_het", "recall_hom", "coverage"
 )
 metrics <- merge(
@@ -217,25 +221,36 @@ hidden_runs$population_label <- population_label(hidden_runs$population)
 means <- summary_metrics[summary_metrics$kind == "hidden", ]
 means$population_label <- population_label(means$population)
 
-figure_balanced <- ggplot(hidden_runs, aes(100 * fraction, balanced_accuracy, colour = method, shape = method)) +
-    geom_point(alpha = 0.35, size = 1.2, position = position_jitter(width = 0.6, height = 0, seed = 1)) +
-    geom_line(data = means, aes(y = balanced_accuracy_mean), linewidth = 0.6) +
-    geom_point(data = means, aes(y = balanced_accuracy_mean), size = 2.2) +
-    facet_wrap(~population_label) +
-    scale_colour_manual(values = method_colours, labels = method_labels, breaks = names(method_colours)) +
-    scale_shape_manual(values = method_shapes, labels = method_labels, breaks = names(method_colours)) +
-    scale_x_continuous(breaks = fraction_breaks) +
-    coord_cartesian(ylim = c(0, 1)) +
-    labs(
-        x = "Known genotypes hidden (%)",
-        y = "Balanced accuracy on the hidden genotypes",
-        caption = paste(
-            "Points: runs (5 masks x 2 MCMC seeds); lines: their mean.",
-            "Each method is judged on the hidden confident calls it answers (coverage in summary_metrics.csv)."
-        )
-    ) +
-    theme_validation
-ggsave(file.path(out, "balanced_accuracy_vs_fraction.pdf"), figure_balanced, width = 9, height = 4.5)
+accuracy_figure <- function(measure, y_label) {
+    ggplot(hidden_runs, aes(100 * fraction, .data[[measure]], colour = method, shape = method)) +
+        geom_point(alpha = 0.35, size = 1.2, position = position_jitter(width = 0.6, height = 0, seed = 1)) +
+        geom_line(data = means, aes(y = .data[[paste0(measure, "_mean")]]), linewidth = 0.6) +
+        geom_point(data = means, aes(y = .data[[paste0(measure, "_mean")]]), size = 2.2) +
+        facet_wrap(~population_label) +
+        scale_colour_manual(values = method_colours, labels = method_labels, breaks = names(method_colours)) +
+        scale_shape_manual(values = method_shapes, labels = method_labels, breaks = names(method_colours)) +
+        scale_x_continuous(breaks = fraction_breaks) +
+        coord_cartesian(ylim = c(0, 1)) +
+        labs(
+            x = "Known genotypes hidden (%)",
+            y = y_label,
+            caption = paste(
+                "Points: runs (masks x MCMC seeds); lines: their mean.",
+                "Each method is judged on the hidden confident calls it answers (coverage in summary_metrics.csv)."
+            )
+        ) +
+        theme_validation
+}
+ggsave(
+    file.path(out, "balanced_accuracy_vs_fraction.pdf"),
+    accuracy_figure("balanced_accuracy", "Balanced accuracy on the hidden genotypes"),
+    width = 9, height = 4.5
+)
+ggsave(
+    file.path(out, "balanced_accuracy_wt_het_vs_fraction.pdf"),
+    accuracy_figure("balanced_accuracy_wt_het", "Balanced accuracy over WT and HET (hidden genotypes)"),
+    width = 9, height = 4.5
+)
 
 recall_long <- do.call(rbind, lapply(c("wt", "het", "hom"), function(key) {
     data.frame(

@@ -31,12 +31,37 @@ validation_dir <- function() {
     normalizePath(Sys.getenv("VALIDATION_DIR", "validation"))
 }
 
-read_validation_config <- function() {
-    config::get(file = file.path(validation_dir(), "validation.yml"))
+# The configuration file: --config=<file>, else VALIDATION_CONFIG, else validation.yml of this
+# folder. A runner sets VALIDATION_CONFIG so that the scripts it starts read the same file.
+config_path <- function() {
+    given <- sub("^--config=", "", grep("^--config=", commandArgs(TRUE), value = TRUE))
+    if (length(given) == 0L || !nzchar(given[[1L]])) {
+        given <- Sys.getenv("VALIDATION_CONFIG", "")
+    }
+    path <- if (length(given) > 0L && nzchar(given[[1L]])) given[[1L]] else file.path(validation_dir(), "validation.yml")
+    normalizePath(path, mustWork = TRUE)
 }
 
-# New dated output folder (under results/validation/<kind>/): an existing folder is never reused
-new_output_dir <- function(kind = "masking") {
+read_validation_config <- function() {
+    config::get(file = config_path())
+}
+
+# A path of the configuration: absolute, or relative to the folder of the configuration file
+config_file_path <- function(path) {
+    if (grepl("^(/|[A-Za-z]:)", path)) path else file.path(dirname(config_path()), path)
+}
+
+# Copy of the configuration that a run used, in its output folder
+copy_config <- function(out) {
+    invisible(file.copy(config_path(), file.path(out, basename(config_path())), overwrite = FALSE))
+}
+
+# New dated output folder (under results/validation/[<output_kind>/]<kind>/): an existing folder is
+# never reused. `output_kind` of the configuration keeps the runs of a patient apart.
+new_output_dir <- function(kind = "masking", cfg = NULL) {
+    if (!is.null(cfg$output_kind)) {
+        kind <- file.path(cfg$output_kind, kind)
+    }
     root <- file.path(validation_dir(), "..", "results", "validation", kind)
     dir <- file.path(root, format(Sys.time(), "%Y%m%d_%H%M%S"))
     if (dir.exists(dir)) {
@@ -108,24 +133,45 @@ write_session_info <- function(out) {
     )
 }
 
-# The 4-cell-lines file, filtered as the pipeline does, without the online annotation
-# (COMPASS takes the gene of a variant as a label only)
+# The file of the configuration, filtered as the pipeline does. `filters.preselect: true` filters
+# the selected variants only and keeps them whatever their prevalence (the pre-selection of the
+# application: rare variants would fail `min_mut_cell_pt` otherwise). `annotation: vep` annotates
+# with Ensembl VEP as the application does (online); otherwise the variants keep a minimal,
+# offline annotation (COMPASS takes the gene of a variant as a label only).
 load_filtered_object <- function(cfg) {
     f <- cfg$filters
-    h5 <- normalizePath(file.path(validation_dir(), cfg$dataset$file), mustWork = TRUE)
+    h5 <- normalizePath(config_file_path(cfg$dataset$file), mustWork = TRUE)
     message("Loading ", h5)
     obj <- suppressMessages(v("loadH5_HDF5_biocond")(filepath = h5, sample_name = cfg$dataset$sample_name))
-    obj <- suppressMessages(v("filter_variant_ScIGMA_mae")(
-        obj,
-        min.dp = f$min_dp,
-        min.gq = f$min_gq,
-        vaf.ref = f$vaf_ref,
-        vaf.hom = f$vaf_hom,
-        vaf.het = f$vaf_het,
-        min.cell.pt = f$min_cell_pt,
-        min.mut.cell.pt = f$min_mut_cell_pt
-    ))
     variants <- unlist(cfg$variants)
+    preselect <- isTRUE(f$preselect)
+    if (identical(cfg$annotation, "vep")) {
+        obj <- suppressMessages(v("filter_and_annotate_variants")(
+            obj,
+            min_dp = f$min_dp,
+            min_gq = f$min_gq,
+            vaf_ref = f$vaf_ref,
+            vaf_hom = f$vaf_hom,
+            vaf_het = f$vaf_het,
+            min_cell_pt = f$min_cell_pt,
+            min_mut_cell_pt = f$min_mut_cell_pt,
+            variants = if (preselect) variants else NULL,
+            keep_selected = preselect
+        ))
+    } else {
+        obj <- suppressMessages(v("filter_variant_ScIGMA_mae")(
+            obj,
+            min.dp = f$min_dp,
+            min.gq = f$min_gq,
+            vaf.ref = f$vaf_ref,
+            vaf.hom = f$vaf_hom,
+            vaf.het = f$vaf_het,
+            min.cell.pt = f$min_cell_pt,
+            min.mut.cell.pt = f$min_mut_cell_pt,
+            variants = if (preselect) variants else NULL,
+            keep_selected = preselect
+        ))
+    }
     absent <- setdiff(variants, rownames(obj$mae[["dna_variants"]]))
     if (length(absent) > 0L) {
         stop("Variants absent after the filters: ", paste(absent, collapse = ", "), call. = FALSE)
@@ -144,7 +190,7 @@ read_cell_labels <- function(cfg, drop_excluded = FALSE) {
     if (is.null(cfg$labels$file)) {
         return(NULL)
     }
-    path <- file.path(validation_dir(), cfg$labels$file)
+    path <- config_file_path(cfg$labels$file)
     if (!file.exists(path)) {
         warning("The labels file is absent: ", path, call. = FALSE)
         return(NULL)
