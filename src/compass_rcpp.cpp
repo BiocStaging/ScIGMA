@@ -1,6 +1,7 @@
 // File: src/compass_rcpp.cpp
 #include <Rcpp.h>
 #include <exception>
+#include <fstream>
 
 #ifdef _OPENMP
 #include <omp.h>
@@ -251,6 +252,20 @@ int run_compass_inference_cpp(
         }
 
         best_trees[best_score_index].to_dot(output_prefix, true);
+
+        // Score of the best tree of each chain (total, likelihood, prior): the convergence
+        // of the chains can be judged from it; the selected chain gave the files above
+        {
+            std::ofstream scores_file(output_prefix + "_chain_scores.tsv");
+            scores_file.precision(12);
+            scores_file << "chain\tlog_score\tlog_likelihood\tlog_prior\tselected\n";
+            for ( int i = 0; i < n_chains; i++ ) {
+                scores_file << i << "\t" << best_trees[i].log_score << "\t"
+                            << best_trees[i].log_likelihood << "\t"
+                            << best_trees[i].log_prior_score << "\t"
+                            << (i == best_score_index ? "yes" : "no") << "\n";
+            }
+        }
         Rcpp::Rcout << "Completed! Output written to " << output_prefix << std::endl;
 
     } catch ( const std::exception& e ) {

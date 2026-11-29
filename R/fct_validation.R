@@ -962,6 +962,8 @@ validation_subset_inputs <- function(inputs, cells) {
 #' @param baselines List: `knn_k`, `knn_min_shared`, `profiles_min_share`.
 #' @param bootstrap List: `replicates`, `seed` (cell bootstrap of the balanced
 #'   accuracy of COMPASS and of its differences with the baselines), or `NULL`.
+#' @param with_baselines Whether to compute the baselines (they do not depend on
+#'   COMPASS: a grid of COMPASS settings on one mask needs them once at most).
 #' @param runner Function `(inputs, seed, chains, chain_length, patient_sex)` that
 #'   returns what `validation_compass_posteriors()` returns; replaced in the tests.
 #' @return A list: `calls` (one row per judged entry: `cell`, `variant`, `kind`
@@ -983,7 +985,8 @@ validation_masking_task <- function(
     compass = list(chains = 4L, chain_length = 2000L, patient_sex = "female"),
     baselines = list(knn_k = 15L, knn_min_shared = 2L, profiles_min_share = 0.02),
     bootstrap = NULL,
-    runner = validation_run_compass
+    runner = validation_run_compass,
+    with_baselines = TRUE
 ) {
     variants <- inputs$target_vars
     stopifnot(
@@ -1036,7 +1039,7 @@ validation_masking_task <- function(
     judged <- if (any_hidden) hidden & confident else confident
     kind <- if (any_hidden) "hidden" else "observed"
     methods <- list(COMPASS = predicted)
-    if (any_hidden) {
+    if (any_hidden && isTRUE(with_baselines)) {
         methods$B0 <- matrix(
             validation_baseline_mode(native, left),
             nrow(native),
@@ -1481,4 +1484,229 @@ validation_clone_vaf <- function(clones, genotypes) {
     shares <- shares[known] / sum(shares[known])
     vaf <- genotypes[, known, drop = FALSE] %*% as.numeric(shares) / 2
     stats::setNames(as.vector(vaf), rownames(genotypes))
+}
+
+# ---- Tuning of COMPASS: number of chains and chain length ---------------------------------
+
+#' Scores of the best tree of each chain of a COMPASS run
+#'
+#' @param prefix Prefix of the output files of the run.
+#' @return A data frame (`chain`, `log_score`, `log_likelihood`, `log_prior`,
+#'   `selected`), or `NULL` when the run wrote no scores.
+#' @noRd
+validation_chain_scores <- function(prefix) {
+    path <- paste0(prefix, "_chain_scores.tsv")
+    if (!file.exists(path)) {
+        return(NULL)
+    }
+    scores <- utils::read.delim(path, stringsAsFactors = FALSE)
+    scores$selected <- scores$selected == "yes"
+    scores
+}
+
+#' Agreement of two COMPASS runs on the same cells
+#'
+#' The cells that are singlets in both runs are compared: the partition of the cells by
+#' imputed genotype signature (adjusted Rand index; node numbers do not matter) and the
+#' share of the (cell, variant) genotypes that differ.
+#'
+#' @param genotype_a,genotype_b Integer matrices variants x cells of the imputed
+#'   genotypes (`NA` for a doublet), as `validation_compass_posteriors()` gives them.
+#' @return A one-row data frame: `n_cells`, `ari`, `changed_calls`.
+#' @noRd
+validation_run_agreement <- function(genotype_a, genotype_b) {
+    variants <- intersect(rownames(genotype_a), rownames(genotype_b))
+    cells <- intersect(colnames(genotype_a), colnames(genotype_b))
+    a <- genotype_a[variants, cells, drop = FALSE]
+    b <- genotype_b[variants, cells, drop = FALSE]
+    singlets <- colSums(is.na(a)) == 0L & colSums(is.na(b)) == 0L
+    a <- a[, singlets, drop = FALSE]
+    b <- b[, singlets, drop = FALSE]
+    if (ncol(a) == 0L) {
+        return(data.frame(n_cells = 0L, ari = NA_real_, changed_calls = NA_real_))
+    }
+    signature_a <- apply(a, 2L, paste, collapse = ",")
+    signature_b <- apply(b, 2L, paste, collapse = ",")
+    ari <- if (identical(unname(signature_a), unname(signature_b))) {
+        1
+    } else {
+        validation_partition_agreement(signature_a, signature_b)$ari
+    }
+    data.frame(n_cells = ncol(a), ari = ari, changed_calls = mean(a != b))
+}
+
+#' Cheapest configuration of COMPASS on the plateau
+#'
+#' @description
+#' A configuration (number of chains, chain length) is on the plateau when its clones
+#' are stable across seeds (median pairwise adjusted Rand index at least `min_ari` and
+#' mean share of changed genotypes at most `max_changed_calls`), its accuracy on the
+#' hidden genotypes is within `accuracy_tolerance` of the best configuration and the
+#' score of its best tree is within `score_relative_tolerance` (relative to the best
+#' mean score) of the best configuration; with `max_memory_mb`, its peak memory must also
+#' stay within that limit, and with `max_miss`, the chance that every chain of a run misses
+#' the best score (`miss_column`, see `validation_chain_convergence()`) too. The choice is the configuration of the plateau with the
+#' smallest cost: the chain steps (chains x length) or a measured column such as the
+#' median CPU time; in a tie, the smaller peak memory, then the fewer chains.
+#'
+#' @param summary Data frame, one row per configuration: `chains`, `chain_length`,
+#'   `accuracy_mean`, `ari_median`, `changed_calls_mean`, `score_mean`, and the columns
+#'   named by `cost` and `memory_column` when they are used.
+#' @param min_ari,max_changed_calls,accuracy_tolerance,score_relative_tolerance Limits.
+#' @param cost `"chain_steps"` or the name of a column of `summary` to minimise.
+#' @param max_memory_mb Largest peak memory allowed (MB), or `NULL` for no limit.
+#' @param memory_column Column of `summary` with the peak memory of a configuration (MB).
+#' @param max_miss Largest chance that every chain of a run misses the best score, or
+#'   `NULL` for no limit.
+#' @param miss_column Column of `summary` with that chance.
+#' @return A list: `table` (the summary with `chain_steps`, `cost`, the checks and
+#'   `on_plateau`) and `choice` (its row of the chosen configuration, or `NULL` when none
+#'   qualifies).
+#' @noRd
+validation_tuning_choice <- function(
+    summary,
+    min_ari = 0.99,
+    max_changed_calls = 0.005,
+    accuracy_tolerance = 0.005,
+    score_relative_tolerance = 1e-4,
+    cost = "chain_steps",
+    max_memory_mb = NULL,
+    memory_column = "peak_rss_mb_max",
+    max_miss = NULL,
+    miss_column = "all_chains_miss_upper"
+) {
+    summary$chain_steps <- summary$chains * summary$chain_length
+    if (!cost %in% names(summary)) {
+        stop("The cost column is absent from the summary: ", cost, call. = FALSE)
+    }
+    summary$cost <- summary[[cost]]
+    has_memory <- memory_column %in% names(summary)
+    if (!is.null(max_memory_mb) && !has_memory) {
+        stop("The memory column is absent from the summary: ", memory_column, call. = FALSE)
+    }
+    summary$within_memory <- if (is.null(max_memory_mb)) TRUE else summary[[memory_column]] <= max_memory_mb
+    if (!is.null(max_miss) && !miss_column %in% names(summary)) {
+        stop("The column of the chance of a miss is absent from the summary: ", miss_column, call. = FALSE)
+    }
+    summary$reliable <- if (is.null(max_miss)) TRUE else summary[[miss_column]] <= max_miss
+    best_accuracy <- max(summary$accuracy_mean, na.rm = TRUE)
+    best_score <- max(summary$score_mean, na.rm = TRUE)
+    summary$stable <- summary$ari_median >= min_ari & summary$changed_calls_mean <= max_changed_calls
+    summary$accurate <- summary$accuracy_mean >= best_accuracy - accuracy_tolerance
+    summary$best_scoring <- summary$score_mean >= best_score - abs(best_score) * score_relative_tolerance
+    summary$on_plateau <- summary$stable %in% TRUE & summary$accurate %in% TRUE &
+        summary$best_scoring %in% TRUE & summary$within_memory %in% TRUE & summary$reliable %in% TRUE
+    candidates <- summary[summary$on_plateau, , drop = FALSE]
+    memory <- if (has_memory) candidates[[memory_column]] else rep(0, nrow(candidates))
+    choice <- if (nrow(candidates) > 0L) {
+        candidates[order(candidates$cost, memory, candidates$chains), , drop = FALSE][1L, , drop = FALSE]
+    } else {
+        NULL
+    }
+    list(table = summary, choice = choice)
+}
+
+#' Share of the COMPASS chains that reach the best score, by chain length
+#'
+#' @description
+#' Chain i of a run has the seed (seed, i), so the runs of one seed and one length share
+#' their first chains: each chain is counted once. A chain reaches the best score when
+#' the score of its best tree is within `relative_tolerance` x |best| of `best_score`.
+#' The chains of different seeds are independent, so the chance that every chain of a
+#' run of k chains misses is (1 - p)^k; `miss_upper_<k>` uses the lower bound of the
+#' Clopper-Pearson interval of p instead.
+#'
+#' @param scores Data frame of chain scores of several runs: `chain_length`, `seed`,
+#'   `chain`, `log_score`.
+#' @param chain_counts Numbers of chains for which the chance of a miss is given.
+#' @param best_score Best score; by default the best of `scores`.
+#' @param relative_tolerance Tolerance relative to |best_score|.
+#' @param level Level of the Clopper-Pearson interval.
+#' @return One row per chain length: `chain_length`, `n_chains`, `n_reached`,
+#'   `p_reached`, `p_lower`, `p_upper`, then `miss_<k>` and `miss_upper_<k>` for each k.
+#' @noRd
+validation_chain_convergence <- function(
+    scores,
+    chain_counts,
+    best_score = max(scores$log_score),
+    relative_tolerance = 1e-4,
+    level = 0.95
+) {
+    key <- paste(scores$chain_length, scores$seed, scores$chain)
+    spread <- tapply(scores$log_score, key, function(x) max(x) - min(x))
+    if (any(spread > 1e-6 * abs(best_score))) {
+        stop("The score of a chain differs between runs of the same seed and length.", call. = FALSE)
+    }
+    chains <- scores[!duplicated(key), c("chain_length", "seed", "chain", "log_score")]
+    chains$reached <- chains$log_score >= best_score - abs(best_score) * relative_tolerance
+    alpha <- (1 - level) / 2
+    lengths <- sort(unique(chains$chain_length))
+    rows <- lapply(lengths, function(length) {
+        reached <- chains$reached[chains$chain_length == length]
+        n <- length(reached)
+        k <- sum(reached)
+        p <- k / n
+        lower <- if (k == 0L) 0 else stats::qbeta(alpha, k, n - k + 1)
+        upper <- if (k == n) 1 else stats::qbeta(1 - alpha, k + 1, n - k)
+        row <- data.frame(
+            chain_length = length,
+            n_chains = n,
+            n_reached = k,
+            p_reached = p,
+            p_lower = lower,
+            p_upper = upper
+        )
+        for (m in chain_counts) {
+            row[[paste0("miss_", m)]] <- (1 - p)^m
+            row[[paste0("miss_upper_", m)]] <- (1 - lower)^m
+        }
+        row
+    })
+    do.call(rbind, rows)
+}
+
+#' Peak memory and times of a process from the output of the time utility
+#'
+#' @description
+#' Reads the output of `/usr/bin/time -l -p` (macOS: maximum resident set size and peak
+#' memory footprint in bytes) or of GNU `/usr/bin/time -v` (Linux: maximum resident set
+#' size in kilobytes). A decimal comma is accepted. Values that are not found are `NA`.
+#'
+#' @param lines Character vector, the lines written by the time utility.
+#' @return A one-row data frame: `process_elapsed_s`, `process_cpu_s` (user + system),
+#'   `peak_rss_mb`, `peak_footprint_mb` (MB = 2^20 bytes).
+#' @noRd
+validation_parse_time_output <- function(lines) {
+    number_after <- function(pattern) {
+        hit <- grep(pattern, lines, value = TRUE, perl = TRUE)
+        if (length(hit) == 0L) {
+            return(NA_real_)
+        }
+        value <- sub(pattern, "\\1", hit[[1L]], perl = TRUE)
+        as.numeric(gsub(",", ".", value, fixed = TRUE))
+    }
+    clock_after <- function(pattern) {
+        hit <- grep(pattern, lines, value = TRUE, perl = TRUE)
+        if (length(hit) == 0L) {
+            return(NA_real_)
+        }
+        parts <- as.numeric(strsplit(gsub(",", ".", sub(pattern, "\\1", hit[[1L]], perl = TRUE), fixed = TRUE), ":", fixed = TRUE)[[1L]])
+        sum(parts * 60^rev(seq_along(parts) - 1L))
+    }
+    gnu_rss <- number_after("^\\s*Maximum resident set size \\(kbytes\\):\\s*([0-9]+)\\s*$")
+    if (!is.na(gnu_rss)) {
+        return(data.frame(
+            process_elapsed_s = clock_after("^\\s*Elapsed \\(wall clock\\) time.*\\):\\s*([0-9:.,]+)\\s*$"),
+            process_cpu_s = number_after("^\\s*User time \\(seconds\\):\\s*([0-9.,]+)\\s*$") +
+                number_after("^\\s*System time \\(seconds\\):\\s*([0-9.,]+)\\s*$"),
+            peak_rss_mb = gnu_rss / 1024,
+            peak_footprint_mb = NA_real_
+        ))
+    }
+    data.frame(
+        process_elapsed_s = number_after("^\\s*real\\s+([0-9.,]+)\\s*$"),
+        process_cpu_s = number_after("^\\s*user\\s+([0-9.,]+)\\s*$") + number_after("^\\s*sys\\s+([0-9.,]+)\\s*$"),
+        peak_rss_mb = number_after("^\\s*([0-9]+)\\s+maximum resident set size\\s*$") / 2^20,
+        peak_footprint_mb = number_after("^\\s*([0-9]+)\\s+peak memory footprint\\s*$") / 2^20
+    )
 }

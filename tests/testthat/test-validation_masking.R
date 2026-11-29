@@ -196,3 +196,16 @@ test_that("the bootstrap gives the balanced accuracy of COMPASS and its differen
     )
     expect_true(all(result$intervals$lower <= result$intervals$upper, na.rm = TRUE))
 })
+
+test_that("the baselines can be left out", {
+    fixture <- masking_fixture()
+    result <- validation_masking_task(
+        inputs = fixture$inputs, native = fixture$native, known = fixture$known,
+        confident = fixture$confident, cells = colnames(fixture$native), fraction = 0.5,
+        mask_seed = 1L, mcmc_seed = 42L, runner = fake_runner(oracle(fixture))$run,
+        with_baselines = FALSE
+    )
+    expect_identical(result$metrics$method, "COMPASS")
+    expect_null(result$paired)
+    expect_identical(setdiff(names(result$calls), c("cell", "variant", "kind", "truth")), "COMPASS")
+})

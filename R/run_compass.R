@@ -101,7 +101,8 @@ run_compass_mcmc <- function(variant_matrices,
         tree_json          = paste0(output_prefix, "_tree.json"),
         cell_assignments   = paste0(output_prefix, "_cellAssignments.tsv"),
         cell_probabilities = paste0(output_prefix, "_cellAssignmentProbs.tsv"),
-        nodes_genotypes    = paste0(output_prefix, "_nodes_genotypes.tsv")
+        nodes_genotypes    = paste0(output_prefix, "_nodes_genotypes.tsv"),
+        chain_scores       = paste0(output_prefix, "_chain_scores.tsv")
     )
 
     if (use_cna) {
