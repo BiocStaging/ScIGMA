@@ -167,7 +167,8 @@ mod_analysis_DNA_ui <- function(id) {
                                 label = "Number of Markov Chains",
                                 choices = seq_len(8),
                                 grid = TRUE,
-                                selected = 4,
+                                # 1 x 1,800: the tuning of the validation (reproducibility/validation/genotypes)
+                                selected = 1,
                                 width = "100%"
                             )
                         ),
@@ -178,7 +179,7 @@ mod_analysis_DNA_ui <- function(id) {
                                 label = "Markov Chains length",
                                 choices = seq(100, 5000, 50),
                                 grid = TRUE,
-                                selected = 800,
+                                selected = 1800,
                                 width = "100%"
                             )
                         ),

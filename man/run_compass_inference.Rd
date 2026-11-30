@@ -6,8 +6,8 @@
 \usage{
 run_compass_inference(
   obj,
-  chains = 4L,
-  chain_length = 500L,
+  chains = 1L,
+  chain_length = 1800L,
   patient_sex = "female",
   seed = NULL
 )
@@ -15,7 +15,9 @@ run_compass_inference(
 \arguments{
 \item{obj}{A ScIGMA_object (R6) containing the filtered MAE.}
 
-\item{chains}{Integer. Number of Markov Chains to run.}
+\item{chains}{Integer. Number of Markov Chains to run. The default, 1 chain of 1,800
+steps, is the choice of the tuning of the validation
+(`reproducibility/validation/genotypes`).}
 
 \item{chain_length}{Integer. Iterations per chain.}
 

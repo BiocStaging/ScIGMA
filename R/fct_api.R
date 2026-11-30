@@ -432,7 +432,9 @@ filter_and_annotate_variants <- function(
 #' Run COMPASS MCMC Inference on a ScIGMA Object
 #' @description This headless wrapper allows running the COMPASS phylogeny algorithm outside the Shiny UI.
 #' @param obj A ScIGMA_object (R6) containing the filtered MAE.
-#' @param chains Integer. Number of Markov Chains to run.
+#' @param chains Integer. Number of Markov Chains to run. The default, 1 chain of 1,800
+#'   steps, is the choice of the tuning of the validation
+#'   (`reproducibility/validation/genotypes`).
 #' @param chain_length Integer. Iterations per chain.
 #' @param patient_sex Character. Patient biological sex ("male" or "female").
 #' @param seed Integer or `NULL`. Seed of the MCMC chains. A run is reproducible
@@ -445,8 +447,8 @@ filter_and_annotate_variants <- function(
 #' @export
 run_compass_inference <- function(
     obj,
-    chains = 4L,
-    chain_length = 500L,
+    chains = 1L,
+    chain_length = 1800L,
     patient_sex = "female",
     seed = NULL
 ) {

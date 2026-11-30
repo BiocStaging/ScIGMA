@@ -13,7 +13,8 @@ NULL
 #' @param locus_regions Integer vector. Maps each locus to a region index (0-based).
 #' @param region_matrix Integer matrix. Region counts (regions x cells). Required.
 #' @param output_prefix Character. Prefix for output tree and data.
-#' @param chains Integer. Number of MCMC chains.
+#' @param chains Integer. Number of MCMC chains. The default, 1 chain of 1,800 steps, is
+#'   the choice of the tuning of the validation (`reproducibility/validation/genotypes`).
 #' @param chain_length Integer. Iterations per chain.
 #' @param patient_sex Character. "female" or "male".
 #' @param seed Integer or `NULL`. Seed of the MCMC chains: chain `i` uses its own
@@ -36,8 +37,8 @@ run_compass_mcmc <- function(variant_matrices,
                             region_names,
                             region_chromosomes,
                             cell_names = NULL,
-                            chains = 4L,
-                            chain_length = 5000L,
+                            chains = 1L,
+                            chain_length = 1800L,
                             patient_sex = "female",
                             use_cna = TRUE,
                             seed = NULL,

@@ -24,8 +24,10 @@ default:
     umap_min_dist: 0.2
     umap_features: ["CD11b", "CD19", "CD3", "CD33", "CD34", "CD38", "CD45", "CD90", "HLA-DR", "Mouse-IgG1k"]
   compass:
-    chains: 4
-    chain_length: 2000
+    # 1 chain x 1,800 steps: the choice of the tuning of the validation (validation/genotypes/README.md,
+    # rule validated on 2026-11-29); 4 x 2,000 before
+    chains: 1
+    chain_length: 1800
     patient_sex: "female" 
   native_support:
     # Smallest share (0-100) of native genotype calls that a cell needs to keep its COMPASS
