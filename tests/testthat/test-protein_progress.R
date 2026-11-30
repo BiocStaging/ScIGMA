@@ -124,6 +124,46 @@ test_that("a normalization stores its result, says what it did and opens the abu
     })
 })
 
+test_that("an asinh normalization is recorded with its cofactor and the method stays selected", {
+    obj <- protein_heatmap_object()
+    run_protein_tab(obj, function(env) {
+        with(env, {
+            session$setInputs(protein_preprocess_normMethod = "asinh", protein_preprocess_asinhCofactor = 150)
+            session$setInputs(protein_preprocess_run = 1)
+            # The reproducibility archive gets the method and the cofactor of the run
+            recorded <- ScIGMA_data$analysis_params$protein_normalization$params
+            expect_identical(recorded$method_requested, "asinh")
+            expect_equal(recorded$asinh_cofactor, 150)
+            expect_identical(recorded$seed, ScIGMA_data$seed_log[["Protein PCA"]])
+            # The interface rebuilt after the run still shows asinh, not the default DSB
+            session$flushReact()
+            html <- as.character(output$protein_main_ui$html)
+            expect_match(html, 'value="asinh"[^>]*checked')
+        })
+    })
+})
+
+test_that("a marker renamed by the normalization stays among the UMAP markers", {
+    obj <- protein_heatmap_object()
+    # As in the 4-cell-lines file: an isotype control with a space, renamed "Mouse-IgG1k" by the normalization
+    rownames(obj$mae[["proteins"]]) <- c("P1", "P2", "P3", "Mouse IgG1k")
+    run_protein_tab(obj, function(env) {
+        with(env, {
+            html <- as.character(output$protein_main_ui$html)
+            expect_match(html, 'value="Mouse IgG1k" selected')
+            session$setInputs(umap_features = rownames(ScIGMA_data$mae[["proteins"]]))
+            session$setInputs(protein_preprocess_normMethod = "CLR")
+            session$setInputs(protein_preprocess_run = 1)
+            session$flushReact()
+            expect_identical(rownames(ScIGMA_data$mae[["proteins"]])[4], "Mouse-IgG1k")
+            html <- as.character(output$protein_main_ui$html)
+            for (marker in c("P1", "P2", "P3", "Mouse-IgG1k")) {
+                expect_match(html, sprintf('value="%s" selected', marker), info = marker)
+            }
+        })
+    })
+})
+
 test_that("the panels that the user opened stay open, and the abundance panel opens once", {
     obj <- protein_heatmap_object()
     run_protein_tab(obj, function(env) {

@@ -151,6 +151,11 @@ test_that("when the job succeeds its results are applied, once, and the files re
         expect_identical(results[[1L]]$chain_length, 100L)
         expect_identical(with(env, compass_state()), "success")
         expect_true(any(grepl("COMPASS finished", note_texts(notes()))))
+        # The run is recorded for the reproducibility archive
+        recorded <- with(env, ScIGMA_data)$analysis_params$compass$params
+        expect_identical(c(recorded$chains, recorded$chain_length, recorded$seed), c(2L, 100L, 5L))
+        expect_identical(recorded$patient_sex, "female")
+        expect_identical(unlist(recorded$variant_ids), c("v1", "v2"))
 
         # A finished job is not polled again
         polled <- calls$polled

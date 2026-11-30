@@ -119,6 +119,10 @@ test_that("the tab offers the switches of the origin, only usable once COMPASS h
             expect_match(html, "min_native_pct", fixed = TRUE)
             expect_match(html, "below_native", fixed = TRUE)
             expect_lt(regexpr("min_native_pct", html, fixed = TRUE)[[1]], regexpr("multiomics_tabs", html, fixed = TRUE)[[1]])
+            # The populations of the gates are offered by their names, not by the internal ids of the gates
+            expect_match(html, 'value="G1"[^>]*>G1<')
+            expect_match(html, 'value="G2"[^>]*>G2<')
+            expect_false(grepl(">g1<", html, fixed = TRUE))
         })
     })
 

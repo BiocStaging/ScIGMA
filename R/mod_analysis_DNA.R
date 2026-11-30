@@ -328,6 +328,10 @@ mod_analysis_DNA_server <- function(id, ScIGMA_data) {
                         ) # Add label
                         ScIGMA_data$variants.filtered <- selected_df
 
+                        record_analysis_step(ScIGMA_data, "variant_selection", list(
+                            variant_ids = as.list(selected_df$variant_id),
+                            labels = as.list(paste(selected_df$gene, selected_df$label))
+                        ))
                         # The native clones name the clones once: COMPASS reuses their names
                         if (!is.null(build_native_clones(ScIGMA_data, selected_df))) {
                             bslib::nav_show(
@@ -792,6 +796,16 @@ mod_analysis_DNA_server <- function(id, ScIGMA_data) {
                             chains = job$params$chains,
                             chain_length = job$params$chain_length
                         )
+                        record_analysis_step(ScIGMA_data, "compass", list(
+                            function_called = "run_compass_inference (as a background job)",
+                            chains = job$params$chains,
+                            chain_length = job$params$chain_length,
+                            patient_sex = job$params$patient_sex,
+                            seed = job$params$seed,
+                            use_cna = isTRUE(job$use_cna),
+                            variant_ids = as.list(job$target_vars),
+                            n_singlets = ncol(ScIGMA_data$mae[["dna_variants"]])
+                        ))
                         TRUE
                     },
                     error = function(e) {

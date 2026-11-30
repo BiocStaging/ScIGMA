@@ -142,6 +142,22 @@ Every stochastic step (COMPASS MCMC, NSP normalization, PCA, UMAP, Louvain clust
 
 A COMPASS run is reproducible for a given seed on the same platform and compiler, independently of the number of threads; bit-for-bit identity between different CPU architectures is not guaranteed.
 
+### 5. Redo an interactive analysis outside the application
+
+The *Download* tab gives a **reproducibility archive** (.zip) of the current session:
+
+- `parameters.yml`: the file analysed (name, MD5, size) and every parameter set in the application (variant filters and annotation, selected variants, COMPASS chains, chain length, seed and sex, copy-number filters and reference clone, protein normalization and PCA, UMAP markers, neighbours, minimum distance and seed, clustering resolution and seed), with the seed of every stochastic step;
+- `history.csv`: each step run in the session, in order, with its time and parameters;
+- `gates.csv` and `gate_cells.csv`: the manual gates (name, parent, markers, log scales) and the barcodes of their cells;
+- `selected_variants.csv`, `clone_names.csv`, `cell_results.csv` (clones, protein clusters and UMAP coordinates of each cell) and `session_info.txt`;
+- `reproduce.R`: reruns the recorded steps with the functions of the package, in the order of the session, rebuilds the gates from their cells and compares its results with `cell_results.csv`:
+
+```bash
+Rscript reproduce.R <file.h5> [output folder]
+```
+
+The script warns when the MD5 of the file or the installed version of ScIGMA differ from those of the analysis, and when a step was recorded before a step it depends on was run again. The variant annotation calls the Ensembl VEP REST API, as the application does.
+
 ---
 
 ## Target Domains

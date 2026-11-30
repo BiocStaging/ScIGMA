@@ -27,6 +27,21 @@ ScIGMA_object <- R6::R6Class(
         dna_clone_names = NULL,
         protein_gates = NULL,
         seed_log = list(), # Seeds used by the stochastic steps (step = seed)
+        # Reproducibility (utils_reproducibility.R): every analysis step run, with its time and parameters
+        # (`analysis_log`), and the last parameters of each step (`analysis_params`)
+        analysis_log = list(),
+        analysis_params = list(),
+
+        #' @description
+        #' Records an analysis step and its parameters (see utils_reproducibility.R)
+        #' @param step Character. Name of the step (one of `reproducibility_steps()`).
+        #' @param params Named list of the parameters of the step.
+        record_step = function(step, params = list()) {
+            entry <- list(step = step, time = format(Sys.time(), "%Y-%m-%d %H:%M:%S %Z"), params = params)
+            self$analysis_log[[length(self$analysis_log) + 1L]] <- entry
+            self$analysis_params[[step]] <- entry
+            invisible(self)
+        },
 
         #' @description
         #' Retrieves the empty drops matrix (DelayedArray) if extracted
@@ -58,7 +73,13 @@ ScIGMA_object <- R6::R6Class(
             if (!is.null(self$dna_clone_names)) {
                 self$dna_clone_names$Clone[self$dna_clone_names$Clone == old_name] <- new_name
             }
-            gargoyle::trigger("dna_clones_renamed")
+            if (is.function(self$record_step)) {
+                self$record_step("clone_rename", list(old_name = old_name, new_name = new_name))
+            }
+            # Outside a Shiny session (a script, reproduce.R) there is nothing to notify
+            if (!is.null(shiny::getDefaultReactiveDomain())) {
+                gargoyle::trigger("dna_clones_renamed")
+            }
             invisible(self)
         },
         initialize = function(mae = NULL,
@@ -104,6 +125,14 @@ ScIGMA_object <- R6::R6Class(
             self$dna_clone_names <- NULL
             self$protein_gates <- NULL
             self$seed_log <- list()
+            # The loading step stays: the file is the same
+            self$analysis_params <- self$analysis_params["load"]
+            self$analysis_params <- self$analysis_params[!vapply(self$analysis_params, is.null, logical(1))]
+            if (length(self$analysis_log) > 0L) {
+                self$analysis_log[[length(self$analysis_log) + 1L]] <- list(
+                    step = "reset", time = format(Sys.time(), "%Y-%m-%d %H:%M:%S %Z"), params = list()
+                )
+            }
 
             # `self$mae <- self$mae_raw` above already restores the metadata written
             # at loading time (genome_version, empty_drops_mtx, ...) and drops the

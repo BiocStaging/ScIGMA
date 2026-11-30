@@ -160,6 +160,24 @@ mod_download_panel_server <- function(id, ScIGMA_data) {
                                             )
                                         )
                                     )
+                                ),
+
+                                # Option 4: Reproducibility archive
+                                bslib::card(
+                                    shiny::fluidRow(
+                                        shiny::column(
+                                            8,
+                                            shiny::h4(shiny::icon("clipboard-list"), " Reproducibility archive (.zip)"),
+                                            shiny::p("Everything needed to redo the analysis outside the application: every parameter set (filters, selected variants, COMPASS and its seed, copy number, normalization, PCA, UMAP, clustering), the gates with their cells, the history of the steps, the results per cell and an R script (reproduce.R) that reruns the analysis with the same version of ScIGMA.", class = "text-muted")
+                                        ),
+                                        shiny::column(
+                                            4,
+                                            shiny::div(
+                                                shiny::downloadButton(ns("btn_download_reproducibility"), "Download archive", class = "btn-dark w-100"),
+                                                align = "right"
+                                            )
+                                        )
+                                    )
                                 )
                             )
                         )
@@ -427,6 +445,18 @@ mod_download_panel_server <- function(id, ScIGMA_data) {
 
                 saveRDS(export_mae, file = file)
             }
+        )
+
+        # --- D. Reproducibility archive (.zip) ---
+        output$btn_download_reproducibility <- shiny::downloadHandler(
+            filename = function() {
+                paste0("ScIGMA_reproducibility_", format(Sys.time(), "%Y%m%d_%H%M%S"), ".zip")
+            },
+            content = function(file) {
+                shiny::req(ScIGMA_data$mae)
+                write_reproducibility_bundle(ScIGMA_data, file)
+            },
+            contentType = "application/zip"
         )
 
         # --- C. Export CSV Tables (.zip) ---

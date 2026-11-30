@@ -79,6 +79,7 @@ Imports:
     waiter,
     whereami,
     withr,
+    yaml,
     zip
 Suggests: 
     testthat (>= 3.0.0),

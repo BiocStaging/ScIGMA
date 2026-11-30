@@ -93,6 +93,17 @@ mod_analysis_Protein_server <- function(id, ScIGMA_data) {
                 }
 
                 curr_features <- shiny::isolate(input$umap_features)
+                if (!is.null(curr_features) && !is.null(ScIGMA_data$mae[["proteins"]])) {
+                    # The normalization renames the markers (sanitize_protein_markers(): "Mouse IgG1k"
+                    # becomes "Mouse-IgG1k"): the selection follows the new names instead of losing them
+                    curr_features <- intersect(
+                        sanitize_protein_markers(curr_features),
+                        rownames(ScIGMA_data$mae[["proteins"]])
+                    )
+                    if (length(curr_features) == 0L) {
+                        curr_features <- NULL
+                    }
+                }
                 if (
                     is.null(curr_features) &&
                         !is.null(ScIGMA_data$mae[["proteins"]])
@@ -113,6 +124,17 @@ mod_analysis_Protein_server <- function(id, ScIGMA_data) {
                 curr_tab <- shiny::isolate(input$protein_tabs)
                 if (is.null(curr_tab)) {
                     curr_tab <- "tab_description"
+                }
+
+                # The normalization method and its cofactor stay as set: rebuilt with the
+                # default, the buttons showed DSB after an NSP run (and a new run used DSB)
+                curr_norm_method <- shiny::isolate(input$protein_preprocess_normMethod)
+                if (is.null(curr_norm_method)) {
+                    curr_norm_method <- "DSB"
+                }
+                curr_asinh_cofactor <- shiny::isolate(input$protein_preprocess_asinhCofactor)
+                if (is.null(curr_asinh_cofactor)) {
+                    curr_asinh_cofactor <- 5
                 }
 
                 # The panels that the user opened stay open when the interface is
@@ -164,7 +186,7 @@ mod_analysis_Protein_server <- function(id, ScIGMA_data) {
                                     ),
                                     label = "Normalization Method",
                                     choices = c("NSP", "DSB", "CLR", "asinh"),
-                                    selected = "DSB",
+                                    selected = curr_norm_method,
                                     justified = TRUE
                                 )
                             ),
@@ -178,7 +200,7 @@ mod_analysis_Protein_server <- function(id, ScIGMA_data) {
                                     numericInput(
                                         ns("protein_preprocess_asinhCofactor"),
                                         "Cofactor",
-                                        value = 5,
+                                        value = curr_asinh_cofactor,
                                         min = 1
                                     )
                                 )
@@ -551,6 +573,18 @@ mod_analysis_Protein_server <- function(id, ScIGMA_data) {
             req(!is.null(result))
 
             ScIGMA_data$seurat_object <- result$seurat
+            pca <- result$seurat@reductions$pca
+            record_analysis_step(ScIGMA_data, "protein_normalization", list(
+                function_called = "protein_run_pca",
+                method_requested = prot_norm_method,
+                method_used = S4Vectors::metadata(ScIGMA_data$mae)$protein_normalize_method,
+                asinh_cofactor = if (identical(tolower(prot_norm_method), "asinh")) ifelse(is.null(asinh_cofactor), 5, asinh_cofactor) else NULL,
+                seed = ScIGMA_data$seed_log[["Protein PCA"]],
+                pca = "exact SVD (Seurat::RunPCA approx = FALSE, center = FALSE) of the scaled markers",
+                n_pcs = if (is.null(pca)) NULL else ncol(pca@cell.embeddings),
+                n_cells = ncol(result$seurat),
+                markers = as.list(rownames(result$seurat))
+            ))
 
             if (!is.null(ScIGMA_data$seurat_object@reductions$umap)) {
                 ScIGMA_data$seurat_object@reductions$umap <- NULL
@@ -951,10 +985,16 @@ mod_analysis_Protein_server <- function(id, ScIGMA_data) {
             r_state$subsets[[new_id]] <- r_state$temp_selection
 
             parent_id <- r_state$current_view
+            # The axes on which the gate was drawn: the reproducibility archive reports them
             r_state$subset_meta[[new_id]] <- list(
                 name = safe_name,
                 parent = parent_id,
-                depth = r_state$subset_meta[[parent_id]]$depth + 1
+                depth = r_state$subset_meta[[parent_id]]$depth + 1,
+                x_marker = input$xvar,
+                y_marker = input$yvar,
+                log_x = isTRUE(input$logx),
+                log_y = isTRUE(input$logy),
+                assay = if ("normalized" %in% SummarizedExperiment::assayNames(ScIGMA_data$mae[["proteins"]])) "normalized" else "counts"
             )
 
             # Update View
@@ -1065,10 +1105,22 @@ mod_analysis_Protein_server <- function(id, ScIGMA_data) {
                 return()
             }
 
+            # The barcodes as well: the indices hold only for the cells of the object at that time
+            gate_cells <- colnames(SummarizedExperiment::assay(ScIGMA_data$mae[["proteins"]], 1L))
             ScIGMA_data$protein_gating_tree <- list(
                 "gates_list" = r_state$subsets,
-                "meta_list" = r_state$subset_meta
+                "meta_list" = r_state$subset_meta,
+                "barcodes_list" = lapply(r_state$subsets, function(i) gate_cells[i])
             )
+            record_analysis_step(ScIGMA_data, "gating", list(
+                method = "manual gates drawn on the protein biplot (lasso or box selection); cells in gates.csv and gate_cells.csv",
+                gates = unname(lapply(names(r_state$subset_meta), function(id) {
+                    meta <- r_state$subset_meta[[id]]
+                    c(meta[intersect(names(meta), c("name", "x_marker", "y_marker", "log_x", "log_y", "assay"))],
+                      list(parent = if (is.na(meta$parent)) NULL else r_state$subset_meta[[meta$parent]]$name,
+                           n_cells = length(r_state$subsets[[id]])))
+                }))
+            ))
 
             showNotification(
                 paste(
@@ -1157,6 +1209,15 @@ mod_analysis_Protein_server <- function(id, ScIGMA_data) {
                 spearman = round(metrics$global_spearman, 3)
             )
 
+            record_analysis_step(ScIGMA_data, "umap", list(
+                function_called = "Seurat::RunUMAP",
+                features = as.list(umap_features),
+                n_neighbors = n_neighbors,
+                min_dist = min_dist,
+                seed = umap_seed,
+                other_arguments = "Seurat defaults (metric cosine, umap.method uwot)",
+                quality = ScIGMA_data$umaps$metrics
+            ))
             w$hide()
             gargoyle::trigger("umap_computed")
             message("UMAP computation and evaluations finished.")
@@ -1351,20 +1412,36 @@ mod_analysis_Protein_server <- function(id, ScIGMA_data) {
                 if (is.null(ScIGMA_data$seurat_object@reductions$umap)) {
                     message("UMAP is missing, computing default UMAP") # TODO: display notification
 
+                    fallback_seed <- scigma_seed()
                     ScIGMA_data$seurat_object <- RunUMAP(
                         ScIGMA_data$seurat_object,
                         dims = seq_len(nrow(ScIGMA_data$seurat_object) - 2),
                         min.dist = 0.15,
                         n.neighbors = 30,
                         future.seed = TRUE,
-                        seed.use = scigma_seed()
+                        seed.use = fallback_seed
                     )
+                    record_analysis_step(ScIGMA_data, "umap", list(
+                        function_called = "Seurat::RunUMAP (default UMAP made before the clustering)",
+                        dims = nrow(ScIGMA_data$seurat_object) - 2,
+                        n_neighbors = 30,
+                        min_dist = 0.15,
+                        seed = fallback_seed
+                    ))
                 }
                 # 1. Clustering via API wrapper
                 ScIGMA_data <- run_protein_clustering(
                     obj = ScIGMA_data,
                     resolution = clustering_resolution
                 )
+                record_analysis_step(ScIGMA_data, "clustering", list(
+                    function_called = "run_protein_clustering (Seurat::FindNeighbors then FindClusters)",
+                    resolution = clustering_resolution,
+                    seed = ScIGMA_data$seed_log[["Protein clustering"]],
+                    neighbours = "shared nearest-neighbour graph on every PC (Seurat defaults: k.param 20, prune.SNN 1/15)",
+                    algorithm = "Louvain (Seurat FindClusters algorithm 1)",
+                    n_clusters = length(unique(ScIGMA_data$seurat_object$seurat_clusters))
+                ))
 
                 umap_cluster <- ScIGMA_data$seurat_object@reductions$umap@cell.embeddings |>
                     as.data.frame()

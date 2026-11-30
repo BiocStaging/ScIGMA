@@ -123,7 +123,20 @@ mod_analysis_overview_server <- function(id, ScIGMA_data) {
             ScIGMA_data$mae_raw <- temp_scigma_obj$mae
             ScIGMA_data$filetype <- temp_scigma_obj$filetype
 
+            # A new file: a new reproducibility log
+            ScIGMA_data$analysis_log <- list()
+            ScIGMA_data$analysis_params <- list()
             ScIGMA_data$reset_analysis()
+            record_analysis_step(ScIGMA_data, "load", list(
+                file_name = input$file_h5file$name,
+                file_md5 = unname(tools::md5sum(filePath)),
+                file_size_bytes = file.size(filePath),
+                omic_type = fileType,
+                sample_name = sampleName,
+                genome_version = S4Vectors::metadata(ScIGMA_data$mae)$genome_version,
+                n_cells = ncol(ScIGMA_data$mae[["dna_variants"]]),
+                n_variants = nrow(ScIGMA_data$mae[["dna_variants"]])
+            ))
 
             init_metrics$init_number_cell <- NULL
             init_metrics$init_number_dna_variant <- NULL
@@ -408,6 +421,26 @@ mod_analysis_overview_server <- function(id, ScIGMA_data) {
                     duration = NULL
                 )
             }
+
+            record_analysis_step(ScIGMA_data, "variant_filtering", list(
+                function_called = "filter_and_annotate_variants",
+                min_dp = overview_preprocess_minDp,
+                min_gq = overview_preprocess_minGq,
+                vaf_ref = overview_preprocess_vafRef,
+                vaf_hom = overview_preprocess_vafHom,
+                vaf_het = overview_preprocess_vafHet,
+                min_cell_pt = overview_preprocess_minCellPt,
+                min_mut_cell_pt = overview_preprocess_minMutCellPt,
+                preselected_variants = if (length(chosen_variants) > 0L) as.list(chosen_variants) else NULL,
+                keep_selected = isTRUE(keep_chosen_variants),
+                annotation = if (identical(S4Vectors::metadata(ScIGMA_data$mae)$vep_status, "unavailable")) {
+                    "unavailable: variants left unannotated"
+                } else {
+                    "Ensembl VEP REST API, HGVS endpoint (grch37.rest.ensembl.org for hg19, rest.ensembl.org for hg38)"
+                },
+                n_cells = ncol(ScIGMA_data$mae[["dna_variants"]]),
+                n_variants = nrow(ScIGMA_data$mae[["dna_variants"]])
+            ))
 
             message(whereami::whereami())
 

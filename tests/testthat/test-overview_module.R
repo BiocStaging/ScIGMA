@@ -121,6 +121,13 @@ test_that("the filter step uses the pre-selection and records it", {
         SummarizedExperiment::rowData(data$mae[["dna_variants"]])$variant_id,
         paste0("Unmapped:", kept)
     )
+    # The thresholds and the pre-selection are recorded for the reproducibility archive
+    recorded <- data$analysis_params$variant_filtering$params
+    expect_identical(c(recorded$min_cell_pt, recorded$min_mut_cell_pt, recorded$min_dp), c(30, 5, 10))
+    expect_setequal(unlist(recorded$preselected_variants), chosen)
+    expect_false(recorded$keep_selected)
+    expect_match(recorded$annotation, "unavailable")
+    expect_identical(recorded$n_variants, length(kept))
 })
 
 test_that("the pre-selection zone comes before the filtering thresholds", {

@@ -435,6 +435,15 @@ mod_analysis_CNV_server <- function(id, ScIGMA_data) {
                 ScIGMA_data$cnv.active.clones <- active_clones
                 ScIGMA_data$cnv_dp_filtered <- step$filtered_data
                 ScIGMA_data$is_cnv_filtered <- TRUE
+                record_analysis_step(ScIGMA_data, "cnv", list(
+                    function_called = "filter_cnv_matrix_by_completeness, cnv_active_clones",
+                    amp_completeness = cnv_ampCompleteness,
+                    amp_read_depth = cnv_ampReadDepth,
+                    mean_cell_read_depth = cnv_meanCellReadDepth,
+                    use_compass_clones = isTRUE(use_compass),
+                    min_native_pct = min_native_pct,
+                    n_cells = length(active_clones[!is.na(active_clones)])
+                ))
                 trigger("CNV_filtered")
 
                 clone_choices <- levels(active_clones)[
@@ -471,6 +480,12 @@ mod_analysis_CNV_server <- function(id, ScIGMA_data) {
                 diploid_ref = input$cnv_diploidClone,
                 exclude_clone = "small"
             )
+            record_analysis_step(ScIGMA_data, "cnv_profile", list(
+                function_called = "process_cnv_to_clonal_profile",
+                diploid_reference_clone = input$cnv_diploidClone,
+                exclude_clone = "small",
+                normalization = "median of ratios to the reference clone, x 2"
+            ))
 
             # Change R6 object
             ScIGMA_data$ploidy.mtx <- ploidy_data

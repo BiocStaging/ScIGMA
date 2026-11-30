@@ -240,6 +240,17 @@ test_that("the protein tab offers the heatmap next to the ridge plot and keeps t
             expect_match(html, 'value="heatmap"[^>]*checked')
             expect_match(html, 'value="clones"[^>]*checked')
             expect_match(html, 'id="[^"]*abundance_heatmap-clip"[^>]*value="2"')
+
+            # The normalization method and the cofactor stay as set (a normalization rebuilds the
+            # interface too): rebuilt with the default, the buttons showed DSB after an NSP run
+            expect_match(html, 'value="DSB"[^>]*checked')
+            session$setInputs(protein_preprocess_normMethod = "asinh", protein_preprocess_asinhCofactor = 150)
+            gargoyle::trigger("umap_computed")
+            session$flushReact()
+            html <- as.character(output$protein_main_ui$html)
+            expect_match(html, 'value="asinh"[^>]*checked')
+            expect_no_match(html, 'value="DSB"[^>]*checked')
+            expect_match(html, 'id="[^"]*protein_preprocess_asinhCofactor"[^>]*value="150"')
         }
     ), warning = muffle_plotly_events)
 })

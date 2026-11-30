@@ -287,10 +287,11 @@ mod_analysis_multiomics_server <- function(id, ScIGMA_data) {
                                 shinyWidgets::pickerInput(
                                     inputId = ns("selected_biplot_pop"),
                                     label = "Target Population (Variant Genotypes)",
-                                    choices = vapply(
+                                    # Unnamed: a named vector would show the internal ids of the gates as labels
+                                    choices = unname(vapply(
                                         ScIGMA_data$protein_gating_tree$meta_list[names(ScIGMA_data$protein_gating_tree$gates_list)],
                                         \(x) as.character(x$name), character(1)
-                                    ),
+                                    )),
                                     options = list(`live-search` = TRUE)
                                 ),
                                 shiny::div(compass_switch_ui_use_compass_biplot, align = "left"),
@@ -308,14 +309,15 @@ mod_analysis_multiomics_server <- function(id, ScIGMA_data) {
                                 shinyWidgets::pickerInput(
                                     inputId = ns("selected_gates_multiomics"),
                                     label = "Displayed Populations:",
-                                    choices = vapply(
+                                    # Unnamed: a named vector would show the internal ids of the gates as labels
+                                    choices = unname(vapply(
                                         ScIGMA_data$protein_gating_tree$meta_list[names(ScIGMA_data$protein_gating_tree$gates_list)],
                                         \(x) as.character(x$name), character(1)
-                                    ),
-                                    selected = vapply(
+                                    )),
+                                    selected = unname(vapply(
                                         ScIGMA_data$protein_gating_tree$meta_list[names(ScIGMA_data$protein_gating_tree$gates_list)],
                                         \(x) as.character(x$name), character(1)
-                                    ),
+                                    )),
                                     multiple = TRUE,
                                     options = list(`actions-box` = TRUE)
                                 ),
