@@ -1567,7 +1567,8 @@ validation_run_agreement <- function(genotype_a, genotype_b) {
 #' @param summary Data frame, one row per configuration: `chains`, `chain_length`,
 #'   `accuracy_mean`, `ari_median`, `changed_calls_mean`, `score_mean`, and the columns
 #'   named by `cost` and `memory_column` when they are used.
-#' @param min_ari,max_changed_calls,accuracy_tolerance,score_relative_tolerance Limits.
+#' @param min_ari,max_changed_calls,accuracy_tolerance,score_relative_tolerance Limits;
+#'   `score_relative_tolerance = NULL` leaves the score out of the plateau.
 #' @param cost `"chain_steps"` or the name of a column of `summary` to minimise.
 #' @param max_memory_mb Largest peak memory allowed (MB), or `NULL` for no limit.
 #' @param memory_column Column of `summary` with the peak memory of a configuration (MB).
@@ -1605,10 +1606,14 @@ validation_tuning_choice <- function(
     }
     summary$reliable <- if (is.null(max_miss)) TRUE else summary[[miss_column]] <= max_miss
     best_accuracy <- max(summary$accuracy_mean, na.rm = TRUE)
-    best_score <- max(summary$score_mean, na.rm = TRUE)
     summary$stable <- summary$ari_median >= min_ari & summary$changed_calls_mean <= max_changed_calls
     summary$accurate <- summary$accuracy_mean >= best_accuracy - accuracy_tolerance
-    summary$best_scoring <- summary$score_mean >= best_score - abs(best_score) * score_relative_tolerance
+    summary$best_scoring <- if (is.null(score_relative_tolerance)) {
+        TRUE
+    } else {
+        best_score <- max(summary$score_mean, na.rm = TRUE)
+        summary$score_mean >= best_score - abs(best_score) * score_relative_tolerance
+    }
     summary$on_plateau <- summary$stable %in% TRUE & summary$accurate %in% TRUE &
         summary$best_scoring %in% TRUE & summary$within_memory %in% TRUE & summary$reliable %in% TRUE
     candidates <- summary[summary$on_plateau, , drop = FALSE]

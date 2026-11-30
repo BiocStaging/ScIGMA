@@ -101,12 +101,14 @@ if (!is.null(pairs)) {
 # ---- Share of the chains that reach the best score, each chain counted once (added after the
 # runs of the cell lines; part of the rule only with `tuning.plateau.max_miss`)
 plateau <- cfg$tuning$plateau
+# Tolerance of "reaching the best score": the one of the rule, else 1e-4 (the table is descriptive)
+score_tolerance <- if (is.null(plateau$score_relative_tolerance)) 1e-4 else plateau$score_relative_tolerance
 convergence <- NULL
 if (!is.null(scores)) {
     convergence <- v("validation_chain_convergence")(
         scores,
         chain_counts = sort(unique(grid$chains)),
-        relative_tolerance = plateau$score_relative_tolerance
+        relative_tolerance = score_tolerance
     )
     utils::write.csv(convergence, file.path(out, "tuning_chain_convergence.csv"), row.names = FALSE)
 }
@@ -186,10 +188,11 @@ choice <- decision$choice
 writeLines(
     c(
         sprintf(
-            "Rule (`tuning.plateau` of the configuration): smallest %s, then smallest peak memory, then fewest chains, among the configurations with median ARI between seeds >= %s, mean share of changed genotypes <= %s, accuracy on the hidden genotypes (balanced over WT and HET) >= best - %s, mean best-tree score >= best - %s x |best|%s.",
+            "Rule (`tuning.plateau` of the configuration): smallest %s, then smallest peak memory, then fewest chains, among the configurations with median ARI between seeds >= %s, mean share of changed genotypes <= %s, accuracy on the hidden genotypes (balanced over WT and HET) >= best - %s%s.",
             if (is.null(plateau$cost)) "chain_steps" else plateau$cost,
-            plateau$min_ari, plateau$max_changed_calls, plateau$accuracy_tolerance, plateau$score_relative_tolerance,
+            plateau$min_ari, plateau$max_changed_calls, plateau$accuracy_tolerance,
             paste0(
+                if (is.null(plateau$score_relative_tolerance)) "" else sprintf(", mean best-tree score >= best - %s x |best|", plateau$score_relative_tolerance),
                 if (is.null(plateau$max_memory_mb)) "" else sprintf(", peak memory of the process <= %s MB", plateau$max_memory_mb),
                 if (is.null(plateau$max_miss)) "" else sprintf(", upper chance that every chain misses the best score <= %s", plateau$max_miss)
             )

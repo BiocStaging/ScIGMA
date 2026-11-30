@@ -87,6 +87,13 @@ test_that("the cost of the choice can be a measured time, under a memory limit",
     expect_identical(reliable$table$reliable, c(FALSE, TRUE, FALSE, TRUE, TRUE))
     expect_identical(c(reliable$choice$chains, reliable$choice$chain_length), c(1, 800))
     expect_identical(validation_tuning_choice(summary, cost = "cpu_s_median")$table$reliable, rep(TRUE, 5))
+    # The score left out: a configuration far below the best score can be chosen
+    far <- summary
+    far$score_mean[3] <- -1500
+    expect_false(validation_tuning_choice(far, cost = "cpu_s_median")$table$best_scoring[3])
+    no_score <- validation_tuning_choice(far, cost = "cpu_s_median", score_relative_tolerance = NULL)
+    expect_identical(no_score$table$best_scoring, rep(TRUE, 5))
+    expect_identical(c(no_score$choice$chains, no_score$choice$chain_length), c(2, 400))
 })
 
 test_that("the output of the time utility gives the peak memory and the times of the process", {

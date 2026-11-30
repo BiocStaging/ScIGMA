@@ -84,12 +84,12 @@ default:
     seeds: [42, 43, 44, 45, 46, 47]
     masking: {fraction: 0.20, seed: 101}
     population: "all"
-    # cost: "chain_steps" (chains x length) or a measured column of tuning_summary.csv, e.g.
-    # "cpu_s_median" (CPU time of COMPASS); max_memory_mb: limit on the peak memory of the COMPASS
-    # process (largest over the seeds), null for none; a tie goes to the smaller peak memory.
-    # max_miss: limit on the upper chance that every chain of a run misses the best score
-    # (tuning_chain_convergence.csv), null for none. Set by the user on 2026-11-28, before the patient
-    # runs: max_miss 0.01; max_memory_mb 8192 (8 GiB for the COMPASS process, so that it fits next to
-    # the application on a 16 GB machine)
-    plateau: {min_ari: 0.99, max_changed_calls: 0.005, accuracy_tolerance: 0.005, score_relative_tolerance: 0.0001,
-              cost: "cpu_s_median", max_memory_mb: 8192, max_miss: 0.01}
+    # Rule validated by the user on 2026-11-29 (criteria: limited memory, short CPU time, good performance):
+    # among the configurations stable across seeds (median ARI >= 0.95, mean share of changed genotypes
+    # <= 1 %), within 0.005 of the best accuracy on the hidden genotypes (balanced over WT and HET) and
+    # with a peak memory <= 8 GiB, the smallest median CPU time of COMPASS. The best-tree score is left
+    # out (score_relative_tolerance: null): on the patient its highest values are copy-number-heavy trees.
+    # cost: "chain_steps" or a measured column of tuning_summary.csv; max_miss: limit on the upper chance
+    # that every chain misses the best score (tuning_chain_convergence.csv), null for none
+    plateau: {min_ari: 0.95, max_changed_calls: 0.01, accuracy_tolerance: 0.005, score_relative_tolerance: null,
+              cost: "cpu_s_median", max_memory_mb: 8192, max_miss: null}

@@ -137,15 +137,21 @@ chain step, and the peak memory (median and largest over the seeds).
 
 Choice rule (`tuning.plateau`): among the configurations with a median ARI between seeds of at
 least `min_ari`, a mean share of changed genotypes of at most `max_changed_calls`, an accuracy within
-`accuracy_tolerance` of the best one, a mean best-tree score within `score_relative_tolerance` x |best|
-of the best one and, when `max_memory_mb` is set, a peak memory (largest over the seeds) within that
-limit, take the one with the smallest `cost`: `cpu_s_median` (median CPU time of COMPASS, the default
-since the user asked on 2026-11-28 that time and memory decide) or `chain_steps` (chains x length, the
-first rule); in a tie, the smaller peak memory, then the fewer chains. With `max_miss`, the upper
-chance that every chain of a run misses the best score must also stay within that limit (below).
-No configuration on the plateau: no choice, the tables say which condition fails. Values set by the
-user on 2026-11-28, after the cell-line runs and before the patient runs: `cost: cpu_s_median`,
-`max_miss: 0.01`, `max_memory_mb: 8192`.
+`accuracy_tolerance` of the best one, a peak memory (largest over the seeds) of at most `max_memory_mb`
+and, when they are set, a mean best-tree score within `score_relative_tolerance` x |best| of the best
+one and an upper chance that every chain misses the best score of at most `max_miss` (below), take the
+one with the smallest `cost` (`cpu_s_median`, the median CPU time of COMPASS, or `chain_steps`); in a
+tie, the smaller peak memory, then the fewer chains. No configuration on the plateau: no choice, the
+tables say which condition fails.
+
+Rule validated by the user on 2026-11-29, from the criteria limited memory, short CPU time and good
+performance: `min_ari: 0.95`, `max_changed_calls: 0.01`, `accuracy_tolerance: 0.005`,
+`max_memory_mb: 8192`, `cost: cpu_s_median`, without the score (`score_relative_tolerance: null`: on
+the patient the highest scores are copy-number-heavy trees, less plausible and less accurate) and
+without `max_miss`. It chooses 1 chain x 1,800 steps on the patient (167 s of CPU, 4.0 GB, accuracy
+0.898) and 2 x 100 on the cell lines, where every configuration but 1 x 100 gives the same tree. The
+earlier rules (fewest chain steps with ARI >= 0.99 and the score; then `max_miss: 0.01`) chose no
+configuration on the patient.
 
 Chance of a miss: the share of the chains whose best tree reaches the best score of the grid
 (within the score tolerance), by chain length, each chain counted once (the runs of a seed share
