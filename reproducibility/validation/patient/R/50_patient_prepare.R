@@ -3,12 +3,12 @@
 # of the bulk NGS, their pseudobulk allele frequencies against the bulk ones, and the pseudobulk
 # copy number of the mutated cells against the wild-type cells of the patient. No COMPASS run
 # and no online call. Run from reproducibility/ with the patient configuration:
-#   Rscript validation/R/50_patient_prepare.R --config=data/patient_<id>.yml [--out=<folder>]
+#   Rscript validation/patient/R/50_patient_prepare.R --config=data/patient_<id>.yml [--out=<folder>]
 script_dir <- local({
     file_arg <- grep("^--file=", commandArgs(FALSE), value = TRUE)
-    if (length(file_arg) > 0L) dirname(sub("^--file=", "", file_arg[1L])) else "validation/R"
+    if (length(file_arg) > 0L) dirname(sub("^--file=", "", file_arg[1L])) else "validation/patient/R"
 })
-source(file.path(script_dir, "00_common.R"))
+source(file.path(script_dir, "..", "..", "common", "00_common.R"))
 
 args <- commandArgs(trailingOnly = TRUE)
 cfg <- read_validation_config()

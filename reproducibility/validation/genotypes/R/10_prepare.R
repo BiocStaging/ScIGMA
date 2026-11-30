@@ -4,19 +4,19 @@
 # of the target variants, the known and the confident native calls and the two
 # populations of cells are saved in a new dated folder (inputs.rds), with their counts.
 # Run from reproducibility/; the last line printed is the folder:
-#   Rscript validation/R/10_prepare.R
-#   Rscript validation/R/10_prepare.R --out=<empty folder>
+#   Rscript validation/genotypes/R/10_prepare.R
+#   Rscript validation/genotypes/R/10_prepare.R --out=<empty folder>
 script_dir <- local({
     file_arg <- grep("^--file=", commandArgs(FALSE), value = TRUE)
-    if (length(file_arg) > 0L) dirname(sub("^--file=", "", file_arg[1L])) else "validation/R"
+    if (length(file_arg) > 0L) dirname(sub("^--file=", "", file_arg[1L])) else "validation/genotypes/R"
 })
-source(file.path(script_dir, "00_common.R"))
+source(file.path(script_dir, "..", "..", "common", "00_common.R"))
 
 args <- commandArgs(trailingOnly = TRUE)
 cfg <- read_validation_config()
 out <- output_dir_arg(args)
 if (is.null(out)) {
-    out <- new_output_dir("masking", cfg)
+    out <- new_output_dir("genotypes/masking", cfg)
 } else {
     dir.create(out, recursive = TRUE, showWarnings = FALSE)
     if (file.exists(file.path(out, "inputs.rds"))) {

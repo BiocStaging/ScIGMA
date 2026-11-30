@@ -1,13 +1,13 @@
 #!/usr/bin/env Rscript
 # Pools the tasks of the masking experiment (README.md) into summary tables and figures,
 # written in the folder of the tasks. Run from reproducibility/:
-#   Rscript validation/R/30_collect.R --out=<folder>
+#   Rscript validation/genotypes/R/30_collect.R --out=<folder>
 # The results are descriptive (exploratory analysis): no test, no p-value.
 script_dir <- local({
     file_arg <- grep("^--file=", commandArgs(FALSE), value = TRUE)
-    if (length(file_arg) > 0L) dirname(sub("^--file=", "", file_arg[1L])) else "validation/R"
+    if (length(file_arg) > 0L) dirname(sub("^--file=", "", file_arg[1L])) else "validation/genotypes/R"
 })
-source(file.path(script_dir, "00_common.R"))
+source(file.path(script_dir, "..", "..", "common", "00_common.R"))
 
 args <- commandArgs(trailingOnly = TRUE)
 cfg <- read_validation_config()

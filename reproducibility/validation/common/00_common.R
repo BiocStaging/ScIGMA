@@ -1,5 +1,5 @@
-# Shared by the scripts of the masking experiment (README.md): the package, the
-# configuration, the output folders and the grid of the tasks.
+# Shared by the scripts of the validation (README.md): the package, the configuration, the output
+# folders and the grids of the tasks. The scripts live in validation/<genotypes|cnv|patient>/R/.
 
 # The package: the installed one, or the sources given by SCIGMA_SOURCE (development;
 # COMPASS is then compiled without optimisation and runs about 20 times slower)
@@ -22,11 +22,11 @@ load_scigma <- function() {
 # An internal function of the package
 v <- function(name) get(name, envir = asNamespace("ScIGMA"))
 
-# Folder of the experiment, wherever the script is run from
+# Folder of the validation (validation/, two levels above the script), wherever the script is run from
 validation_dir <- function() {
     file_arg <- grep("^--file=", commandArgs(FALSE), value = TRUE)
     if (length(file_arg) > 0L) {
-        return(normalizePath(file.path(dirname(sub("^--file=", "", file_arg[1L])), "..")))
+        return(normalizePath(file.path(dirname(sub("^--file=", "", file_arg[1L])), "..", "..")))
     }
     normalizePath(Sys.getenv("VALIDATION_DIR", "validation"))
 }
@@ -240,7 +240,7 @@ time_utility <- function() {
     c(tool, flags)
 }
 
-# One COMPASS run in an R process of its own (validation/R/compass_process.R), under the time
+# One COMPASS run in an R process of its own (validation/genotypes/R/compass_process.R), under the time
 # utility: the time and the peak memory of COMPASS are measured apart from the rest of the task.
 # Returns the posteriors and one row of resources: the time of COMPASS in the process (elapsed and
 # CPU, user + system over all threads), the memory of the process before COMPASS (R, ScIGMA and the
@@ -256,7 +256,7 @@ run_compass_process <- function(inputs, seed, chains, chain_length, patient_sex,
     )
     timer <- time_utility()
     rscript <- file.path(R.home("bin"), "Rscript")
-    child <- c(rscript, file.path(validation_dir(), "R", "compass_process.R"), files[["job"]], files[["result"]])
+    child <- c(rscript, file.path(validation_dir(), "genotypes", "R", "compass_process.R"), files[["job"]], files[["result"]])
     command <- if (is.null(timer)) child else c(timer, "-o", files[["time"]], child)
     status <- system2(command[[1L]], command[-1L], stdout = files[["log"]], stderr = files[["log"]], env = "LC_ALL=C")
     if (!identical(as.integer(status), 0L) || !file.exists(files[["result"]])) {

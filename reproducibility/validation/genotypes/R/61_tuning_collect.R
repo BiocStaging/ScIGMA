@@ -4,12 +4,12 @@
 # seeds, the agreement with the best-scoring run, the scores of the chains and the run time;
 # then the choice rule fixed in the configuration (`tuning.plateau`): the configuration with
 # the fewest chain steps whose results are on the plateau. Run from reproducibility/:
-#   Rscript validation/R/61_tuning_collect.R --out=<folder> [--config=<file>]
+#   Rscript validation/genotypes/R/61_tuning_collect.R --out=<folder> [--config=<file>]
 script_dir <- local({
     file_arg <- grep("^--file=", commandArgs(FALSE), value = TRUE)
-    if (length(file_arg) > 0L) dirname(sub("^--file=", "", file_arg[1L])) else "validation/R"
+    if (length(file_arg) > 0L) dirname(sub("^--file=", "", file_arg[1L])) else "validation/genotypes/R"
 })
-source(file.path(script_dir, "00_common.R"))
+source(file.path(script_dir, "..", "..", "common", "00_common.R"))
 
 args <- commandArgs(trailingOnly = TRUE)
 cfg <- read_validation_config()
@@ -25,7 +25,13 @@ read_tables <- function(pattern) {
     if (length(files) == 0L) {
         return(NULL)
     }
-    do.call(rbind, lapply(files, utils::read.csv, stringsAsFactors = FALSE))
+    tables <- lapply(files, utils::read.csv, stringsAsFactors = FALSE)
+    # Runs made with different versions of the package can have different columns: missing ones are NA
+    columns <- unique(unlist(lapply(tables, names)))
+    do.call(rbind, lapply(tables, function(x) {
+        x[setdiff(columns, names(x))] <- NA
+        x[columns]
+    }))
 }
 runs <- read_tables("^tuning_metrics_[0-9]+\\.csv$")
 if (is.null(runs)) {
@@ -49,6 +55,16 @@ if (!is.null(scores)) {
 } else {
     runs$log_score <- NA_real_
     runs$chain_score_spread <- NA_real_
+}
+# Measures added after the runs (63_tuning_rescore.R): where a run has them, they fill or replace the
+# column of the same name (runs made later have these columns in their metrics already)
+extra <- read_tables("^tuning_extra_[0-9]+\\.csv$")
+if (!is.null(extra)) {
+    from_extra <- match(runs$task, extra$task)
+    for (column in setdiff(names(extra), "task")) {
+        values <- extra[[column]][from_extra]
+        runs[[column]] <- if (column %in% names(runs)) ifelse(is.na(values), runs[[column]], values) else values
+    }
 }
 genotypes_of <- function(task) readRDS(file.path(out, sprintf("tuning_genotypes_%s.rds", task_label(task))))
 
@@ -112,6 +128,7 @@ summary <- do.call(rbind, lapply(seq_len(nrow(configs)), function(i) {
         accuracy_mean = mean(r$balanced_accuracy_wt_het),
         accuracy_sd = if (nrow(r) > 1L) stats::sd(r$balanced_accuracy_wt_het) else NA_real_,
         balanced_accuracy_3_classes = mean(r$balanced_accuracy),
+        f1_wt_het_mean = if (is.null(r$f1_wt_het)) NA_real_ else mean(r$f1_wt_het),
         ari_median = if (is.null(p) || nrow(p) == 0L) NA_real_ else stats::median(p$ari),
         ari_min = if (is.null(p) || nrow(p) == 0L) NA_real_ else min(p$ari),
         changed_calls_mean = if (is.null(p) || nrow(p) == 0L) NA_real_ else mean(p$changed_calls),
@@ -299,67 +316,109 @@ if (!is.null(convergence)) {
 }
 grDevices::dev.off()
 
-# ---- Each run: CPU time of COMPASS against its peak memory, accuracy as colour and size
+# ---- Each configuration (chains x length): mean CPU time of COMPASS against mean peak memory over
+# its seeds, coloured by the mean of one measure (continuous viridis magma scale, the best values the
+# lightest), the configurations of the best mean labelled. One page per measure in
+# tuning_runs_cpu_ram.pdf and one PNG per measure in runs_cpu_ram/
 measured <- all(c("compass_cpu_s", "peak_rss_mb") %in% names(runs)) &&
     any(!is.na(runs$compass_cpu_s) & !is.na(runs$peak_rss_mb))
-if (measured) {
-    shown <- runs[!is.na(runs$compass_cpu_s) & !is.na(runs$peak_rss_mb), ]
-    shown$peak_rss_gb <- shown$peak_rss_mb / 1024
-    # The most accurate (largest) points first, so that the small ones stay visible on top
-    shown <- shown[order(-shown$balanced_accuracy_wt_het), ]
-    # Colour and size span the accuracies of the bulk of the runs: below its 5th percentile
-    # (the shortest chains) every run takes the lowest colour and size, and the legend says so
-    accuracy_low <- floor(100 * stats::quantile(shown$balanced_accuracy_wt_het, 0.05)) / 100
-    accuracy_high <- max(shown$balanced_accuracy_wt_het)
-    accuracy_breaks <- seq(accuracy_low, accuracy_high, by = 0.01)
-    accuracy_labels <- sprintf("%.2f", accuracy_breaks)
-    accuracy_labels[1] <- paste("\u2264", accuracy_labels[1])
-    accuracy_name <- "Accuracy on the\nhidden genotypes\n(balanced, WT/HET)"
-    shown$accuracy_shown <- pmin(pmax(shown$balanced_accuracy_wt_het, accuracy_low), accuracy_high)
-    chain_shapes <- stats::setNames(c(21, 24, 22, 23, 25)[seq_along(chain_levels)], chain_levels)
-    # One label per configuration, at the median of its runs
-    centres <- stats::aggregate(cbind(compass_cpu_s, peak_rss_gb) ~ chains + chain_length, data = shown, FUN = stats::median)
-    centres$label <- paste0(centres$chains, "\u00d7", centres$chain_length)
+run_measures <- data.frame(
+    column = c("log_score", "balanced_accuracy_wt_het", "balanced_accuracy", "accuracy", "f1_wt_het", "recall_wt", "recall_het"),
+    name = c(
+        "Best-tree score\n(log-likelihood\n+ log-prior)", "Balanced accuracy\n(WT and HET)", "Balanced accuracy\n(WT, HET, HOM)",
+        "Accuracy", "F1 averaged\nover WT and HET", "Recall of WT", "Recall of HET"
+    ),
+    lower_is_better = rep(FALSE, 7L),
+    stringsAsFactors = FALSE
+)
+configuration_figure <- function(shown, column, name, lower_is_better, max_labels = 8L) {
+    shown$value <- shown[[column]]
+    shown <- shown[!is.na(shown$value), ]
+    if (nrow(shown) == 0L || diff(range(shown$value)) == 0) {
+        return(NULL)
+    }
+    # The worst values last, so that they stay visible on top
+    shown <- shown[order(if (lower_is_better) shown$value else -shown$value), ]
+    value_range <- range(shown$value)
+    best <- if (lower_is_better) value_range[1] else value_range[2]
+    tolerance <- 1e-6 * max(1, abs(best))
+    best_runs <- shown[abs(shown$value - best) <= tolerance, ]
+    n_best <- nrow(best_runs)
+    best_runs <- utils::head(best_runs[order(best_runs$compass_cpu_s), ], max_labels)
+    best_runs$label <- sprintf("%d\u00d7%d", best_runs$chains, best_runs$chain_length)
+    number <- if (all(shown$value == round(shown$value)) && max(abs(shown$value)) >= 10) {
+        scales::label_comma(accuracy = 1)
+    } else {
+        scales::label_number(accuracy = 0.001)
+    }
     baseline_gb <- stats::median(shown$baseline_rss_mb, na.rm = TRUE) / 1024
-    figure <- ggplot(shown, aes(compass_cpu_s, peak_rss_gb)) +
+    ggplot(shown, aes(compass_cpu_s, peak_rss_gb)) +
         geom_hline(yintercept = baseline_gb, linetype = "dashed", colour = "#9a9a9a", linewidth = 0.4) +
         annotate(
             "text", x = min(shown$compass_cpu_s), y = baseline_gb, vjust = -0.6, hjust = 0, size = 2.6, colour = "#6f6f6f",
             label = sprintf("Process before COMPASS (R, ScIGMA, inputs): %.1f GB", baseline_gb)
         ) +
-        geom_point(
-            aes(fill = accuracy_shown, size = accuracy_shown, shape = factor(chains)),
-            colour = "#3d3d3d", stroke = 0.3, alpha = 0.9
-        ) +
+        geom_point(aes(fill = value, shape = factor(chains)), size = 3.2, colour = "#3d3d3d", stroke = 0.3) +
         ggrepel::geom_text_repel(
-            data = centres, aes(label = label), size = 2.4, colour = "#4a4a4a", segment.colour = "#b5b5b5",
-            segment.size = 0.25, min.segment.length = 0, box.padding = 0.45, point.padding = 0.2,
+            data = best_runs, aes(label = label), size = 2.6, colour = "#333333", segment.colour = "#8a8a8a",
+            segment.size = 0.3, min.segment.length = 0, box.padding = 0.6, point.padding = 0.3,
             max.overlaps = Inf, seed = 1
         ) +
         scale_x_log10(breaks = c(1, 3, 10, 30, 100, 300, 1000, 3000), labels = scales::label_comma()) +
         scale_y_continuous(limits = c(0, NA), expand = expansion(mult = c(0, 0.05))) +
-        scale_fill_gradient(
-            low = "#84b9f3", high = "#0e3d7e", limits = c(accuracy_low, accuracy_high),
-            breaks = accuracy_breaks, labels = accuracy_labels, name = accuracy_name, guide = "legend"
-        ) +
-        scale_size(
-            range = c(1, 4.5), limits = c(accuracy_low, accuracy_high),
-            breaks = accuracy_breaks, labels = accuracy_labels, name = accuracy_name
+        scale_fill_viridis_c(
+            option = "magma", direction = if (lower_is_better) -1 else 1, limits = value_range, labels = number,
+            name = paste0(name, if (lower_is_better) "\n(lower is better)" else "")
         ) +
         scale_shape_manual(values = chain_shapes, name = "Chains") +
         guides(
-            fill = guide_legend(order = 1, override.aes = list(shape = 21)),
-            size = guide_legend(order = 1),
-            shape = guide_legend(order = 2, override.aes = list(size = 3, fill = "#338ced"))
+            fill = guide_colourbar(order = 1, barheight = grid::unit(9, "lines"), reverse = lower_is_better),
+            shape = guide_legend(order = 2, override.aes = list(size = 3, fill = "#bdbdbd"))
         ) +
         labs(
-            x = "CPU time of COMPASS (s, log scale)", y = "Peak memory of the COMPASS process (GB)",
-            title = sprintf("%d runs: CPU time, peak memory and accuracy", nrow(shown)),
-            caption = "One point per run (6 seeds per configuration); labels: chains \u00d7 chain length, at the median of its runs."
+            x = "Mean CPU time of COMPASS (s, log scale)", y = "Mean peak memory of the COMPASS process (GB)",
+            title = sprintf("%d configurations: CPU time, peak memory and %s", nrow(shown), gsub("\n", " ", name, fixed = TRUE)),
+            caption = sprintf(
+                "One point per configuration (chains \u00d7 length): means over its %s seeds; labelled: the configurations of the best mean (%s)%s.",
+                paste(unique(range(shown$n_seeds)), collapse = "-"), number(best),
+                if (n_best > max_labels) sprintf(", the %d cheapest of %d", max_labels, n_best) else ""
+            )
         ) +
         theme_tuning +
         theme(legend.position = "right")
-    ggsave(file.path(out, "tuning_runs_cpu_ram.pdf"), figure, width = 8.5, height = 5.5, device = grDevices::cairo_pdf)
-    ggsave(file.path(out, "tuning_runs_cpu_ram.png"), figure, width = 8.5, height = 5.5, dpi = 200)
+}
+if (measured) {
+    measured_runs <- runs[!is.na(runs$compass_cpu_s) & !is.na(runs$peak_rss_mb), ]
+    measured_runs$peak_rss_gb <- measured_runs$peak_rss_mb / 1024
+    # Means over the seeds of each configuration (a measure missing in a run is left out of its mean)
+    keys <- unique(measured_runs[, c("chains", "chain_length")])
+    mean_columns <- intersect(c("compass_cpu_s", "peak_rss_gb", "baseline_rss_mb", run_measures$column), names(measured_runs))
+    shown <- do.call(rbind, lapply(seq_len(nrow(keys)), function(i) {
+        r <- measured_runs[measured_runs$chains == keys$chains[i] & measured_runs$chain_length == keys$chain_length[i], ]
+        means <- colMeans(r[, mean_columns, drop = FALSE], na.rm = TRUE)
+        means[is.nan(means)] <- NA_real_
+        data.frame(chains = keys$chains[i], chain_length = keys$chain_length[i], n_seeds = nrow(r), as.list(means))
+    }))
+    chain_shapes <- stats::setNames(c(21, 24, 22, 23, 25)[seq_along(chain_levels)], chain_levels)
+    dir.create(file.path(out, "runs_cpu_ram"), showWarnings = FALSE)
+    grDevices::cairo_pdf(file.path(out, "tuning_runs_cpu_ram.pdf"), width = 8.5, height = 5.5, onefile = TRUE)
+    skipped <- character(0)
+    for (i in seq_len(nrow(run_measures))) {
+        column <- run_measures$column[i]
+        if (!column %in% names(shown)) {
+            next
+        }
+        figure <- configuration_figure(shown, column, run_measures$name[i], run_measures$lower_is_better[i])
+        if (is.null(figure)) {
+            skipped <- c(skipped, column)
+            next
+        }
+        print(figure)
+        ggsave(file.path(out, "runs_cpu_ram", paste0(column, ".png")), figure, width = 8.5, height = 5.5, dpi = 200)
+    }
+    grDevices::dev.off()
+    if (length(skipped) > 0L) {
+        message("Measures with one value in every configuration, not drawn: ", paste(skipped, collapse = ", "))
+    }
 }
 message(paste(readLines(file.path(out, "tuning_choice.txt")), collapse = "\n"))

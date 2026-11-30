@@ -1,4 +1,5 @@
-# Masking experiment of the COMPASS genotypes (README.md). Paths are relative to this folder.
+# Validation on the 4-cell-lines dataset (README.md): genotypes, copy number, tuning of COMPASS. Paths are
+# relative to this folder.
 default:
   dataset:
     file: "../data/test_dataset.h5"
@@ -20,7 +21,7 @@ default:
     min_dp: 30
     min_gq: 60
   # all: every filtered cell. The other option, complete (the cells with a known call at every
-  # variant), is not used: its result depends on the composition of that subset (README.md, Limits)
+  # variant), is not used: its result depends on the composition of that subset (genotypes/README.md, Limits)
   populations: ["all"]
   masking:
     # Shares of the known genotypes of the population that are hidden
@@ -45,14 +46,14 @@ default:
     md5: "92bfc73b326d70e3bed6f641d52b7b12"
     exclude: ["Doublet_probable", "Indetermine"]
   # Copy number of the clones (CNV tab): robustness to hidden counts and agreement with the
-  # published copy ratios of the four lines (README.md, "Copy number")
+  # published copy ratios of the four lines (cnv/README.md)
   cnv:
     # The CNV filters of the pipeline (reproducibility/config.yml)
     filters: {completeness: 50, read_depth: 10, mean_read_depth: 10}
     # Identity of the cells: `labels` (the file above) or `compass` (the nodes of one COMPASS run on
     # all the cells, named after the line whose TP53 genotypes they carry, in the order of `variants`).
     # The COMPASS nodes attach a cell without its line-defining TP53 call to the largest compatible
-    # node (README.md, Limits), so `labels` is used; the run is kept to compare both identities
+    # node (genotypes/README.md, Limits), so `labels` is used; the run is kept to compare both identities
     identity: "labels"
     compass_seed: 42
     lines:
@@ -82,7 +83,7 @@ default:
       segments:
         url: "https://ndownloader.figshare.com/files/51065333"
         md5: "79fc5cf5c46f215ef085dddaa0e56860"
-  # Tuning of COMPASS (README.md, "Tuning"): chains x chain length x seeds, every run on the same
+  # Tuning of COMPASS (genotypes/README.md, "Tuning"): chains x chain length x seeds, every run on the same
   # input with a share of the known genotypes hidden; the choice rule is fixed before the runs
   tuning:
     chains: [1, 2, 4, 8]

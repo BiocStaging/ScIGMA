@@ -4,12 +4,12 @@
 # clones is computed again with the clones of the full data, and compared with the profile of the
 # full data (robustness, not accuracy). Run from reproducibility/ on a folder made by
 # 40_cnv_prepare.R (a few minutes, one process):
-#   Rscript validation/R/41_cnv_masking.R --out=<folder>
+#   Rscript validation/cnv/R/41_cnv_masking.R --out=<folder>
 script_dir <- local({
     file_arg <- grep("^--file=", commandArgs(FALSE), value = TRUE)
-    if (length(file_arg) > 0L) dirname(sub("^--file=", "", file_arg[1L])) else "validation/R"
+    if (length(file_arg) > 0L) dirname(sub("^--file=", "", file_arg[1L])) else "validation/cnv/R"
 })
-source(file.path(script_dir, "00_common.R"))
+source(file.path(script_dir, "..", "..", "common", "00_common.R"))
 
 args <- commandArgs(trailingOnly = TRUE)
 cfg <- read_validation_config()

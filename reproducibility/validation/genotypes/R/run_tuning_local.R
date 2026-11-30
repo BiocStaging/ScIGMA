@@ -4,17 +4,17 @@
 # its own R process, `--jobs` at a time and the longest first, then the collection
 # (61_tuning_collect.R). A failed run does not stop the others; a finished run is not run again,
 # so the same command with --out= resumes an interrupted folder. Run from reproducibility/:
-#   Rscript validation/R/run_tuning_local.R --jobs=6                   # new dated folder
-#   Rscript validation/R/run_tuning_local.R --jobs=6 --out=<folder>    # resume
-#   Rscript validation/R/run_tuning_local.R --tasks=1,7 --jobs=2       # only these runs (pilot)
-#   Rscript validation/R/run_tuning_local.R --config=<file>            # another configuration
+#   Rscript validation/genotypes/R/run_tuning_local.R --jobs=6                   # new dated folder
+#   Rscript validation/genotypes/R/run_tuning_local.R --jobs=6 --out=<folder>    # resume
+#   Rscript validation/genotypes/R/run_tuning_local.R --tasks=1,7 --jobs=2       # only these runs (pilot)
+#   Rscript validation/genotypes/R/run_tuning_local.R --config=<file>            # another configuration
 # Each run uses one core (macOS: COMPASS is compiled without OpenMP), so --jobs is at most the
 # number of performance cores.
 script_dir <- local({
     file_arg <- grep("^--file=", commandArgs(FALSE), value = TRUE)
-    if (length(file_arg) > 0L) dirname(sub("^--file=", "", file_arg[1L])) else "validation/R"
+    if (length(file_arg) > 0L) dirname(sub("^--file=", "", file_arg[1L])) else "validation/genotypes/R"
 })
-source(file.path(script_dir, "00_common.R"))
+source(file.path(script_dir, "..", "..", "common", "00_common.R"))
 # The scripts started below read the same configuration (--config=<file>, README.md)
 Sys.setenv(VALIDATION_CONFIG = config_path())
 
@@ -33,7 +33,7 @@ if (is.na(jobs) || jobs < 1L) {
 
 out <- output_dir_arg(args)
 if (is.null(out)) {
-    out <- new_output_dir("tuning", cfg)
+    out <- new_output_dir("genotypes/tuning", cfg)
     dir.create(file.path(out, "logs"), showWarnings = FALSE)
     log <- file.path(out, "logs", "prepare.log")
     message("Preparing ", out)

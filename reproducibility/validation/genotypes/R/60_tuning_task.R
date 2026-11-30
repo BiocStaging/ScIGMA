@@ -5,14 +5,14 @@
 # genotypes, the scores of the chains, the time and the peak memory of COMPASS (run in a process
 # of its own under the time utility) and the imputed genotypes (for the agreement between runs).
 # Run from reproducibility/:
-#   Rscript validation/R/60_tuning_task.R --count [--config=<file>]
-#   Rscript validation/R/60_tuning_task.R <task> --out=<folder> [--config=<file>]
+#   Rscript validation/genotypes/R/60_tuning_task.R --count [--config=<file>]
+#   Rscript validation/genotypes/R/60_tuning_task.R <task> --out=<folder> [--config=<file>]
 # A run whose results are in the folder is not run again.
 script_dir <- local({
     file_arg <- grep("^--file=", commandArgs(FALSE), value = TRUE)
-    if (length(file_arg) > 0L) dirname(sub("^--file=", "", file_arg[1L])) else "validation/R"
+    if (length(file_arg) > 0L) dirname(sub("^--file=", "", file_arg[1L])) else "validation/genotypes/R"
 })
-source(file.path(script_dir, "00_common.R"))
+source(file.path(script_dir, "..", "..", "common", "00_common.R"))
 
 args <- commandArgs(trailingOnly = TRUE)
 cfg <- read_validation_config()

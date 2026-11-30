@@ -1,15 +1,15 @@
 #!/usr/bin/env Rscript
 # One COMPASS run in an R process of its own, so that its time and memory are measured apart from
 # the rest of a task (run_compass_process() of 00_common.R starts it under the time utility).
-#   Rscript validation/R/compass_process.R <job.rds> <result.rds>
+#   Rscript validation/genotypes/R/compass_process.R <job.rds> <result.rds>
 # The job holds the inputs, the seed, the chains, the chain length, the sex and the output prefix.
 # The result holds the posteriors, the time of COMPASS (elapsed; CPU = user + system over all the
 # threads of the process) and the memory of the process just before COMPASS (resident set size).
 script_dir <- local({
     file_arg <- grep("^--file=", commandArgs(FALSE), value = TRUE)
-    if (length(file_arg) > 0L) dirname(sub("^--file=", "", file_arg[1L])) else "validation/R"
+    if (length(file_arg) > 0L) dirname(sub("^--file=", "", file_arg[1L])) else "validation/genotypes/R"
 })
-source(file.path(script_dir, "00_common.R"))
+source(file.path(script_dir, "..", "..", "common", "00_common.R"))
 args <- commandArgs(trailingOnly = TRUE)
 if (length(args) != 2L) {
     stop("Give the job file and the result file.", call. = FALSE)

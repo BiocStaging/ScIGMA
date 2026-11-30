@@ -5,14 +5,14 @@
 # (most frequent genotype), B2 (nearest cells) and B3 (nearest profile) on the same
 # genotypes. A task is one population, fraction, mask seed and MCMC seed (validation.yml).
 # Run from reproducibility/, on a folder made by 10_prepare.R:
-#   Rscript validation/R/20_task.R --count
-#   Rscript validation/R/20_task.R <task> --out=<folder>
+#   Rscript validation/genotypes/R/20_task.R --count
+#   Rscript validation/genotypes/R/20_task.R <task> --out=<folder>
 # A task whose results are in the folder is not run again (nothing is overwritten).
 script_dir <- local({
     file_arg <- grep("^--file=", commandArgs(FALSE), value = TRUE)
-    if (length(file_arg) > 0L) dirname(sub("^--file=", "", file_arg[1L])) else "validation/R"
+    if (length(file_arg) > 0L) dirname(sub("^--file=", "", file_arg[1L])) else "validation/genotypes/R"
 })
-source(file.path(script_dir, "00_common.R"))
+source(file.path(script_dir, "..", "..", "common", "00_common.R"))
 
 args <- commandArgs(trailingOnly = TRUE)
 cfg <- read_validation_config()

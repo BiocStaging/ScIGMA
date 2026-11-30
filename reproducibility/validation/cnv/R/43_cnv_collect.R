@@ -3,12 +3,12 @@
 # hidden counts (41_cnv_masking.R) and agreement of the profile of the full data with the copy
 # numbers expected from DepMap (42_cnv_reference.R), with a bootstrap of the cells of each line.
 # Descriptive (exploratory analysis). Run from reproducibility/:
-#   Rscript validation/R/43_cnv_collect.R --out=<folder>
+#   Rscript validation/cnv/R/43_cnv_collect.R --out=<folder>
 script_dir <- local({
     file_arg <- grep("^--file=", commandArgs(FALSE), value = TRUE)
-    if (length(file_arg) > 0L) dirname(sub("^--file=", "", file_arg[1L])) else "validation/R"
+    if (length(file_arg) > 0L) dirname(sub("^--file=", "", file_arg[1L])) else "validation/cnv/R"
 })
-source(file.path(script_dir, "00_common.R"))
+source(file.path(script_dir, "..", "..", "common", "00_common.R"))
 
 args <- commandArgs(trailingOnly = TRUE)
 cfg <- read_validation_config()

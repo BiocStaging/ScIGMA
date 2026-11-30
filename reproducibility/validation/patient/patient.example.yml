@@ -1,4 +1,4 @@
-# Template of a patient configuration (README.md, "Patient"). Copy it to the git-ignored
+# Template of a patient configuration (patient/README.md). Copy it to the git-ignored
 # reproducibility/data/ folder (e.g. data/patient_<id>.yml), fill it in, and give it to the scripts
 # with --config=data/patient_<id>.yml. Every value below is a placeholder.
 default:
@@ -76,7 +76,7 @@ default:
     umap_min_dist: 0.2
     seed: 42
     lsc: {positive: "CD34", negative: "CD38"}
-  # Tuning of COMPASS (README.md, "Tuning"): chains x chain length x seeds, every run on the same
+  # Tuning of COMPASS (genotypes/README.md, "Tuning"): chains x chain length x seeds, every run on the same
   # input with a share of the known genotypes hidden; the choice rule is fixed before the runs
   tuning:
     chains: [1, 2, 4, 8]

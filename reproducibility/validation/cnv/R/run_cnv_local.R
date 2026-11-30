@@ -2,12 +2,12 @@
 # Runs the evaluation of the copy number of the clones on this machine (README.md, "Copy
 # number"): preparation (one COMPASS run), masking, published reference (internet access) and
 # collection, in a new dated folder under results/validation/cnv/. Run from reproducibility/:
-#   Rscript validation/R/run_cnv_local.R
+#   Rscript validation/cnv/R/run_cnv_local.R
 script_dir <- local({
     file_arg <- grep("^--file=", commandArgs(FALSE), value = TRUE)
-    if (length(file_arg) > 0L) dirname(sub("^--file=", "", file_arg[1L])) else "validation/R"
+    if (length(file_arg) > 0L) dirname(sub("^--file=", "", file_arg[1L])) else "validation/cnv/R"
 })
-source(file.path(script_dir, "00_common.R"))
+source(file.path(script_dir, "..", "..", "common", "00_common.R"))
 # The scripts started below read the same configuration (--config=<file>, README.md)
 Sys.setenv(VALIDATION_CONFIG = config_path())
 

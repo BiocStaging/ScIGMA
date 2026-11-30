@@ -4,14 +4,14 @@
 # the runs of the k-th folder are numbered from 1000 x (k - 1) + 1. The folders must share the
 # prepared input (same counts of cells and calls), the mask and the population; a configuration
 # (chains, length, seed) found in two folders is taken from the first. Run from reproducibility/:
-#   Rscript validation/R/62_tuning_merge.R <folder> <folder> [...] [--config=<file>]
-# The merged configuration (union of the chains, lengths and seeds; the rest from the first folder)
-# is written to the new folder, under results/validation/[<output_kind>/]tuning_merged/<date_time>/.
+#   Rscript validation/genotypes/R/62_tuning_merge.R <folder> <folder> [...] [--config=<file>]
+# The merged configuration (union of the chains, lengths and seeds; the choice rule from the current
+# configuration; the rest from the first folder) is written to the new folder, under results/validation/[<output_kind>/]tuning_merged/<date_time>/.
 script_dir <- local({
     file_arg <- grep("^--file=", commandArgs(FALSE), value = TRUE)
-    if (length(file_arg) > 0L) dirname(sub("^--file=", "", file_arg[1L])) else "validation/R"
+    if (length(file_arg) > 0L) dirname(sub("^--file=", "", file_arg[1L])) else "validation/genotypes/R"
 })
-source(file.path(script_dir, "00_common.R"))
+source(file.path(script_dir, "..", "..", "common", "00_common.R"))
 
 args <- commandArgs(trailingOnly = TRUE)
 folders <- normalizePath(args[!startsWith(args, "--")], mustWork = TRUE)
@@ -38,11 +38,14 @@ if (!all(vapply(counts[-1L], function(x) identical(x, counts[[1L]]), logical(1))
 }
 
 cfg <- configs[[1L]]
+# The choice rule is the one of the current configuration (--config=, else validation.yml): it may have
+# been set after the runs
+cfg$tuning$plateau <- read_validation_config()$tuning$plateau
 union_of <- function(name) sort(unique(unlist(lapply(configs, function(x) x$tuning[[name]]))))
 cfg$tuning$chains <- as.integer(union_of("chains"))
 cfg$tuning$chain_lengths <- as.integer(union_of("chain_lengths"))
 cfg$tuning$seeds <- as.integer(union_of("seeds"))
-out <- new_output_dir("tuning_merged", cfg)
+out <- new_output_dir("genotypes/tuning_merged", cfg)
 merged_config <- file.path(out, "tuning_merged.yml")
 yaml::write_yaml(list(default = cfg), merged_config)
 for (f in seq_along(counts[[1L]])) {
@@ -71,6 +74,12 @@ for (k in seq_along(folders)) {
             scores <- utils::read.csv(scores_file, stringsAsFactors = FALSE)
             scores$task <- new
             utils::write.csv(scores, file.path(out, sprintf("tuning_scores_%s.csv", task_label(new))), row.names = FALSE)
+        }
+        extra_file <- file.path(folders[k], sprintf("tuning_extra_%s.csv", task_label(old)))
+        if (file.exists(extra_file)) {
+            extra <- utils::read.csv(extra_file, stringsAsFactors = FALSE)
+            extra$task <- new
+            utils::write.csv(extra, file.path(out, sprintf("tuning_extra_%s.csv", task_label(new))), row.names = FALSE)
         }
         file.copy(
             file.path(folders[k], sprintf("tuning_genotypes_%s.rds", task_label(old))),

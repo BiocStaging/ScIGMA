@@ -5,12 +5,12 @@
 # from the nodes of one COMPASS run named after their TP53 genotypes (`compass`). The COMPASS run
 # is made in both cases, to compare the two identities. The profile of the full data is the
 # reference of the masking. Run from reproducibility/; the last line printed is the folder:
-#   Rscript validation/R/40_cnv_prepare.R [--out=<empty folder>]
+#   Rscript validation/cnv/R/40_cnv_prepare.R [--out=<empty folder>]
 script_dir <- local({
     file_arg <- grep("^--file=", commandArgs(FALSE), value = TRUE)
-    if (length(file_arg) > 0L) dirname(sub("^--file=", "", file_arg[1L])) else "validation/R"
+    if (length(file_arg) > 0L) dirname(sub("^--file=", "", file_arg[1L])) else "validation/cnv/R"
 })
-source(file.path(script_dir, "00_common.R"))
+source(file.path(script_dir, "..", "..", "common", "00_common.R"))
 
 args <- commandArgs(trailingOnly = TRUE)
 cfg <- read_validation_config()

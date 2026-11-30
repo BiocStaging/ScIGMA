@@ -4,12 +4,12 @@
 # clones of the native calls, COMPASS, proteins (normalization, UMAP, clusters), copy number of
 # the clones, and the sub-populations with their genotypes, sizes, copy number and phenotype.
 # The bulk results of the configuration are set side by side. Run from reproducibility/:
-#   Rscript validation/R/51_patient_singlecell.R --config=data/patient_<id>.yml [--out=<folder>]
+#   Rscript validation/patient/R/51_patient_singlecell.R --config=data/patient_<id>.yml [--out=<folder>]
 script_dir <- local({
     file_arg <- grep("^--file=", commandArgs(FALSE), value = TRUE)
-    if (length(file_arg) > 0L) dirname(sub("^--file=", "", file_arg[1L])) else "validation/R"
+    if (length(file_arg) > 0L) dirname(sub("^--file=", "", file_arg[1L])) else "validation/patient/R"
 })
-source(file.path(script_dir, "00_common.R"))
+source(file.path(script_dir, "..", "..", "common", "00_common.R"))
 
 args <- commandArgs(trailingOnly = TRUE)
 cfg <- read_validation_config()

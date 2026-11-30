@@ -3,16 +3,16 @@
 # task in its own R process (a failed task does not stop the others) and the collection.
 # A finished task is not run again, so the same command resumes an interrupted folder.
 # Run from reproducibility/:
-#   Rscript validation/R/run_local.R                  # new dated folder
-#   Rscript validation/R/run_local.R --out=<folder>   # resume
-#   Rscript validation/R/run_local.R --tasks=1,3,10   # only these tasks (pilot)
-#   Rscript validation/R/run_local.R --config=<file>  # another configuration (e.g. a patient)
-#   Rscript validation/R/run_local.R --jobs=3         # three tasks at a time (default 1)
+#   Rscript validation/genotypes/R/run_local.R                  # new dated folder
+#   Rscript validation/genotypes/R/run_local.R --out=<folder>   # resume
+#   Rscript validation/genotypes/R/run_local.R --tasks=1,3,10   # only these tasks (pilot)
+#   Rscript validation/genotypes/R/run_local.R --config=<file>  # another configuration (e.g. a patient)
+#   Rscript validation/genotypes/R/run_local.R --jobs=3         # three tasks at a time (default 1)
 script_dir <- local({
     file_arg <- grep("^--file=", commandArgs(FALSE), value = TRUE)
-    if (length(file_arg) > 0L) dirname(sub("^--file=", "", file_arg[1L])) else "validation/R"
+    if (length(file_arg) > 0L) dirname(sub("^--file=", "", file_arg[1L])) else "validation/genotypes/R"
 })
-source(file.path(script_dir, "00_common.R"))
+source(file.path(script_dir, "..", "..", "common", "00_common.R"))
 # The scripts started below read the same configuration (--config=<file>, README.md)
 Sys.setenv(VALIDATION_CONFIG = config_path())
 
