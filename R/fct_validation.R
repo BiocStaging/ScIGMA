@@ -1066,7 +1066,11 @@ validation_masking_task <- function(
         m <- validation_genotype_metrics(calls$truth, calls[[method]])
         errors <- validation_error_types(calls$truth, calls[[method]])
         recall <- if (is.null(m$per_class)) rep(NA_real_, 3L) else m$per_class$recall
+        f1 <- if (is.null(m$per_class)) rep(NA_real_, 3L) else m$per_class$f1
         support <- if (is.null(m$per_class)) rep(0L, 3L) else m$per_class$support
+        # WT and HET only: at heterozygous variants the native HOM calls are mostly allelic
+        # dropout, which COMPASS models and calls HET (README.md, patient results)
+        mean_or_na <- function(x) if (all(is.na(x))) NA_real_ else mean(x, na.rm = TRUE)
         data.frame(
             method = method,
             kind = kind,
@@ -1082,6 +1086,11 @@ validation_masking_task <- function(
             recall_wt = recall[1L],
             recall_het = recall[2L],
             recall_hom = recall[3L],
+            balanced_accuracy_wt_het = mean_or_na(recall[1:2]),
+            f1_wt = f1[1L],
+            f1_het = f1[2L],
+            f1_hom = f1[3L],
+            f1_wt_het = mean_or_na(f1[1:2]),
             n_wt = support[1L],
             n_het = support[2L],
             n_hom = support[3L],

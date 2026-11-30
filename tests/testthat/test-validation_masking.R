@@ -120,6 +120,10 @@ test_that("the metrics of a COMPASS that calls every genotype wild type are the 
     expect_equal(compass$accuracy, 19 / 34)
     expect_equal(compass$balanced_accuracy, 1 / 3)
     expect_identical(c(compass$recall_wt, compass$recall_het, compass$recall_hom), c(1, 0, 0))
+    expect_equal(compass$balanced_accuracy_wt_het, 0.5)
+    # F1 of WT: 19 right, 15 mutants called WT, no WT missed: 2 x 19 / (2 x 19 + 15)
+    expect_equal(c(compass$f1_wt, compass$f1_het, compass$f1_hom), c(38 / 53, 0, 0))
+    expect_equal(compass$f1_wt_het, 19 / 53)
     expect_identical(c(compass$false_mutant, compass$missed_mutant, compass$zygosity), c(0L, 15L, 0L))
     # Nothing is left for the baselines: they decline every call
     expect_true(all(result$metrics$n[result$metrics$method != "COMPASS"] == 0L))
