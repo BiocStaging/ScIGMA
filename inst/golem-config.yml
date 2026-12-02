@@ -3,6 +3,23 @@ default:
   golem_version: 0.0.0.1
   app_prod: no
   random_seed: 42
+  # Public example file offered in the Download tab. The file is not shipped with the
+  # package (57.7 MB); the browser fetches it from Zenodo. An institution that mirrors it
+  # changes `url` only. `md5` and `size_bytes` are those of the Zenodo record.
+  example_dataset:
+    title: "4 Cell Line Mix for SNV, CNV, and Protein Multi-omics Analysis"
+    provider: "Mission Bio"
+    data_type: "DNA+protein"
+    file_name: "4-cell-lines-AML-multiomics.dna+protein.h5"
+    url: "https://zenodo.org/records/20818440/files/4-cell-lines-AML-multiomics.dna+protein.h5?download=1"
+    record_url: "https://zenodo.org/records/20818440"
+    doi: "10.5281/zenodo.20818440"
+    size_bytes: 57694524
+    n_cells: 1313
+    n_variants: 27719
+    md5: "d6bd55f5e4daea847f7787d9c56189b3"
+    license: "CC BY-SA 4.0"
+    license_url: "https://creativecommons.org/licenses/by-sa/4.0/"
 production:
   app_prod: yes
 dev:

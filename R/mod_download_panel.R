@@ -10,7 +10,9 @@
 mod_download_panel_ui <- function(id) {
     ns <- NS(id)
     tagList(
-        shiny::uiOutput(ns("download_main_ui"))
+        shiny::uiOutput(ns("download_main_ui")),
+        # Static, so that it is there before any file is loaded
+        example_dataset_card()
     )
 }
 
@@ -48,7 +50,7 @@ mod_download_panel_server <- function(id, ScIGMA_data) {
                         class = "text-center mt-5", style = "padding: 50px;",
                         shiny::icon("file-import", class = "fa-4x text-muted", style = "margin-bottom: 20px;"),
                         shiny::h3("No data available for export", class = "text-muted"),
-                        shiny::p("Please upload an H5 file and process it in the 'Analysis' tab first.", class = "text-muted")
+                        shiny::p("Please upload an H5 file and process it in the 'Analysis' tab first. No file at hand? An example dataset is offered below.", class = "text-muted")
                     )
                 )
             }

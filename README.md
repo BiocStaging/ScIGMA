@@ -114,6 +114,8 @@ curl -OJL "https://zenodo.org/records/20818440/files/4-cell-lines-AML-multiomics
 ```
 Or download it manually from your browser: [Download Test Dataset (Zenodo)](https://zenodo.org/records/20818440/files/4-cell-lines-AML-multiomics.dna+protein.h5?download=1)
 
+The *Download* tab of the application also offers this file (card "Example dataset"), before any data is loaded. The link comes from `example_dataset` in `inst/golem-config.yml`; the MD5 of the file is `d6bd55f5e4daea847f7787d9c56189b3`.
+
 ### 2. Execution Instructions (Programmatic Reproducibility)
 1. Clone this repository and navigate to the `reproducibility/` directory.
 2. The analytical pipeline is powered by `targets`. It is configured to run the full analysis and generate all figures.
@@ -125,7 +127,7 @@ Or download it manually from your browser: [Download Test Dataset (Zenodo)](http
 
 ### 3. Execution Instructions (Interactive GUI Analysis)
 If you prefer to manually explore the test dataset using the ScIGMA graphical user interface:
-1. Ensure the `.h5` file has been downloaded using the tutorial above.
+1. Ensure the `.h5` file has been downloaded using the tutorial above (or from the *Download* tab of the application).
 2. Launch the application via `ScIGMA::run_app()`.
 3. In the "Load and process" panel, select the downloaded `.h5` file and choose "DNA & protein" as the data type.
 4. Click **Load file**. Once loaded, use the Preprocess controls to set your desired DNA filtering thresholds (e.g., Min DP=10, Min GQ=30).
