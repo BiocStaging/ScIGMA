@@ -2449,7 +2449,7 @@
     },
     "ScIGMA": {
       "Package": "ScIGMA",
-      "Version": "0.99.12",
+      "Version": "0.99.13",
       "Source": "Local",
       "Title": "ScIGMA – Single-Cell Integrated Genomic & Multi-Omics Analyzer",
       "Authors@R": "person(\"Geoffrey\", \"Pawlak\",  email = \"pawlak.geoffrey@gmail.com\",  role = c(\"aut\", \"cre\", \"fnd\"), comment = c(\"ORCID\" = \"0000-0001-8882-1441\"))",
@@ -2547,7 +2547,7 @@
       "Author": "Geoffrey Pawlak [aut, cre, fnd] (ORCID: <https://orcid.org/0000-0001-8882-1441>)",
       "Maintainer": "Geoffrey Pawlak <pawlak.geoffrey@gmail.com>",
       "RemoteType": "local",
-      "RemoteUrl": "ScIGMA_0.99.12.tar.gz"
+      "RemoteUrl": "ScIGMA_0.99.13.tar.gz"
     },
     "Seqinfo": {
       "Package": "Seqinfo",
