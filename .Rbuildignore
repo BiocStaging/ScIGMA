@@ -17,3 +17,4 @@ run_dev.*
 ^ScIGMA\.BiocCheck$
 ^bioccheck\.log$
 ^docs$
+^install_ScIGMA\.R$

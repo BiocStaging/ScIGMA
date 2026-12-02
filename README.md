@@ -31,13 +31,13 @@ ScIGMA (Single-cell Integrated Genomic & Multi-omics Analyzer) is an advanced R-
 
 ## Installation
 
-ScIGMA is distributed as a self-contained R package containing a native C++ backend (COMPASS). Installation requires **R version >= 4.6.0** (the dependencies come from Bioconductor 3.23, which needs R 4.6; the locked environment was built with R 4.6.0).
+ScIGMA is distributed as a self-contained R package containing a native C++ backend (COMPASS). Installation requires **R version >= 4.6.0** (ScIGMA was validated with Bioconductor 3.23, which needs R 4.6; the locked environment was built with R 4.6.0). Since 2026-11-25 the default Bioconductor release for R 4.6 is 3.24, which was not tested with ScIGMA: on a machine without Bioconductor, use the installation script below, which keeps 3.23.
 
 ### System Dependencies
 
 Before installing the package, ensure your machine has the necessary compiler tools to build the C++ objects:
 
-- **Windows**: Install [Rtools](https://cran.r-project.org/bin/windows/Rtools/) (ensure the version matches your R version).
+- **Windows**: Install [Rtools45](https://cran.r-project.org/bin/windows/Rtools/rtools45/rtools.html), the toolchain of R 4.5 and later (so also of R 4.6; there is no Rtools46).
 - **macOS**: Open Terminal and run `xcode-select --install` to install the Command Line Tools.
 - **Linux**: Install the build-essential tools via terminal: `sudo apt-get install build-essential r-base-dev`.
 
@@ -54,6 +54,33 @@ remotes::install_github("pawlakG/ScIGMA", dependencies = TRUE)
 ```
 
 *(Alternatively, you can install from a local source tarball: `remotes::install_local("ScIGMA_0.99.12.tar.gz", dependencies = TRUE)`)*
+
+#### Installation script (Windows, macOS, Linux; recommended with a source tarball)
+
+[`install_ScIGMA.R`](install_ScIGMA.R) checks the R version (and, on Windows, the presence of Rtools45), points the
+repositories at CRAN and Bioconductor 3.23, installs the dependencies from there (binary packages on Windows and
+macOS), compiles ScIGMA and checks in a new R process that the package and its C++ code load. Put the script and the
+tarball in the same folder, then, from a terminal in that folder:
+
+```bash
+Rscript install_ScIGMA.R ScIGMA_<version>.tar.gz
+```
+
+CRAN packages are taken at their current version. On 2026-12-01, 55 of the 231 packages of the locked environment had a
+newer version on CRAN or Bioconductor 3.23, among them Seurat 5.5.0 -> 6.0.1, golem 0.5.1 -> 1.0.1 and shiny 1.14.0 ->
+1.15.0; with these versions (macOS), the whole test suite passes (2,530 expectations) and the reproducibility archive of an
+analysis of the 4-cell-lines dataset is reproduced with 100 % identical clones, clusters and UMAP. Windows was not tested.
+
+Add `--lib=<folder>` to install into a given library instead of the default one, and `--dry-run=TRUE` to only list
+the missing dependencies. On a machine without any of them the first installation is long: ScIGMA needs 234 packages
+besides those shipped with R (Seurat, Bioconductor), including the two Ensembl annotation packages
+(`EnsDb.Hsapiens.v75` and `v86`, 75 MB each). Then start the application with `library(ScIGMA); run_app()`; the
+*Download* tab offers the example dataset to try it on.
+
+If the installation stops on Windows:
+
+- *"compilation failed"* or *"make not found"*: Rtools45 is missing or was installed after R was opened; install it, restart R and run the script again.
+- *"unable to move temporary installation"*: an antivirus or an open R session holds a file of the library; close other R sessions and run the script again.
 
 ---
 
