@@ -32,8 +32,8 @@ A ggplot.
 Generate Multiomics Barplot of DNA Clones vs Unsupervised Clusters
 }
 \examples{
-\dontrun{
-generate_multi_barplot_clones_per_cluster(scigma)
-generate_multi_barplot_clones_per_cluster(scigma, min_native_pct = 50)
-}
+obj <- example_scigma_object()
+generate_multi_barplot_clones_per_cluster(obj)
+# Leave out the cells whose genotypes are mostly imputed by COMPASS
+generate_multi_barplot_clones_per_cluster(obj, min_native_pct = 50)
 }

@@ -39,7 +39,6 @@ for a genotype that COMPASS imputed); the sum of the pieces of a genotype is
 its percentage without the split. The title gives the share of each origin.
 }
 \examples{
-\dontrun{
-generate_multi_barplot_variant_genotype(scigma, rownames(scigma$variants.filtered))
-}
+obj <- example_scigma_object()
+generate_multi_barplot_variant_genotype(obj, rownames(obj$variants.filtered))
 }

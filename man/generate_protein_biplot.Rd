@@ -53,7 +53,6 @@ two protein markers outside the Shiny context, with the possibility to color
 by a specific genotype/clone.
 }
 \examples{
-\dontrun{
-generate_protein_biplot(scigma, "CD19", "CD33", color_genotype = c("clone_01", "clone_02"))
-}
+obj <- example_scigma_object()
+generate_protein_biplot(obj, "CD19", "CD33", color_genotype = c("clone_01", "clone_02"))
 }

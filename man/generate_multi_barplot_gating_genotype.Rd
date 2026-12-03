@@ -35,7 +35,6 @@ for imputed by COMPASS); the pieces of a column add up to the percentage
 without the split.
 }
 \examples{
-\dontrun{
-generate_multi_barplot_gating_genotype(scigma, rownames(scigma$variants.filtered))
-}
+obj <- example_scigma_object()
+generate_multi_barplot_gating_genotype(obj, rownames(obj$variants.filtered))
 }

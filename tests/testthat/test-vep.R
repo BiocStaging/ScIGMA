@@ -129,7 +129,7 @@ test_that("without the annotation service the step completes with unannotated va
     )
     obj <- vep_test_object()
     expect_warning(
-        result <- filter_and_annotate_variants(obj),
+        result <- filter_annotate_variants(obj),
         "Variant annotation is unavailable \\(Ensembl VEP request failed: boom\\)"
     ) |> suppressMessages()
 
@@ -152,7 +152,7 @@ test_that("an empty answer is treated like an unavailable service", {
         fetch_clinical_vep_annotations = function(...) tibble::tibble()
     )
     expect_warning(
-        result <- filter_and_annotate_variants(vep_test_object()),
+        result <- filter_annotate_variants(vep_test_object()),
         "the service returned no annotation"
     ) |> suppressMessages()
     row_data <- as.data.frame(SummarizedExperiment::rowData(result$mae[["dna_variants"]]))
@@ -177,7 +177,7 @@ test_that("with the service, annotated variants keep their annotation and others
         }
     )
     expect_no_warning(
-        result <- suppressMessages(filter_and_annotate_variants(vep_test_object()))
+        result <- suppressMessages(filter_annotate_variants(vep_test_object()))
     )
     row_data <- as.data.frame(SummarizedExperiment::rowData(result$mae[["dna_variants"]]))
     expect_identical(

@@ -221,10 +221,9 @@ compute_population_genotype_distribution <- function(
 #'   and the native shares of the clones are those of the cells that stay.
 #' @return A ggplot.
 #' @examples
-#' \dontrun{
-#' generate_multi_umap_dna_clones(scigma)
-#' generate_multi_umap_dna_clones(scigma, min_native_pct = 50, below_threshold = "remove")
-#' }
+#' obj <- example_scigma_object()
+#' generate_multi_umap_dna_clones(obj)
+#' generate_multi_umap_dna_clones(obj, min_native_pct = 50, below_threshold = "remove")
 #' @export
 generate_multi_umap_dna_clones <- function(
     obj,
@@ -351,10 +350,9 @@ genotype_umap_data <- function(obj, variant_id, use_compass = TRUE, show_origin 
 #'   the genotypes alone, as figures did before the origin was shown.
 #' @return A ggplot.
 #' @examples
-#' \dontrun{
-#' generate_multi_umap_dna_genotype(scigma, rownames(scigma$variants.filtered)[1])
-#' generate_multi_umap_dna_genotype(scigma, "chr17:7577581:A/G", show_origin = FALSE)
-#' }
+#' obj <- example_scigma_object()
+#' generate_multi_umap_dna_genotype(obj, rownames(obj$variants.filtered)[1])
+#' generate_multi_umap_dna_genotype(obj, "chr17:7577581:A/G", show_origin = FALSE)
 #' @export
 generate_multi_umap_dna_genotype <- function(
     obj,
@@ -433,10 +431,10 @@ clone_labels_with_missing <- function(clones, cells) {
 #'   (`use_compass = FALSE`).
 #' @return A ggplot.
 #' @examples
-#' \dontrun{
-#' generate_multi_barplot_clones_per_cluster(scigma)
-#' generate_multi_barplot_clones_per_cluster(scigma, min_native_pct = 50)
-#' }
+#' obj <- example_scigma_object()
+#' generate_multi_barplot_clones_per_cluster(obj)
+#' # Leave out the cells whose genotypes are mostly imputed by COMPASS
+#' generate_multi_barplot_clones_per_cluster(obj, min_native_pct = 50)
 #' @export
 generate_multi_barplot_clones_per_cluster <- function(
     obj,
@@ -619,9 +617,8 @@ genotype_from_key <- function(bars) {
 #' @param cells Barcodes to count, or `NULL` for all the cells of the clusters.
 #' @return A plotly figure.
 #' @examples
-#' \dontrun{
-#' generate_multi_barplot_variant_genotype(scigma, rownames(scigma$variants.filtered))
-#' }
+#' obj <- example_scigma_object()
+#' generate_multi_barplot_variant_genotype(obj, rownames(obj$variants.filtered))
 #' @export
 generate_multi_barplot_variant_genotype <- function(
     obj,
@@ -764,9 +761,8 @@ generate_multi_barplot_variant_genotype <- function(
 #'   in the caption. `FALSE` draws one column per genotype, as before.
 #' @return A ggplot.
 #' @examples
-#' \dontrun{
-#' generate_multi_barplot_gating_genotype(scigma, rownames(scigma$variants.filtered))
-#' }
+#' obj <- example_scigma_object()
+#' generate_multi_barplot_gating_genotype(obj, rownames(obj$variants.filtered))
 #' @export
 generate_multi_barplot_gating_genotype <- function(
     obj,
@@ -864,10 +860,9 @@ generate_multi_barplot_gating_genotype <- function(
 #'   (`use_compass = FALSE`).
 #' @return A ggplot.
 #' @examples
-#' \dontrun{
-#' generate_multi_barplot_clones_per_gate(scigma)
-#' generate_multi_barplot_clones_per_gate(scigma, min_native_pct = 50)
-#' }
+#' obj <- example_scigma_object()
+#' generate_multi_barplot_clones_per_gate(obj)
+#' generate_multi_barplot_clones_per_gate(obj, min_native_pct = 50)
 #' @export
 generate_multi_barplot_clones_per_gate <- function(
     obj,

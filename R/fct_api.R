@@ -265,25 +265,56 @@ unannotated_variant_rowdata <- function(rowdata) {
     S4Vectors::DataFrame(rowdata, check.names = FALSE)
 }
 
-#' Filter variants and fetch annotations
+#' Filter the variants and annotate them
 #'
-#' @param obj ScIGMA_object instance.
-#' @param min_dp Integer. Minimum depth.
-#' @param min_gq Integer. Minimum genotype quality.
-#' @param vaf_ref Numeric. Maximum VAF for reference call.
-#' @param vaf_hom Numeric. Minimum VAF for homozygous alternate call.
-#' @param vaf_het Numeric. Maximum VAF for heterozygous call.
-#' @param min_cell_pt Numeric. Minimum percentage of cells covering a variant.
-#' @param min_mut_cell_pt Numeric. Minimum percentage of mutated cells.
+#' @description
+#' Keeps the genotype calls of good quality, the variants that are covered and
+#' mutated in enough cells, and annotates the variants that stay (gene, protein
+#' and coding change, effect, ClinVar significance) with the Ensembl Variant
+#' Effect Predictor (VEP) REST service. The annotation is auxiliary: when the
+#' service cannot be reached the analysis goes on with the variants unannotated
+#' (named "Unmapped:<variant>"). The strings of the result are cleaned of the
+#' carriage returns and the blanks that the files may carry.
+#'
+#' @param obj A `ScIGMA_object`, see [read_tapestri_h5()]. It is modified in
+#'   place (R6 reference semantics) and returned invisibly.
+#' @param min_dp Integer. Minimum read depth of a genotype call.
+#' @param min_gq Integer. Minimum genotype quality of a genotype call.
+#' @param vaf_ref Numeric. Maximum allele frequency (percent) of a reference call.
+#' @param vaf_hom Numeric. Minimum allele frequency (percent) of a homozygous
+#'   alternate call.
+#' @param vaf_het Numeric. Minimum allele frequency (percent) of a heterozygous
+#'   call.
+#' @param min_cell_pt Numeric. Minimum percentage of cells in which a variant has
+#'   a genotype call.
+#' @param min_mut_cell_pt Numeric. Minimum percentage of cells in which a variant
+#'   is mutated.
 #' @param variants Character vector of variant identifiers (row names of the
-#'   `dna_variants` experiment) or `NULL` (all variants). Only these variants are
-#'   read, filtered and annotated; the coverage of each cell is measured on them.
+#'   `dna_variants` experiment, such as `"chr17:7577581:A/G"`) or `NULL` (all
+#'   variants). Only these variants are read, filtered and annotated; the coverage
+#'   of each cell is measured on them.
 #' @param keep_selected Logical. With `variants`, keep them whatever their
 #'   prevalence (`min_cell_pt`, `min_mut_cell_pt`); the quality filters of the
 #'   genotypes still apply.
-#' @return Filtered and annotated ScIGMA_object.
-#' @noRd
-filter_and_annotate_variants <- function(
+#' @param annotation `NULL` (default) to query the VEP service, or a data frame
+#'   with the annotation of the variants in the format that the query returns, one
+#'   row per variant with its identifier in the column `original_variant`. The
+#'   service is then not contacted: this is how the example of the package works
+#'   offline.
+#' @return The `ScIGMA_object`, invisibly.
+#' @examples
+#' example_file <- system.file("extdata", "ScIGMA_example.h5", package = "ScIGMA")
+#' vep_file <- system.file("extdata", "ScIGMA_example_vep.rds", package = "ScIGMA")
+#' obj <- read_tapestri_h5(example_file, sample_name = "example")
+#' # The annotation of the variants of the example is given, no network is used
+#' obj <- filter_annotate_variants(
+#'     obj,
+#'     min_cell_pt = 50, min_mut_cell_pt = 1,
+#'     annotation = readRDS(vep_file)
+#' )
+#' dim(obj$mae[["dna_variants"]])
+#' @export
+filter_annotate_variants <- function(
     obj,
     min_dp = 10,
     min_gq = 30,
@@ -293,7 +324,8 @@ filter_and_annotate_variants <- function(
     min_cell_pt = 10,
     min_mut_cell_pt = 10,
     variants = NULL,
-    keep_selected = FALSE
+    keep_selected = FALSE,
+    annotation = NULL
 ) {
     # 1. Pipeline execution: Filtering
     obj <- filter_variant_ScIGMA_mae(
@@ -324,15 +356,26 @@ filter_and_annotate_variants <- function(
     # node, proxy), a timeout or an HTTP error the analysis goes on without it
     # instead of failing.
     vep_failure <- NULL
-    annot_df <- tryCatch(
-        {
-            fetch_clinical_vep_annotations(variant_ids)
-        },
-        error = function(e) {
-            vep_failure <<- conditionMessage(e)
-            NULL
+    if (!is.null(annotation)) {
+        if (!is.data.frame(annotation) || !"original_variant" %in% names(annotation)) {
+            stop(
+                "`annotation` must be a data frame with a column `original_variant`, ",
+                "as the Ensembl VEP query returns.",
+                call. = FALSE
+            )
         }
-    )
+        annot_df <- annotation[annotation$original_variant %in% variant_ids, , drop = FALSE]
+    } else {
+        annot_df <- tryCatch(
+            {
+                fetch_clinical_vep_annotations(variant_ids)
+            },
+            error = function(e) {
+                vep_failure <<- conditionMessage(e)
+                NULL
+            }
+        )
+    }
 
     if (!is.null(annot_df) && nrow(annot_df) > 0) {
         # Format variant_id like GENE:chrX:POS:REF/ALT for legacy compatibility downstream
@@ -425,6 +468,7 @@ filter_and_annotate_variants <- function(
 
     message("Cell proportions successfully added to rowData.")
     S4Vectors::metadata(obj$mae)$variant_filter <- "filtered"
+    obj$mae <- sanitize_mae_strings(obj$mae)
 
     invisible(obj)
 }
@@ -443,7 +487,21 @@ filter_and_annotate_variants <- function(
 #'   The seed is recorded in `metadata(obj$mae)$compass$seed`.
 #' @return The mutated ScIGMA_object with inferred phylogeny and clonal assignments.
 #' @examples
-#' x <- 1
+#' example_file <- system.file("extdata", "ScIGMA_example.h5", package = "ScIGMA")
+#' vep_file <- system.file("extdata", "ScIGMA_example_vep.rds", package = "ScIGMA")
+#' obj <- read_tapestri_h5(example_file, sample_name = "example")
+#' obj <- filter_annotate_variants(
+#'     obj,
+#'     min_cell_pt = 50, min_mut_cell_pt = 1,
+#'     annotation = readRDS(vep_file)
+#' )
+#' obj <- select_variants(obj, c(
+#'     "TP53:chr17:7577581:A/G", "TP53:chr17:7578176:C/T",
+#'     "TP53:chr17:7578211:C/T", "TP53:chr17:7578523:T/TG"
+#' ))
+#' # One short chain for the example; use 1,800 steps or more for an analysis
+#' obj <- run_compass_inference(obj, chains = 1L, chain_length = 300L, seed = 42L)
+#' table(obj$dna.clones)
 #' @export
 run_compass_inference <- function(
     obj,

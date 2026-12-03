@@ -32,8 +32,7 @@ A ggplot.
 Generate Multiomics Barplot of DNA Clones vs Gating Subpopulations
 }
 \examples{
-\dontrun{
-generate_multi_barplot_clones_per_gate(scigma)
-generate_multi_barplot_clones_per_gate(scigma, min_native_pct = 50)
-}
+obj <- example_scigma_object()
+generate_multi_barplot_clones_per_gate(obj)
+generate_multi_barplot_clones_per_gate(obj, min_native_pct = 50)
 }

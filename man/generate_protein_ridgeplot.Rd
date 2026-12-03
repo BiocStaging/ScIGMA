@@ -16,5 +16,6 @@ An interactive Plotly object.
 API function to generate the protein ridge plot outside the Shiny context.
 }
 \examples{
-x <- 1
+obj <- example_scigma_object()
+generate_protein_ridgeplot(obj)
 }

@@ -27,7 +27,6 @@ stretching the scale. The "normalized" assay is used when it exists, "counts"
 otherwise.
 }
 \examples{
-\dontrun{
-generate_protein_umap_markers(scigma, c("CD19", "CD33"))
-}
+obj <- example_scigma_object()
+generate_protein_umap_markers(obj, c("CD19", "CD33"))
 }

@@ -22,5 +22,9 @@ Normalizes protein expression data using the DSB method, which corrects for back
 noise using empty droplets.
 }
 \examples{
-x <- 1
+example_file <- system.file("extdata", "ScIGMA_example.h5", package = "ScIGMA")
+obj <- read_tapestri_h5(example_file, sample_name = "example")
+# The empty droplets of the file are the background
+obj <- normalize_protein_dsb(obj, min_bg_counts = 10, max_bg_counts = 500)
+SummarizedExperiment::assayNames(obj$mae[["proteins"]])
 }

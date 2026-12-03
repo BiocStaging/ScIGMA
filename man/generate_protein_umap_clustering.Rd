@@ -18,3 +18,7 @@ A ggplot. An error is raised when the UMAP or the clustering was not
 The UMAP of the protein experiment, coloured by the cluster of each cell
 (`seurat_clusters`, see [run_protein_clustering()]).
 }
+\examples{
+obj <- example_scigma_object()
+generate_protein_umap_clustering(obj)
+}

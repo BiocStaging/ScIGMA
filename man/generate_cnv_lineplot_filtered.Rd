@@ -35,7 +35,6 @@ the cells whose clone rests on too few native genotype calls (the minimum
 share of the CNV tab), the title says how many.
 }
 \examples{
-\dontrun{
-generate_cnv_lineplot_filtered(scigma, features = "chr17", clone = "clone_01")
-}
+obj <- example_scigma_object()
+generate_cnv_lineplot_filtered(obj, features = "chr17", clone = "clone_01")
 }

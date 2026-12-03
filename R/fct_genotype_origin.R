@@ -249,10 +249,9 @@ origin_counts <- function(origin) {
 #'   `Pct_Cells_Fully_Native`, the percentage of the cells of the clone whose
 #'   inferred genotypes are all native.
 #' @examples
-#' \dontrun{
-#' summarise_genotype_origin(scigma)
-#' summarise_genotype_origin(scigma, by = "clone")
-#' }
+#' obj <- example_scigma_object()
+#' summarise_genotype_origin(obj)
+#' summarise_genotype_origin(obj, by = "clone")
 #' @export
 summarise_genotype_origin <- function(
     obj,

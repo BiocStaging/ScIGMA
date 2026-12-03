@@ -1,9 +1,70 @@
+#' The ScIGMA object
+#'
+#' @description
+#' An R6 object that holds the data and the results of an analysis. It is
+#' created by [read_tapestri_h5()] and passed from one step of the analysis to
+#' the next: the functions of the package read and write its fields, and, as for
+#' any R6 object, they modify it in place, so that the object that a step returns
+#' is the same object. It is not meant to be built by hand.
+#'
+#' @details
+#' The data are in `mae`, a `MultiAssayExperiment::MultiAssayExperiment` with the
+#' experiments `dna_variants` (variants x cells; the assays `gt` genotype, `dp`
+#' depth, `gq` quality, `vaf` allele frequency and the Tapestri filter mask, and
+#' after COMPASS `compass_imputed`), `amplicons` (amplicons x cells, the read
+#' `counts`) and `proteins` (antibodies x cells, `counts` and, after
+#' [run_protein_pca()], `normalized`). The genotype codes are 0 (reference), 1
+#' (heterozygous), 2 (homozygous alternate) and 3 (missing). Large matrices are
+#' read lazily from the HDF5 file (`DelayedArray`). The results of COMPASS, the
+#' genome build and the empty droplets are in `S4Vectors::metadata(mae)`.
+#'
+#' The steps of the analysis fill the other fields in this order: the filtering
+#' ([filter_annotate_variants()]) annotates the variants; [select_variants()] gives
+#' the clones; [run_compass_inference()] replaces `dna.clones` by the COMPASS
+#' clones; [run_cnv_analysis()] gives the ploidy of the clones; the protein steps
+#' give `seurat_object`.
+#'
+#' @field mae The `MultiAssayExperiment` described in the details.
+#' @field mae_raw The `mae` as it was loaded; `reset_analysis()` restores it.
+#' @field backing_files List of the HDF5 files that back the matrices.
+#' @field filetype Type of the file the object was read from.
+#' @field dna.clones Named factor: the clone of each cell, by barcode. The native
+#'   clones before COMPASS, the COMPASS clones after it.
+#' @field dna.clones_pre_compass Named factor: the clones built from the native
+#'   genotype calls, kept after COMPASS.
+#' @field dna_clones_renamed The clones after the user renamed some of them.
+#' @field dna_clone_colors Named character vector: the colour of each clone.
+#' @field dna_clone_names Data frame (`Signature_Key`, `Clone`, `Source`): one
+#'   name per genotype signature, native or COMPASS.
+#' @field variants.filtered Data frame: the annotation of the selected variants,
+#'   with a `label` column.
+#' @field cnv_dp_filtered List: the result of the amplicon and cell filter of the
+#'   copy-number analysis (`filtered_cnv_mtx`, `cell_selection`,
+#'   `amplicon_selection`, `amplicon_meanCellRead_summary`).
+#' @field is_cnv_filtered Logical: whether the copy-number filter was applied.
+#' @field cnv.active.clones Named factor: the clones of the cells that the
+#'   copy-number analysis uses.
+#' @field ploidy.mtx Matrix of the ploidy of each amplicon (rows) in each clone
+#'   (columns), relative to the diploid reference clone.
+#' @field seurat_object The `Seurat` object of the proteins, with the normalized
+#'   counts, the PCA, the neighbour graph and, once computed, the UMAP and the
+#'   clusters (`seurat_clusters`).
+#' @field protein_gates Named list of character vectors of barcodes, one element
+#'   per manual gate of the proteins, see [set_protein_gates()].
+#' @field protein_gating_tree List: the state of the gating panel of the
+#'   application (gates and their cells).
+#' @field umaps List: the quality metrics of the UMAP (`metrics`).
+#' @field seed_log Named list: the seed that each random step used.
+#' @field analysis_log List: every analysis step that was run, in order, with its
+#'   time and parameters.
+#' @field analysis_params List: the parameters of the last run of each step.
+#'
+#' @return A `ScIGMA_object`, an R6 object, as [read_tapestri_h5()] creates it.
+#'
 #' @importFrom R6 R6Class
 #' @importFrom MultiAssayExperiment MultiAssayExperiment
 #' @importFrom DelayedArray DelayedArray realize
 #' @importFrom methods show
-#' @keywords internal
-#' @noRd
 ScIGMA_object <- R6::R6Class(
     classname = "ScIGMA_object",
     public = list(
@@ -82,6 +143,13 @@ ScIGMA_object <- R6::R6Class(
             }
             invisible(self)
         },
+        #' @description Create an object.
+        #' @param mae A `MultiAssayExperiment`, or `NULL`.
+        #' @param mae_raw The `MultiAssayExperiment` as loaded; `mae` when `NULL`.
+        #' @param backing_files List of the HDF5 files that back the matrices.
+        #' @param filetype Type of the file the data come from.
+        #' @param seurat_object A `Seurat` object of the proteins, or `NULL`.
+        #' @return A new `ScIGMA_object`.
         initialize = function(mae = NULL,
                                 mae_raw = NULL,
                                 backing_files = list(),
@@ -96,6 +164,9 @@ ScIGMA_object <- R6::R6Class(
             self$filetype <- filetype
             self$seurat_object <- seurat_object
         },
+        #' @description Print the `MultiAssayExperiment` of the object.
+        #' @param ... Not used.
+        #' @return The object, invisibly.
         print = function(...) {
             message("ScIGMA_object (HDF5-backed MultiAssayExperiment wrapper)\n")
             if (!is.null(self$mae)) {
@@ -105,6 +176,10 @@ ScIGMA_object <- R6::R6Class(
             }
             invisible(self)
         },
+        #' @description Go back to the data as they were loaded: the results of
+        #'   every step (clones, copy number, proteins, gates, seeds) are removed
+        #'   and `mae` is restored from `mae_raw`.
+        #' @return The object, invisibly.
         reset_analysis = function() {
             if (!is.null(self$mae_raw)) {
                 self$mae <- self$mae_raw

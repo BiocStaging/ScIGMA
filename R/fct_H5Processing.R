@@ -21,17 +21,8 @@
 #' @return A character vector with the dataset values, or \code{default}
 #'   if the dataset is not found or cannot be read.
 #'
-#' @examples
-#' \donttest{
-#' # Suppose "sample_names" is stored under /metadata in file.h5
-#' .h5read_char("file.h5", "/metadata/sample_names")
-#'
-#' # Return a default value if the dataset does not exist
-#' .h5read_char("file.h5", "/invalid/path", default = "unknown")
-#' }
-#'
 #' @importFrom rhdf5 h5read
-#' @keywords internal
+#' @noRd
 .h5read_char <- function(filepath, path, default = character()) {
     out <- tryCatch(
         {
@@ -79,14 +70,8 @@
 #'
 #' @return Logical value: \code{TRUE} if the path exists, \code{FALSE} otherwise.
 #'
-#' @examples
-#' \donttest{
-#' # Check if a dataset exists inside the file
-#' .h5_has_path("file.h5", "/assays/dna_variants/layers/AF")
-#' }
-#'
 #' @importFrom rhdf5 H5Fopen H5Fclose H5Lexists
-#' @keywords internal
+#' @noRd
 .h5_has_path <- function(filepath, path) {
     fid <- rhdf5::H5Fopen(filepath)
     on.exit(rhdf5::H5Fclose(fid), add = TRUE)
@@ -107,15 +92,8 @@
 #'   a DelayedArray and enables block-processed, out-of-memory operations
 #'   without loading the full dataset into RAM.
 #'
-#' @examples
-#' \dontrun{
-#' # Access a dataset of variant allele frequencies
-#' vaf <- .h5_delayed("file.h5", "/assays/dna_variants/layers/AF")
-#' dim(vaf)
-#' }
-#'
 #' @importFrom HDF5Array HDF5Array
-#' @keywords internal
+#' @noRd
 .h5_delayed <- function(filepath, path) {
     if (!.h5_has_path(filepath, path)) {
         stop(sprintf("Dataset not found: %s", path))
@@ -256,7 +234,36 @@
 }
 
 
-loadH5_HDF5_biocond <- function(
+#' Read a Tapestri HDF5 file
+#'
+#' @description
+#' Reads the single-cell DNA and protein data of a Mission Bio Tapestri `.h5`
+#' file into a `ScIGMA_object`: the genotypes of the variants and their read
+#' depth, quality and allele frequency, the read counts of the amplicons, the
+#' protein read counts and, when the file has them, the empty droplets that DSB
+#' uses as background. The matrices are read lazily from the file (HDF5-backed).
+#' The strings are cleaned when the variants are filtered, see
+#' [filter_annotate_variants()].
+#'
+#' @details
+#' The experiments of `obj$mae` are `dna_variants` (variants x cells, the assays
+#' `gt`, `dp`, `gq`, `vaf` and the Tapestri filter mask), `amplicons` (amplicons x
+#' cells, `counts`) and, with `omic_type = "DNA+protein"`, `proteins` (antibodies
+#' x cells, `counts`). The empty droplets and the genome build are kept in
+#' `S4Vectors::metadata(obj$mae)`.
+#'
+#' @param filepath Path of the `.h5` file.
+#' @param sample_name Name of the sample, kept in the object.
+#' @param omic_type `"DNA+protein"` (default) or `"DNA"` to skip the proteins.
+#' @param block.size Size in bytes of the blocks in which the lazy matrices are
+#'   processed (`DelayedArray.block.size`).
+#' @return A `ScIGMA_object`, see [ScIGMA_object].
+#' @examples
+#' example_file <- system.file("extdata", "ScIGMA_example.h5", package = "ScIGMA")
+#' obj <- read_tapestri_h5(example_file, sample_name = "example")
+#' obj$mae
+#' @export
+read_tapestri_h5 <- function(
     filepath,
     sample_name,
     omic_type = c("DNA+protein", "DNA"),

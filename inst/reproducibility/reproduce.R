@@ -47,38 +47,25 @@ if (!is.null(p$options$ScIGMA.seed)) {
 }
 
 # ---- The steps of the application, each with its recorded parameters
-obj <- ScIGMA:::loadH5_HDF5_biocond(filepath = h5, sample_name = p$dataset$sample_name, omic_type = p$dataset$omic_type)
+obj <- read_tapestri_h5(filepath = h5, sample_name = p$dataset$sample_name, omic_type = p$dataset$omic_type)
 message("Loaded ", basename(h5), ": ", ncol(obj$mae[["dna_variants"]]), " cells, ", nrow(obj$mae[["dna_variants"]]), " variants")
 
 run_step <- list(
     variant_filtering = function(f) {
-        obj <<- ScIGMA:::filter_and_annotate_variants(
+        obj <<- filter_annotate_variants(
             obj,
             min_dp = f$min_dp, min_gq = f$min_gq, vaf_ref = f$vaf_ref, vaf_hom = f$vaf_hom, vaf_het = f$vaf_het,
             min_cell_pt = f$min_cell_pt, min_mut_cell_pt = f$min_mut_cell_pt,
             variants = unlist(f$preselected_variants), keep_selected = isTRUE(f$keep_selected)
         )
-        obj$mae <<- ScIGMA:::sanitize_mae_strings(obj$mae)
     },
     variant_selection = function(v) {
-        annotation <- as.data.frame(SummarizedExperiment::rowData(obj$mae[["dna_variants"]]))
-        selected <- annotation[match(unlist(v$variant_ids), annotation$variant_id), , drop = FALSE]
-        if (anyNA(selected$variant_id)) {
-            stop("Selected variants absent after the filters: ", paste(unlist(v$variant_ids)[is.na(selected$variant_id)], collapse = ", "), call. = FALSE)
-        }
-        selected$label <- paste(selected$protein, selected$cdna, sep = " / ")
-        obj$variants.filtered <- selected
-        ScIGMA:::build_native_clones(obj, selected)
-        # As the application, the clones of the native calls are then those of the DNA heatmap, drawn with
-        # the selection: the clones of fewer than 1 % of the cells are grouped as "small"
-        clones <- ScIGMA:::generate_dna_variant_heatmap(obj = obj, selected_variants_df = selected,
-                                                        use_imputed = FALSE, show_origin = FALSE)$clones
-        obj$dna.clones <- clones
-        obj$dna.clones_pre_compass <- clones
-        obj$dna_clone_colors <- ScIGMA:::generate_clone_palette(clones)
+        # The native clones are those of the DNA heatmap drawn with the selection: the clones of fewer than
+        # 1 % of the cells are grouped as "small"
+        obj <<- select_variants(obj, unlist(v$variant_ids))
     },
     compass = function(cp) {
-        obj <<- ScIGMA:::run_compass_inference(obj, chains = cp$chains, chain_length = cp$chain_length,
+        obj <<- run_compass_inference(obj, chains = cp$chains, chain_length = cp$chain_length,
                                                patient_sex = cp$patient_sex, seed = cp$seed)
     },
     clone_rename = function(r) {
@@ -113,22 +100,16 @@ run_step <- list(
                                                                  diploid_ref = cp$diploid_reference_clone, exclude_clone = "small")
     },
     protein_normalization = function(pn) {
-        rownames(obj$mae[["proteins"]]) <- ScIGMA:::sanitize_protein_markers(rownames(obj$mae[["proteins"]]))
-        obj$seurat_object <- ScIGMA:::protein_run_pca(obj, norm_method = pn$method_requested,
-                                                      asinh_cofactor = if (is.null(pn$asinh_cofactor)) 5 else pn$asinh_cofactor,
-                                                      seed = pn$seed)
+        obj <<- run_protein_pca(obj, norm_method = pn$method_requested,
+                                asinh_cofactor = if (is.null(pn$asinh_cofactor)) 5 else pn$asinh_cofactor,
+                                seed = pn$seed)
     },
     umap = function(um) {
-        obj$seurat_object <- if (!is.null(um$features)) {
-            Seurat::RunUMAP(obj$seurat_object, features = unlist(um$features), min.dist = um$min_dist,
-                            n.neighbors = um$n_neighbors, seed.use = um$seed)
-        } else {
-            Seurat::RunUMAP(obj$seurat_object, dims = seq_len(um$dims), min.dist = um$min_dist,
-                            n.neighbors = um$n_neighbors, seed.use = um$seed)
-        }
+        obj <<- run_protein_umap(obj, features = if (!is.null(um$features)) unlist(um$features), dims = um$dims,
+                                 n_neighbors = um$n_neighbors, min_dist = um$min_dist, seed = um$seed)
     },
     clustering = function(cl) {
-        obj <<- ScIGMA:::run_protein_clustering(obj, resolution = cl$resolution, seed = cl$seed)
+        obj <<- run_protein_clustering(obj, resolution = cl$resolution, seed = cl$seed)
     },
     gating = function(g) {
         cells <- read_table("gate_cells.csv")

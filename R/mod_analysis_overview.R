@@ -108,7 +108,7 @@ mod_analysis_overview_server <- function(id, ScIGMA_data) {
                 ScIGMA_profile(
                     "1. Load data (File)",
                     {
-                        loadH5_HDF5_biocond(
+                        read_tapestri_h5(
                             filepath = filePath,
                             sample_name = sampleName,
                             omic_type = fileType
@@ -375,7 +375,7 @@ mod_analysis_overview_server <- function(id, ScIGMA_data) {
                     message(whereami::whereami())
 
                     # Execute Pipeline: Filter + Annotate + Proportions
-                    temp_scigma_obj <- filter_and_annotate_variants(
+                    temp_scigma_obj <- filter_annotate_variants(
                         obj = ScIGMA_data,
                         min_dp = overview_preprocess_minDp,
                         min_gq = overview_preprocess_minGq,
@@ -394,9 +394,6 @@ mod_analysis_overview_server <- function(id, ScIGMA_data) {
 
                     # Update Global R6 Reference
                     ScIGMA_data$mae <- temp_scigma_obj$mae
-
-                    # Sanitize MAE
-                    ScIGMA_data$mae <- sanitize_mae_strings(ScIGMA_data$mae)
 
                     ScIGMA_data$cnv_dp_filtered <- NULL
                     TRUE
@@ -423,7 +420,7 @@ mod_analysis_overview_server <- function(id, ScIGMA_data) {
             }
 
             record_analysis_step(ScIGMA_data, "variant_filtering", list(
-                function_called = "filter_and_annotate_variants",
+                function_called = "filter_annotate_variants",
                 min_dp = overview_preprocess_minDp,
                 min_gq = overview_preprocess_minGq,
                 vaf_ref = overview_preprocess_vafRef,

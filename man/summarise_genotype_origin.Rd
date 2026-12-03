@@ -39,8 +39,7 @@ changes is a correction, not an independent confirmation. The percentages are
 over the calls that COMPASS inferred.
 }
 \examples{
-\dontrun{
-summarise_genotype_origin(scigma)
-summarise_genotype_origin(scigma, by = "clone")
-}
+obj <- example_scigma_object()
+summarise_genotype_origin(obj)
+summarise_genotype_origin(obj, by = "clone")
 }

@@ -44,7 +44,10 @@ normalize_protein_clr <- function(obj) {
 #' @return The input `ScIGMA_object` with `protein.mtx` normalized and
 #'  `protein.normalize.method` set to "NSP normalized".
 #' @examples
-#' x <- 1
+#' example_file <- system.file("extdata", "ScIGMA_example.h5", package = "ScIGMA")
+#' obj <- read_tapestri_h5(example_file, sample_name = "example")
+#' obj <- normalize_protein_nsp(obj, seed = 42)
+#' SummarizedExperiment::assayNames(obj$mae[["proteins"]])
 #' @export
 normalize_protein_nsp <- function(obj, seed = NULL) {
     seed <- scigma_seed(seed)
@@ -83,7 +86,10 @@ normalize_protein_nsp <- function(obj, seed = NULL) {
 #' @return The input `ScIGMA_object` with `protein.mtx` normalized and
 #'  `protein.normalize.method` set to "asinh normalized".
 #' @examples
-#' x <- 1
+#' example_file <- system.file("extdata", "ScIGMA_example.h5", package = "ScIGMA")
+#' obj <- read_tapestri_h5(example_file, sample_name = "example")
+#' obj <- normalize_protein_asinh(obj, cofactor = 5)
+#' SummarizedExperiment::assayNames(obj$mae[["proteins"]])
 #' @export
 normalize_protein_asinh <- function(obj, cofactor = 5) {
     counts <- SummarizedExperiment::assay(obj$mae[["proteins"]], "counts")
@@ -159,7 +165,11 @@ plot_protein_barplot <- function(obj, title = "Protein Percentage Distribution")
 #' @return The input `ScIGMA_object` with `protein.mtx` normalized and
 #'  `protein.normalize.method` set to "DSB normalized".
 #' @examples
-#' x <- 1
+#' example_file <- system.file("extdata", "ScIGMA_example.h5", package = "ScIGMA")
+#' obj <- read_tapestri_h5(example_file, sample_name = "example")
+#' # The empty droplets of the file are the background
+#' obj <- normalize_protein_dsb(obj, min_bg_counts = 10, max_bg_counts = 500)
+#' SummarizedExperiment::assayNames(obj$mae[["proteins"]])
 #' @export
 normalize_protein_dsb <- function(obj, min_bg_counts = 10, max_bg_counts = 500) {
     cells_mtx <- SummarizedExperiment::assay(obj$mae[["proteins"]], "counts")
@@ -278,7 +288,11 @@ compute_umap_metrics <- function(high_dim_mat, low_dim_mat, k = 15, sample_size 
 #'   recorded in `obj$seed_log`.
 #' @return The mutated ScIGMA_object with assigned seurat_clusters.
 #' @examples
-#' x <- 1
+#' example_file <- system.file("extdata", "ScIGMA_example.h5", package = "ScIGMA")
+#' obj <- read_tapestri_h5(example_file, sample_name = "example")
+#' obj <- run_protein_pca(obj, norm_method = "CLR", seed = 42)
+#' obj <- run_protein_clustering(obj, resolution = 0.2, seed = 42)
+#' table(obj$seurat_object$seurat_clusters)
 #' @export
 run_protein_clustering <- function(obj, resolution = 0.8, seed = NULL) {
     if (is.null(obj$seurat_object)) {
@@ -313,7 +327,8 @@ run_protein_clustering <- function(obj, resolution = 0.8, seed = NULL) {
 #' @param obj A ScIGMA_data object.
 #' @return An interactive Plotly object.
 #' @examples
-#' x <- 1
+#' obj <- example_scigma_object()
+#' generate_protein_ridgeplot(obj)
 #' @export
 generate_protein_ridgeplot <- function(obj) {
     render_protein_ridge_plot(obj)
@@ -442,10 +457,9 @@ protein_heatmap_legend_ticks <- function(limit) {
 #'
 #' @return A `ComplexHeatmap::Heatmap`; draw it with `ComplexHeatmap::draw()`.
 #' @examples
-#' \dontrun{
-#' ht <- generate_protein_heatmap(scigma, mode = "clones")
+#' obj <- example_scigma_object()
+#' ht <- generate_protein_heatmap(obj, mode = "clones")
 #' ComplexHeatmap::draw(ht)
-#' }
 #' @export
 generate_protein_heatmap <- function(
     obj,
@@ -659,7 +673,8 @@ generate_protein_heatmap <- function(
 #' @param title The plot title.
 #' @return An interactive Plotly object.
 #' @examples
-#' x <- 1
+#' obj <- example_scigma_object()
+#' generate_protein_barplot(obj)
 #' @export
 generate_protein_barplot <- function(obj, title = "Protein Percentage Distribution") {
     plot_protein_barplot(obj, title = title)
@@ -690,9 +705,8 @@ generate_protein_barplot <- function(obj, title = "Protein Percentage Distributi
 #'   with their number in the legend; `"remove"` leaves them out.
 #' @return An interactive Plotly object.
 #' @examples
-#' \dontrun{
-#' generate_protein_biplot(scigma, "CD19", "CD33", color_genotype = c("clone_01", "clone_02"))
-#' }
+#' obj <- example_scigma_object()
+#' generate_protein_biplot(obj, "CD19", "CD33", color_genotype = c("clone_01", "clone_02"))
 #' @export
 generate_protein_biplot <- function(
     obj, 
@@ -890,6 +904,9 @@ generate_protein_biplot <- function(
 #'
 #' @param obj A `ScIGMA_object` (R6) with a protein UMAP (`obj$seurat_object`).
 #' @return A ggplot. An error is raised when the UMAP was not computed.
+#' @examples
+#' obj <- example_scigma_object()
+#' generate_protein_umap(obj)
 #' @export
 generate_protein_umap <- function(obj) {
     if (is.null(obj$seurat_object) || is.null(obj$seurat_object@reductions$umap)) {
@@ -921,9 +938,8 @@ generate_protein_umap <- function(obj) {
 #'   as the protein heatmap); `Inf` keeps the whole range of the z-scores.
 #' @return A ggplot.
 #' @examples
-#' \dontrun{
-#' generate_protein_umap_markers(scigma, c("CD19", "CD33"))
-#' }
+#' obj <- example_scigma_object()
+#' generate_protein_umap_markers(obj, c("CD19", "CD33"))
 #' @export
 generate_protein_umap_markers <- function(obj, markers, clip = 3) {
     if (is.null(obj$seurat_object) || is.null(obj$seurat_object@reductions$umap)) stop("UMAP not computed.")
@@ -969,6 +985,9 @@ generate_protein_umap_markers <- function(obj, markers, clip = 3) {
 #'   (`obj$seurat_object` and `obj$protein_gates`, a named list of barcodes).
 #' @return A ggplot. An error is raised when the UMAP was not computed or when
 #'   the object has no gate.
+#' @examples
+#' obj <- example_scigma_object()
+#' generate_protein_umap_gating(obj)
 #' @export
 generate_protein_umap_gating <- function(obj) {
     if (is.null(obj$seurat_object) || is.null(obj$seurat_object@reductions$umap)) stop("UMAP not computed.")
@@ -1003,6 +1022,9 @@ generate_protein_umap_gating <- function(obj) {
 #'   Seurat object.
 #' @return A ggplot. An error is raised when the UMAP or the clustering was not
 #'   computed.
+#' @examples
+#' obj <- example_scigma_object()
+#' generate_protein_umap_clustering(obj)
 #' @export
 generate_protein_umap_clustering <- function(obj) {
     if (is.null(obj$seurat_object) || is.null(obj$seurat_object@reductions$umap)) stop("UMAP not computed.")

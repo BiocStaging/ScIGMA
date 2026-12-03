@@ -79,8 +79,7 @@ The clustering is hierarchical, Euclidean distance and Ward's method
 (`ward.D2`).
 }
 \examples{
-\dontrun{
-ht <- generate_protein_heatmap(scigma, mode = "clones")
+obj <- example_scigma_object()
+ht <- generate_protein_heatmap(obj, mode = "clones")
 ComplexHeatmap::draw(ht)
-}
 }

@@ -18,5 +18,6 @@ An interactive Plotly object.
 API function to generate the protein distribution barplot outside the Shiny context.
 }
 \examples{
-x <- 1
+obj <- example_scigma_object()
+generate_protein_barplot(obj)
 }

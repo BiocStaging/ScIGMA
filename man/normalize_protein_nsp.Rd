@@ -21,5 +21,8 @@ The input `ScIGMA_object` with `protein.mtx` normalized and
 Normalizes protein expression data using the NSP method.
 }
 \examples{
-x <- 1
+example_file <- system.file("extdata", "ScIGMA_example.h5", package = "ScIGMA")
+obj <- read_tapestri_h5(example_file, sample_name = "example")
+obj <- normalize_protein_nsp(obj, seed = 42)
+SummarizedExperiment::assayNames(obj$mae[["proteins"]])
 }

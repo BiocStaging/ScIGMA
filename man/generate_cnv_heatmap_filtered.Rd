@@ -33,7 +33,7 @@ out the cells whose clone rests on too few native genotype calls (the minimum
 share of the CNV tab), the legend says how many.
 }
 \examples{
-\dontrun{
-generate_cnv_heatmap_filtered(scigma, features = c("chr17"))
-}
+obj <- example_scigma_object()
+ht <- generate_cnv_heatmap_filtered(obj, features = "chr17")
+ComplexHeatmap::draw(ht)
 }

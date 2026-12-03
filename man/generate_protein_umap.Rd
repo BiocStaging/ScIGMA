@@ -15,3 +15,7 @@ A ggplot. An error is raised when the UMAP was not computed.
 \description{
 The UMAP of the protein experiment, one point per cell, in one colour.
 }
+\examples{
+obj <- example_scigma_object()
+generate_protein_umap(obj)
+}

@@ -40,8 +40,7 @@ genotype calls of its cells that are native, and the caption says where the
 clones come from.
 }
 \examples{
-\dontrun{
-generate_multi_umap_dna_clones(scigma)
-generate_multi_umap_dna_clones(scigma, min_native_pct = 50, below_threshold = "remove")
-}
+obj <- example_scigma_object()
+generate_multi_umap_dna_clones(obj)
+generate_multi_umap_dna_clones(obj, min_native_pct = 50, below_threshold = "remove")
 }

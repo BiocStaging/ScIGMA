@@ -32,8 +32,7 @@ from (a filled circle for a native call, an open circle for a genotype that
 COMPASS imputed), and the caption gives the share of each origin.
 }
 \examples{
-\dontrun{
-generate_multi_umap_dna_genotype(scigma, rownames(scigma$variants.filtered)[1])
-generate_multi_umap_dna_genotype(scigma, "chr17:7577581:A/G", show_origin = FALSE)
-}
+obj <- example_scigma_object()
+generate_multi_umap_dna_genotype(obj, rownames(obj$variants.filtered)[1])
+generate_multi_umap_dna_genotype(obj, "chr17:7577581:A/G", show_origin = FALSE)
 }

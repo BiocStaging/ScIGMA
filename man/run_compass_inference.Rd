@@ -35,5 +35,19 @@ The mutated ScIGMA_object with inferred phylogeny and clonal assignments.
 This headless wrapper allows running the COMPASS phylogeny algorithm outside the Shiny UI.
 }
 \examples{
-x <- 1
+example_file <- system.file("extdata", "ScIGMA_example.h5", package = "ScIGMA")
+vep_file <- system.file("extdata", "ScIGMA_example_vep.rds", package = "ScIGMA")
+obj <- read_tapestri_h5(example_file, sample_name = "example")
+obj <- filter_annotate_variants(
+    obj,
+    min_cell_pt = 50, min_mut_cell_pt = 1,
+    annotation = readRDS(vep_file)
+)
+obj <- select_variants(obj, c(
+    "TP53:chr17:7577581:A/G", "TP53:chr17:7578176:C/T",
+    "TP53:chr17:7578211:C/T", "TP53:chr17:7578523:T/TG"
+))
+# One short chain for the example; use 1,800 steps or more for an analysis
+obj <- run_compass_inference(obj, chains = 1L, chain_length = 300L, seed = 42L)
+table(obj$dna.clones)
 }

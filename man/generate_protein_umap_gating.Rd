@@ -18,3 +18,7 @@ A ggplot. An error is raised when the UMAP was not computed or when
 The UMAP of the protein experiment, coloured by the manual gate of each cell;
 a cell that is in no gate is "Ungated" and, when gates overlap, the last gate wins.
 }
+\examples{
+obj <- example_scigma_object()
+generate_protein_umap_gating(obj)
+}

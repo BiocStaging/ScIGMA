@@ -22,5 +22,9 @@ The mutated ScIGMA_object with assigned seurat_clusters.
 Headless wrapper for Seurat-based unsupervised clustering on protein data.
 }
 \examples{
-x <- 1
+example_file <- system.file("extdata", "ScIGMA_example.h5", package = "ScIGMA")
+obj <- read_tapestri_h5(example_file, sample_name = "example")
+obj <- run_protein_pca(obj, norm_method = "CLR", seed = 42)
+obj <- run_protein_clustering(obj, resolution = 0.2, seed = 42)
+table(obj$seurat_object$seurat_clusters)
 }
