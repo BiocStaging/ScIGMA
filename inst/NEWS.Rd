@@ -16,7 +16,9 @@
       has a runnable example.
     \item A vignette runs the whole workflow on the example data.
     \item The classes \code{ScIGMA_object}, \code{ExpressionProfile} and
-      \code{NSP} are documented, and \code{inst/CITATION} can be read.
+      \code{NSP} are documented. The placeholder \code{inst/CITATION} was
+      removed: the citation is built from \code{DESCRIPTION} until the paper
+      has a DOI.
     \item The default branch of the GitHub repository holds the package only: the
       reproducibility pipeline, the renv environment and the installation script
       are in the \code{reproducibility} branch.
