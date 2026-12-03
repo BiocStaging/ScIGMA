@@ -1,6 +1,6 @@
 # ScIGMA <img src="inst/app/www/logo_hex.png" align="right" width="150"/>
 
-![Version](https://img.shields.io/badge/version-0.99.13-blue)
+![Version](https://img.shields.io/badge/version-0.99.14-blue)
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](https://www.gnu.org/licenses/gpl-3.0)
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.18679583.svg)](https://zenodo.org/records/20818440)
 
@@ -60,7 +60,7 @@ if (!requireNamespace("remotes", quietly = TRUE)) install.packages("remotes")
 remotes::install_github("pawlakG/ScIGMA", dependencies = TRUE)
 ```
 
-*(Alternatively, from a local source tarball: `remotes::install_local("ScIGMA_0.99.13.tar.gz", dependencies = TRUE)`)*
+*(Alternatively, from a local source tarball: `remotes::install_local("ScIGMA_0.99.14.tar.gz", dependencies = TRUE)`)*
 
 #### Keeping Bioconductor 3.23 (source tarball; Windows, macOS, Linux)
 
@@ -98,6 +98,29 @@ library(ScIGMA)
 
 # Launch the interactive Shiny application
 ScIGMA::run_app()
+```
+
+### Using ScIGMA from R
+
+The steps that the application runs are also functions, so that an analysis can be scripted. The vignette
+(`vignette("ScIGMA")`) runs them on the small example dataset that ships with the package:
+
+```r
+library(ScIGMA)
+example_file <- system.file("extdata", "ScIGMA_example.h5", package = "ScIGMA")
+vep_file <- system.file("extdata", "ScIGMA_example_vep.rds", package = "ScIGMA")
+
+obj <- read_tapestri_h5(example_file, sample_name = "example")
+obj <- filter_annotate_variants(obj, min_cell_pt = 50, min_mut_cell_pt = 1, annotation = readRDS(vep_file))
+obj <- select_variants(obj, c(
+    "TP53:chr17:7577581:A/G", "TP53:chr17:7578176:C/T",
+    "TP53:chr17:7578211:C/T", "TP53:chr17:7578523:T/TG"
+))
+obj <- run_compass_inference(obj, chains = 1L, chain_length = 300L, seed = 42L)
+obj <- run_protein_pca(obj, norm_method = "NSP", seed = 42)
+obj <- run_protein_umap(obj, seed = 42)
+obj <- run_protein_clustering(obj, resolution = 0.2, seed = 42)
+generate_multi_umap_dna_clones(obj)
 ```
 
 ### Protocol Overview

@@ -1,0 +1,41 @@
+\name{ScIGMANews}
+\title{ScIGMA News}
+
+\section{Changes in version 0.99.14}{
+  \itemize{
+    \item The steps of the analysis that the application runs are exported, for
+      scripts and vignettes: \code{read_tapestri_h5()},
+      \code{filter_annotate_variants()}, \code{select_variants()},
+      \code{run_cnv_analysis()}, \code{run_protein_pca()},
+      \code{run_protein_umap()} and \code{set_protein_gates()}.
+    \item \code{filter_annotate_variants()} takes an \code{annotation} argument:
+      with it the Ensembl VEP service is not contacted.
+    \item Example data (\code{inst/extdata}, a subset of the public Mission Bio
+      4 cell line dataset, made by \code{inst/scripts/make_example_data.R}) and
+      \code{example_scigma_object()}. Every help page of an exported function
+      has a runnable example.
+    \item A vignette runs the whole workflow on the example data.
+    \item The classes \code{ScIGMA_object}, \code{ExpressionProfile} and
+      \code{NSP} are documented, and \code{inst/CITATION} can be read.
+    \item The default branch of the GitHub repository holds the package only: the
+      reproducibility pipeline, the renv environment and the installation script
+      are in the \code{reproducibility} branch.
+  }
+}
+
+\section{Changes in version 0.99.13}{
+  \itemize{
+    \item The Download tab of the application offers the public example dataset
+      (4 cell lines, DNA and protein) of Mission Bio, with its source, licence
+      and checksum.
+  }
+}
+
+\section{Changes in version 0.99.12}{
+  \itemize{
+    \item The Download tab gives a reproducibility archive: every parameter and
+      seed of the session, the gates with their cells, the history of the steps,
+      the results per cell and a script, \code{reproduce.R}, that runs the
+      analysis again outside the application.
+  }
+}
