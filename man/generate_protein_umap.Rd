@@ -6,12 +6,12 @@
 \usage{
 generate_protein_umap(obj)
 }
+\arguments{
+\item{obj}{A `ScIGMA_object` (R6) with a protein UMAP (`obj$seurat_object`).}
+}
 \value{
-See function documentation for details.
+A ggplot. An error is raised when the UMAP was not computed.
 }
 \description{
-Generate Global Protein UMAP
-}
-\examples{
-x <- 1
+The UMAP of the protein experiment, one point per cell, in one colour.
 }

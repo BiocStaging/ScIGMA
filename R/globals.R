@@ -12,5 +12,7 @@ utils::globalVariables(c(
     "original_variant", "otype", "percent", "protein", "ptn_expression",
     "rename", "seqnames", "signature_key", "signature_string", "start_pos", "summarise",
     "transcript_consequences", "transcript_id", "umap_1", "umap_2", "ungroup",
-    "value", "variant_id", "variant_type", "where", "x_position"
+    "value", "variant_id", "variant_type", "where", "x_position",
+    # columns of the data frames given to ggplot2::aes() and dplyr verbs
+    "Gate", "Percentage", "Total", "dna_clones"
 ))

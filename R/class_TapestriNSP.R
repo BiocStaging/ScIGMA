@@ -3,9 +3,43 @@
 # =========================================================================
 # CLASS : ExpressionProfile
 # =========================================================================
-#' @return See function documentation for details.
+#' Density profile of one antibody
+#'
+#' @description
+#' An R6 class that estimates the density of a numeric vector, here the
+#' arcsinh-transformed protein counts of one antibody over the cells, and lists
+#' its local maxima (peaks) and local minima (valleys). It is the building block
+#' of the search for a scaling factor of \code{\link{NSP}}.
+#'
+#' @details
+#' The values are divided by their maximum and their Gaussian kernel density is
+#' estimated on \code{NUM_BINS} points with \code{stats::density(cut = 1)}. A
+#' grid point is a peak (a valley) when its density is the maximum (the minimum)
+#' of a window of half a bandwidth on each side and when more than five cells lie
+#' within two bandwidths of it. The positions of the peaks and valleys are given
+#' back on the scale of the input. The calls are \code{ExpressionProfile$new(bandwidth)}
+#' and \code{fit(expression)}, which returns the object invisibly so that calls
+#' can be chained.
+#'
+#' @field NUM_BINS Number of points of the density grid (1000).
+#' @field bandwidth Bandwidth of the Gaussian kernel, on the normalised scale
+#'   (0.02 by default).
+#' @field expression_ The values given to \code{fit()}.
+#' @field liklihood_ Density on the grid. The name keeps the spelling of the field.
+#' @field grid_ Points of the density grid inside the range of the values.
+#' @field peaks_ Data frame of the peaks: \code{x} (position, on the scale of the
+#'   input) and \code{p} (density).
+#' @field valleys_ Data frame of the valleys, with the same columns.
+#'
+#' @return An \code{ExpressionProfile} object (R6).
 #' @examples
-#' x <- 1
+#' set.seed(1)
+#' # Two populations of cells: low and high counts of one antibody
+#' counts <- c(rpois(150, 2), rpois(150, 200))
+#' profile <- ExpressionProfile$new(bandwidth = 0.02)
+#' profile$fit(asinh(counts))
+#' profile$peaks_
+#' profile$valleys_
 #' @export
 ExpressionProfile <- R6Class(
   "ExpressionProfile",
@@ -18,10 +52,20 @@ ExpressionProfile <- R6Class(
     peaks_ = NULL,
     valleys_ = NULL,
 
+    #' @description Create a profile.
+    #' @param bandwidth Bandwidth of the Gaussian kernel, on the normalised
+    #'   scale (values divided by their maximum).
+    #' @return A new `ExpressionProfile` object.
     initialize = function(bandwidth = 0.02) {
       self$bandwidth <- bandwidth
     },
 
+    #' @description Estimate the density of the values and list its peaks and
+    #'   valleys.
+    #' @param expression Numeric vector, one value per cell (all non-negative
+    #'   for the normalisation by the maximum to make sense).
+    #' @return The object, invisibly. The results are in `peaks_`, `valleys_`,
+    #'   `grid_` and `liklihood_`.
     fit = function(expression) {
       self$expression_ <- expression
       expr_max <- max(expression)
@@ -84,9 +128,55 @@ ExpressionProfile <- R6Class(
 # =========================================================================
 # CLASS : NSP (Noise corrected and Scaled Protein counts)
 # =========================================================================
-#' @return See function documentation for details.
+#' Noise corrected and scaled protein counts (NSP)
+#'
+#' @description
+#' An R6 class that normalises the protein read counts of a single-cell
+#' experiment (cells x antibodies). It looks for a scaling factor from the peaks
+#' of the density of each antibody (\code{\link{ExpressionProfile}}), applies the
+#' arcsinh transformation, fits for each cell a two-component Gaussian mixture to
+#' separate its signal from its background, and corrects each count for the
+#' background and the signal level of its cell.
+#'
+#' @details
+#' \code{transform(reads, scale = NULL)} returns a matrix of the same dimensions
+#' as \code{reads}. Cells without any read are kept as rows of zeros, with a
+#' warning. When \code{random_state} is given, one seeded stream covers the whole
+#' transformation (jitter, subsampling, k-means initialisation) and the random
+#' number generator of the session is restored afterwards. Called alone,
+#' \code{arcsinh()} draws from the session generator. The fields ending with an
+#' underscore hold the intermediate results of the last call to \code{transform()}.
+#' The function \code{\link{normalize_protein_nsp}} applies the method to the
+#' protein experiment of a ScIGMA object.
+#'
+#' @field jitter Standard deviation of the Gaussian noise added to the counts
+#'   before the arcsinh transformation (0.5 by default).
+#' @field random_state Integer seed of the transformation, or \code{NULL}.
+#' @field sample_size Number of cells used to fit the signal and background
+#'   models (\code{Inf}, all the cells, by default).
+#' @field max_zero_read_cells Largest share of cells that may have no read left
+#'   after scaling for a candidate scale to be kept (0.05 by default).
+#' @field scale_ Scaling factor applied by the last call.
+#' @field scales_,antibodies_ Candidate scaling factors and the antibodies that support each.
+#' @field profiles_ List of the \code{ExpressionProfile} objects, one per antibody.
+#' @field subset_ Cells used for the fit.
+#' @field reads_ Reads of the cells that have at least one read.
+#' @field background_,signal_ Background and signal level of each fitted cell.
+#' @field f_sig_,f_back_ Linear functions of the total reads that give the
+#'   signal and the background of a cell.
+#'
+#' @return An \code{NSP} object (R6).
 #' @examples
-#' x <- 1
+#' set.seed(1)
+#' # 60 cells, 3 abundant and 3 scarce antibodies
+#' reads <- cbind(
+#'     matrix(stats::rpois(60 * 3, lambda = 300), nrow = 60),
+#'     matrix(stats::rpois(60 * 3, lambda = 3), nrow = 60)
+#' )
+#' colnames(reads) <- paste0("AB", 1:6)
+#' nsp <- NSP$new(random_state = 1L)
+#' normalized <- nsp$transform(reads)
+#' dim(normalized)
 #' @export
 NSP <- R6Class(
   "NSP",
@@ -106,6 +196,16 @@ NSP <- R6Class(
     f_sig_ = NULL,
     f_back_ = NULL,
 
+    #' @description Create a normaliser.
+    #' @param jitter Standard deviation of the Gaussian noise added to the
+    #'   counts before the arcsinh transformation.
+    #' @param random_state Integer seed of the transformation, or `NULL` to draw
+    #'   from the random number generator of the session.
+    #' @param sample_size Number of cells used to fit the signal and background
+    #'   models (`Inf` for all the cells).
+    #' @param max_zero_read_cells Largest share of cells that may have no read
+    #'   left after scaling for a candidate scale to be kept.
+    #' @return A new `NSP` object.
     initialize = function(
       jitter = 0.5,
       random_state = NULL,
@@ -118,6 +218,13 @@ NSP <- R6Class(
       self$max_zero_read_cells <- max_zero_read_cells
     },
 
+    #' @description Normalise a matrix of protein read counts.
+    #' @param reads Numeric matrix of counts, cells in rows and antibodies in
+    #'   columns.
+    #' @param scale Scaling factor, or `NULL` to look for it with
+    #'   `scaling_factor()`.
+    #' @return A numeric matrix with the dimensions of `reads`; the rows of the
+    #'   cells without any read are zero.
     transform = function(reads, scale = NULL) {
       # A single seeded stream covers the whole transform (jitter, subsampling
       # and k-means initialisations); the session RNG is restored on exit.
@@ -196,6 +303,14 @@ NSP <- R6Class(
       return(private$expand_to_all_cells(reads, normal_counts))
     },
 
+    #' @description Look for the scaling factor from the peaks of the density
+    #'   of each antibody, after the arcsinh transformation.
+    #' @param reads Numeric matrix of counts, cells in rows and antibodies in
+    #'   columns.
+    #' @param jitter Standard deviation of the Gaussian noise added before the
+    #'   arcsinh transformation.
+    #' @return A list: `scale` (the scaling factor, 1 when none is found) and
+    #'   `ab` (the indices of the antibodies that support it).
     scaling_factor = function(reads, jitter = 0.5) {
       asinh_vals <- self$arcsinh(reads, jitter = jitter)
       bins <- seq(0, 19, by = 1)
@@ -213,6 +328,12 @@ NSP <- R6Class(
       list(scale = hs$scale, ab = hs$ab)
     },
 
+    #' @description Add Gaussian noise to the counts and apply the inverse
+    #'   hyperbolic sine.
+    #' @param reads Numeric matrix of counts.
+    #' @param jitter Standard deviation of the noise; the `jitter` field when
+    #'   `NULL`.
+    #' @return A numeric matrix with the dimensions of `reads`.
     arcsinh = function(reads, jitter = NULL) {
       # Seeded by transform(); called on its own, it draws from the session RNG.
       jitter <- if (is.null(jitter)) self$jitter else jitter

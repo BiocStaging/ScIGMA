@@ -884,9 +884,12 @@ generate_protein_biplot <- function(
     return(p)
 }
 #' Generate Global Protein UMAP
-#' @return See function documentation for details.
-#' @examples
-#' x <- 1
+#'
+#' @description
+#' The UMAP of the protein experiment, one point per cell, in one colour.
+#'
+#' @param obj A `ScIGMA_object` (R6) with a protein UMAP (`obj$seurat_object`).
+#' @return A ggplot. An error is raised when the UMAP was not computed.
 #' @export
 generate_protein_umap <- function(obj) {
     if (is.null(obj$seurat_object) || is.null(obj$seurat_object@reductions$umap)) {
@@ -957,9 +960,15 @@ generate_protein_umap_markers <- function(obj, markers, clip = 3) {
 }
 
 #' Generate Protein UMAP with Gating
-#' @return See function documentation for details.
-#' @examples
-#' x <- 1
+#'
+#' @description
+#' The UMAP of the protein experiment, coloured by the manual gate of each cell;
+#' a cell that is in no gate is "Ungated" and, when gates overlap, the last gate wins.
+#'
+#' @param obj A `ScIGMA_object` (R6) with a protein UMAP and gates
+#'   (`obj$seurat_object` and `obj$protein_gates`, a named list of barcodes).
+#' @return A ggplot. An error is raised when the UMAP was not computed or when
+#'   the object has no gate.
 #' @export
 generate_protein_umap_gating <- function(obj) {
     if (is.null(obj$seurat_object) || is.null(obj$seurat_object@reductions$umap)) stop("UMAP not computed.")
@@ -985,9 +994,15 @@ generate_protein_umap_gating <- function(obj) {
 }
 
 #' Generate Protein UMAP with Unsupervised Clustering
-#' @return See function documentation for details.
-#' @examples
-#' x <- 1
+#'
+#' @description
+#' The UMAP of the protein experiment, coloured by the cluster of each cell
+#' (`seurat_clusters`, see [run_protein_clustering()]).
+#'
+#' @param obj A `ScIGMA_object` (R6) with a protein UMAP and a clustering of its
+#'   Seurat object.
+#' @return A ggplot. An error is raised when the UMAP or the clustering was not
+#'   computed.
 #' @export
 generate_protein_umap_clustering <- function(obj) {
     if (is.null(obj$seurat_object) || is.null(obj$seurat_object@reductions$umap)) stop("UMAP not computed.")
