@@ -36,9 +36,9 @@ docs/decision_log.md
 
 # Pipeline, environment and installation tooling: kept in the 'reproducibility' branch, present locally,
 # not part of the R package (the default branch holds the package only)
-reproducibility/
-renv/
-renv.lock
-.Rprofile
-.here
-install_ScIGMA.R
+/reproducibility/
+/renv/
+/renv.lock
+/.Rprofile
+/.here
+/install_ScIGMA.R
