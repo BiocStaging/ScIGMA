@@ -1,48 +1,327 @@
 ---
-title: "Programmatic Analysis with ScIGMA"
+title: "ScIGMA: single-cell DNA genotypes and surface proteins from the Tapestri platform"
 author:
     - name: "Geoffrey Pawlak"
       affiliation: "ULR 2694 METRICS"
 date: "`r Sys.Date()`"
-output: BiocStyle::html_document
+package: ScIGMA
+bibliography: references.bib
+output:
+    BiocStyle::html_document:
+        toc: true
+        toc_depth: 2
 vignette: >
-    %\VignetteIndexEntry{Programmatic Analysis with ScIGMA}
+    %\VignetteIndexEntry{ScIGMA: single-cell DNA genotypes and surface proteins}
     %\VignetteEngine{knitr::rmarkdown}
     %\VignetteEncoding{UTF-8}
 ---
 
 ```{r setup, include = FALSE}
-knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
+knitr::opts_chunk$set(
+    collapse = TRUE,
+    comment = "#>",
+    message = FALSE,
+    fig.width = 6.5,
+    fig.height = 4.2
+)
 ```
 
 # Introduction
 
-**ScIGMA** (Single-cell Integrated Genomic & Multi-omics Analyzer) is an R
-application for the integrative analysis of paired single-cell DNA and surface
-protein data generated with the Mission Bio Tapestri platform. Besides the
-interactive Shiny interface, several analysis steps and all figure generators
-are also exported as R functions.
+Targeted single-cell DNA sequencing reads the genotype of every cell at a panel
+of amplicons, and, with oligonucleotide-labelled antibodies, the surface proteins
+of the same cell. On the Mission Bio Tapestri platform this gives, for
+hundreds to thousands of cells, their somatic variants, the read depth of each
+amplicon and the abundance of each antibody. In acute myeloid leukaemia it links
+the clonal architecture to the immunophenotype [@Miles2020].
 
-# Status of this vignette
+`r Biocpkg("ScIGMA")` analyses such data end to end. It
 
-The programmatic workflow is being rewritten. This vignette is intentionally
-minimal and does not evaluate any analysis code.
+1. reads the `.h5` file of the platform;
+2. filters the genotype calls, keeps the variants that are covered and mutated in
+   enough cells, and annotates them with the Ensembl Variant Effect Predictor;
+3. groups the cells into clones from their native genotype calls;
+4. imputes the missing genotypes and removes the doublets with COMPASS
+   [@Sollier2023], which infers the joint phylogeny of the single-nucleotide
+   variants and the copy number alterations from targeted single-cell DNA
+   sequencing data;
+5. estimates the copy number of each clone from the read counts of the amplicons;
+6. normalizes the protein counts (DSB [@Mule2022], NSP, CLR or arcsinh), and runs
+   the principal component analysis, the UMAP and the clustering with Seurat
+   [@Hao2024];
+7. joins the two layers: which clones sit in which protein clusters or gates, and
+   which proteins distinguish the clones.
 
-# Where to start
+The same steps are available in a Shiny application (`ScIGMA::run_app()`) and as
+the functions that this vignette runs. The data are held in a
+`MultiAssayExperiment` with one experiment per modality (the variants, the
+amplicons and the proteins), so that the tools of Bioconductor apply to them.
+The package does not replace COMPASS or Seurat: it runs them on this kind of data
+and adds the steps that tie the genotypes to the proteins. Its results can be
+exported as a Seurat object, a `MultiAssayExperiment` or flat tables from the
+application, together with an archive of every parameter and seed.
 
-* **Interactive application.** Launch it with `ScIGMA::run_app()`. The
-  *Quick Start* section of the package README describes the protocol step by
-  step.
-* **Reproducible analysis.** The `reproducibility/` directory of the GitHub
-  repository (<https://github.com/pawlakG/ScIGMA>) contains a `targets`
-  pipeline that downloads a public test dataset and regenerates the manuscript
-  figures with the functions of this package.
-* **Function reference.** See `?run_app`, `?run_compass_inference`,
-  `?normalize_protein_nsp`, `?run_protein_clustering` and the `generate_*`
-  plotting functions.
+# Installation
 
-# Session Information
+```{r installation, eval = FALSE}
+if (!requireNamespace("BiocManager", quietly = TRUE)) {
+    install.packages("BiocManager")
+}
+BiocManager::install("ScIGMA")
+```
 
-```{r sessionInfo}
+ScIGMA contains C++ code (the COMPASS sampler): an installation from source needs
+a C++ toolchain (Rtools on Windows, the Xcode command line tools on macOS).
+
+```{r library}
+library(ScIGMA)
+```
+
+# The example data
+
+The package ships a small subset of the public dataset "4 Cell Line Mix for SNV,
+CNV, and Protein Multi-omics Analysis" (Mission Bio, Zenodo DOI
+10.5281/zenodo.20818440, licence CC BY-SA 4.0): a mix of four cell lines. The
+subset has 400 of its 1,313 cells, 1,000 of its 27,719 variants, its 127
+amplicons, its 10 antibodies and 2,000 empty droplets. The script
+`system.file("scripts", "make_example_data.R", package = "ScIGMA")` makes it from
+the full file, which the Download tab of the application also offers.
+
+```{r example-files}
+example_file <- system.file("extdata", "ScIGMA_example.h5", package = "ScIGMA")
+vep_file <- system.file("extdata", "ScIGMA_example_vep.rds", package = "ScIGMA")
+round(file.size(example_file) / 1024^2, 1) # megabytes
+```
+
+# Reading the file
+
+`read_tapestri_h5()` returns a `ScIGMA_object`, an R6 object that every following
+step reads and completes in place. The matrices are read lazily from the file.
+
+```{r read}
+obj <- read_tapestri_h5(example_file, sample_name = "example")
+obj$mae
+```
+
+# Filtering the calls and annotating the variants
+
+`filter_annotate_variants()` keeps a genotype call when its depth, its quality
+and its allele frequency are good enough (`min_dp`, `min_gq`, `vaf_ref`,
+`vaf_hom`, `vaf_het`), then keeps the variants that have a call in at least
+`min_cell_pt` percent of the cells and are mutated in at least `min_mut_cell_pt`
+percent of them. The variants that stay are annotated with the Ensembl Variant
+Effect Predictor. By default the function queries the service; here the
+annotation of the variants of the example is given, so that the vignette needs no
+network access.
+
+```{r filter}
+obj <- filter_annotate_variants(
+    obj,
+    min_cell_pt = 50,
+    min_mut_cell_pt = 1,
+    annotation = readRDS(vep_file)
+)
+dim(obj$mae[["dna_variants"]])
+annotation <- as.data.frame(SummarizedExperiment::rowData(obj$mae[["dna_variants"]]))
+head(annotation[, c("gene", "protein", "cdna", "variant_type", "clinvar")], 6)
+```
+
+Of the 1,000 variants of the file, `r nrow(annotation)` pass the filters.
+
+# Choosing the variants and defining the clones
+
+The cell lines of this mix are told apart by four variants of *TP53*.
+`select_variants()` takes the variants by their annotated identifier (or by their
+row name) and builds the clones from the genotype calls that the cells have
+natively: the cells that carry the same combination of genotypes form a clone,
+and the clones of fewer than one percent of the cells are grouped as "small".
+Only the cells that have a call at each selected variant get a clone.
+
+```{r select}
+tp53 <- c(
+    "TP53:chr17:7577581:A/G", "TP53:chr17:7578176:C/T",
+    "TP53:chr17:7578211:C/T", "TP53:chr17:7578523:T/TG"
+)
+obj <- select_variants(obj, tp53)
+table(obj$dna.clones)
+obj$variants.filtered[, c("gene", "protein", "cdna")]
+```
+
+# Imputing the genotypes with COMPASS
+
+`run_compass_inference()` runs the sampler of COMPASS [@Sollier2023] on the
+selected variants and on the read counts of the amplicons. Once it has run, every
+cell carries the genotype of its node of the inferred tree at each variant,
+including where it had no usable native call, and the cells that COMPASS takes
+for doublets are removed. `patient_sex` is the sex of the donor (the example uses
+`"female"`, as the pipeline of the manuscript does) and `seed` makes the run
+reproducible.
+
+The chain below has 300 steps so that the vignette runs in seconds; an analysis
+needs more (the application defaults to one chain of 1,800 steps). The log of the
+sampler is not shown.
+
+```{r compass, results = "hide"}
+before <- table(obj$dna.clones)
+obj <- run_compass_inference(
+    obj,
+    chains = 1L,
+    chain_length = 300L,
+    patient_sex = "female",
+    seed = 42L
+)
+```
+
+```{r compass-clones}
+data.frame(
+    clone = names(table(obj$dna.clones)),
+    native_only = as.integer(before[names(table(obj$dna.clones))]),
+    after_compass = as.integer(table(obj$dna.clones))
+)
+```
+
+The cells that had no complete native call, which were left without a clone
+before, now have one. `summarise_genotype_origin()` says how many of the
+genotypes that the clones rest on were native and how many were imputed: a
+genotype is *native* when COMPASS confirms a usable native call, *imputed* when
+there was no usable call or when the tree changed it.
+
+```{r origin}
+summarise_genotype_origin(obj)
+summarise_genotype_origin(obj, by = "clone")
+```
+
+# Copy number
+
+`run_cnv_analysis()` keeps the cells in which enough amplicons are covered and
+the amplicons that are deep enough, then gives for each clone the ploidy of each
+amplicon relative to a reference clone that is diploid. In this mix the clone
+that carries none of the four variants, `clone_03`, is the reference.
+
+```{r cnv}
+obj <- run_cnv_analysis(obj, diploid_reference = "clone_03")
+dim(obj$ploidy.mtx)
+head(round(obj$ploidy.mtx, 2), 4)
+```
+
+The reference clone has a ploidy of 2 everywhere by construction. The profile of
+a chromosome can be drawn for all the clones:
+
+```{r cnv-heatmap, fig.height = 3.2}
+ComplexHeatmap::draw(generate_cnv_heatmap_filtered(obj, features = "chr17"))
+```
+
+# Proteins
+
+`run_protein_pca()` normalizes the protein read counts, builds a Seurat object
+and runs the principal component analysis and the neighbour graph. The methods
+are `"DSB"` (the default, which uses the empty droplets of the file as
+background [@Mule2022]), `"NSP"`, `"CLR"` and `"asinh"`. This vignette uses NSP,
+as the pipeline of the manuscript does.
+
+```{r protein-pca}
+obj <- run_protein_pca(obj, norm_method = "NSP", seed = 42)
+dim(obj$seurat_object)
+S4Vectors::metadata(obj$mae)$protein_normalize_method
+```
+
+The UMAP and the clustering (a graph-based clustering of Seurat, whose log is not
+shown) follow.
+
+```{r protein-umap, results = "hide"}
+obj <- run_protein_umap(obj, n_neighbors = 15, min_dist = 0.2, seed = 42)
+obj <- run_protein_clustering(obj, resolution = 0.2, seed = 42)
+```
+
+```{r protein-clusters}
+table(obj$seurat_object$seurat_clusters)
+```
+
+```{r protein-figures, fig.height = 3.6}
+generate_protein_umap_clustering(obj)
+generate_protein_umap_markers(obj, c("CD19", "CD33", "CD34", "CD38"))
+```
+
+The markers are shown as z-scores bounded to the range -3 to 3.
+
+# Linking genotypes and proteins
+
+The clones of the DNA can be drawn on the protein UMAP, and the protein clusters
+described by their clones.
+
+```{r multi-umap}
+generate_multi_umap_dna_clones(obj)
+```
+
+```{r multi-bar}
+generate_multi_barplot_clones_per_cluster(obj)
+```
+
+A cell whose genotypes are mostly imputed by COMPASS rests less on its own data.
+The figures can leave out the cells under a share of native calls:
+
+```{r multi-bar-native}
+generate_multi_barplot_clones_per_cluster(obj, min_native_pct = 50)
+```
+
+The protein profile of each clone is a heatmap of the markers:
+
+```{r protein-heatmap, fig.height = 3.4}
+ComplexHeatmap::draw(generate_protein_heatmap(obj, mode = "clones"))
+```
+
+## Gates
+
+Gates are named sets of cells, usually drawn by hand on the plots of two markers
+in the application. `set_protein_gates()` stores gates made in any other way,
+here the cells above the median of CD19 and of CD34 after normalization.
+
+```{r gates}
+normalized <- as.matrix(SummarizedExperiment::assay(obj$mae[["proteins"]], "normalized"))
+above_median <- function(marker) {
+    names(which(normalized[marker, ] > stats::median(normalized[marker, ])))
+}
+obj <- set_protein_gates(obj, list(
+    CD19_high = above_median("CD19"),
+    CD34_high = above_median("CD34")
+))
+lengths(obj$protein_gates)
+```
+
+```{r gate-figures}
+generate_protein_umap_gating(obj)
+generate_multi_barplot_clones_per_gate(obj)
+```
+
+The functions that return interactive `plotly` figures, such as
+`generate_protein_barplot()`, `generate_protein_ridgeplot()`,
+`generate_protein_biplot()`, `generate_cnv_lineplot_filtered()` and
+`generate_multi_barplot_variant_genotype()`, are used in the same way.
+
+# The application and reproducibility
+
+The whole workflow is available interactively:
+
+```{r app, eval = FALSE}
+ScIGMA::run_app()
+```
+
+Every random step uses an explicit seed (42 by default, the option `ScIGMA.seed`
+changes it), and the seed that each step used is kept in the object:
+
+```{r seeds}
+unlist(obj$seed_log)
+```
+
+The Download tab of the application exports the results and an archive of the
+session: every parameter that was set, the gates with their cells, the history of
+the steps, the results per cell and the script `reproduce.R`, which runs the steps
+again from the `.h5` file and compares its results with those of the application.
+
+# Session information
+
+```{r session-info}
 sessionInfo()
 ```
+
+# References
