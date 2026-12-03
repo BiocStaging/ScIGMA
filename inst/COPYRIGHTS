@@ -1,0 +1,51 @@
+ScIGMA is licensed under the GNU General Public License version 3 (see
+DESCRIPTION and LICENSE.md). It contains code from the following project.
+
+optima
+------
+Pei D, Griffard R, Yellapu NK, Nissen E, Koestler DC. optima: an open-source R
+package for the Tapestri platform for integrative single cell multiomics data
+analysis. Bioinformatics 2023;39(10):btad611. doi:10.1093/bioinformatics/btad611
+Source: https://github.com/rachelgriffard/optima, compared at commit
+7361fbc951b7cf3f78a52e2500d7370e46bf3761 (2025-06-20).
+
+Code adapted from optima:
+- R/fct_DNA.R, mask_variant_calls() and filter_variant_ScIGMA_mae(): the
+  filters of the genotype calls and of the variants and cells, from
+  filterVariant() (same arguments, defaults and masking rule).
+- R/fct_protein.R, normalize_protein_clr(): the CLR normalization of the
+  proteins, from normalizeProtein().
+- R/fct_H5Processing.R, read_tapestri_h5(): the reading of the Tapestri HDF5
+  file (paths of the assays, omic types, normalization labels), from readHdf5().
+Approach followed, code not reused: the ploidy of a clone as twice its ratio to
+a diploid reference (calculatePloidy() in optima;
+process_cnv_to_clonal_profile() in ScIGMA uses a median-of-ratios
+normalization).
+
+The repository's LICENSE file is the MIT licence reproduced below; its
+DESCRIPTION file states "Artistic-2.0". The Free Software Foundation lists
+both licences as compatible with the GNU GPL
+(https://www.gnu.org/licenses/license-list.html). This file records the
+provenance; it is not a legal opinion.
+
+MIT License
+
+Copyright (c) 2025 rachelgriffard
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

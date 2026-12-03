@@ -57,7 +57,9 @@ the functions that this vignette runs. The data are held in a
 `MultiAssayExperiment` with one experiment per modality (the variants, the
 amplicons and the proteins), so that the tools of Bioconductor apply to them.
 The package does not replace COMPASS or Seurat: it runs them on this kind of data
-and adds the steps that tie the genotypes to the proteins. Its results can be
+and adds the steps that tie the genotypes to the proteins. The reading of the
+file, the filters of the genotype calls and the CLR normalization of the proteins
+are adapted from the optima package [@Pei2023]. Its results can be
 exported as a Seurat object, a `MultiAssayExperiment` or flat tables from the
 application, together with an archive of every parameter and seed.
 
@@ -195,11 +197,22 @@ summarise_genotype_origin(obj, by = "clone")
 
 `run_cnv_analysis()` keeps the cells in which enough amplicons are covered and
 the amplicons that are deep enough, then gives for each clone the ploidy of each
-amplicon relative to a reference clone that is diploid. In this mix the clone
-that carries none of the four variants, `clone_03`, is the reference.
+amplicon relative to a reference clone that is diploid. By default, as in the
+application, the clones are those of the native genotype calls, even after
+COMPASS; `use_compass_clones = TRUE` uses the COMPASS clones instead.
+
+The four clones are the four cell lines of the mix, recognised by their *TP53*
+variants as listed in Cellosaurus: Raji carries c.638G>A and c.700T>C
+(heterozygous), KG-1 c.672+1G>A and K-562 c.406dup (both homozygous), and TOM-1
+(Cellosaurus CVCL_1895) none, so `clone_03`, wild type at the four variants, is
+TOM-1. Its copy ratios published in the DepMap 24Q4 release [@DepMap24Q4] lie
+between 0.99 and 1.07 on 18 genes of the panel: TOM-1 has no copy number
+change there relative to its own genome, and it serves as the reference.
+Relative copy ratios do not show that TOM-1 is diploid, so a ploidy of 2 for the
+reference is an assumption, and the ploidies below are relative to TOM-1.
 
 ```{r cnv}
-obj <- run_cnv_analysis(obj, diploid_reference = "clone_03")
+obj <- run_cnv_analysis(obj, diploid_reference = "clone_03", use_compass_clones = FALSE)
 dim(obj$ploidy.mtx)
 head(round(obj$ploidy.mtx, 2), 4)
 ```

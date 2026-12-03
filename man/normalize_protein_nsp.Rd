@@ -14,8 +14,10 @@ mixture-model initialisation). `NULL` uses `getOption("ScIGMA.seed")` and
 otherwise the default seed, 42. The seed is recorded in `obj$seed_log`.}
 }
 \value{
-The input `ScIGMA_object` with `protein.mtx` normalized and
- `protein.normalize.method` set to "NSP normalized".
+The `ScIGMA_object`, with the normalized counts in the assay
+  `normalized` of the `proteins` experiment and the method,
+  `"NSP normalized"`, in
+  `S4Vectors::metadata(obj$mae)$protein_normalize_method`.
 }
 \description{
 Normalizes protein expression data using the NSP method.

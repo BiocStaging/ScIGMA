@@ -80,9 +80,11 @@ select_variants <- function(obj, variant_ids) {
 #' @description
 #' Keeps the amplicons and the cells with enough reads, then gives for each clone
 #' the ploidy of every amplicon relative to a reference clone that is diploid
-#' (median of the ratios to that clone, times two). The clones are those of
-#' [select_variants()] (native genotype calls) or, after [run_compass_inference()],
-#' the COMPASS clones.
+#' (median of the ratios to that clone, times two). By default, as in the
+#' application, the clones are those of the native genotype calls
+#' ([select_variants()]), also after [run_compass_inference()]; with
+#' `use_compass_clones = TRUE`, after [run_compass_inference()], they are the
+#' COMPASS clones.
 #'
 #' @details
 #' The result is stored in `obj$cnv_dp_filtered` (the filtered read counts, a list
@@ -94,7 +96,8 @@ select_variants <- function(obj, variant_ids) {
 #' @param obj A `ScIGMA_object` with clones, see [select_variants()]. It is
 #'   modified in place and returned invisibly.
 #' @param diploid_reference Name of the clone used as the diploid reference (see
-#'   `levels(obj$dna.clones)`).
+#'   `levels(obj$dna.clones)`). The method assumes that this clone is diploid on
+#'   most amplicons; the ploidies of the other clones are relative to it.
 #' @param amp_completeness Numeric. A cell is kept when this percentage of the
 #'   amplicons have more than `amp_read_depth` reads in it.
 #' @param amp_read_depth Numeric. Reads that an amplicon must exceed in a cell to
@@ -122,7 +125,8 @@ select_variants <- function(obj, variant_ids) {
 #'     "TP53:chr17:7578211:C/T", "TP53:chr17:7578523:T/TG"
 #' ))
 #' levels(obj$dna.clones)
-#' # clone_03 carries none of the four variants: it is the diploid reference of this mix
+#' # clone_03 (no variant at the four TP53 sites) is the TOM-1 cell line, taken as
+#' # the diploid reference (see the vignette for the evidence)
 #' obj <- run_cnv_analysis(obj, diploid_reference = "clone_03")
 #' dim(obj$ploidy.mtx)
 #' @export

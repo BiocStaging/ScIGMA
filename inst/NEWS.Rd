@@ -15,6 +15,15 @@
       \code{example_scigma_object()}. Every help page of an exported function
       has a runnable example.
     \item A vignette runs the whole workflow on the example data.
+    \item The code adapted from the optima package (Pei, Griffard et al.,
+      Bioinformatics 2023; MIT licence) is credited: the reading of the file,
+      the filters of the genotype calls and the CLR normalization. Its authors
+      are listed as contributors and its licence notice is in the file
+      \code{COPYRIGHTS}. The help pages of the protein normalizations describe
+      where the result is stored (they named fields that do not exist).
+    \item The help of \code{run_cnv_analysis()} states that the native clones
+      are used by default, also after COMPASS, and the vignette gives the
+      evidence for the diploid reference of the example (TOM-1).
     \item The classes \code{ScIGMA_object}, \code{ExpressionProfile} and
       \code{NSP} are documented. The placeholder \code{inst/CITATION} was
       removed: the citation is built from \code{DESCRIPTION} until the paper

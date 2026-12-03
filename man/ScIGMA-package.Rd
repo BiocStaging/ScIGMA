@@ -24,5 +24,11 @@ Authors:
   \item Geoffrey Pawlak \email{pawlak.geoffrey@gmail.com} (\href{https://orcid.org/0000-0001-8882-1441}{ORCID}) [funder]
 }
 
+Other contributors:
+\itemize{
+  \item Rachel Griffard (\href{https://orcid.org/0000-0002-3330-695X}{ORCID}) (code adapted from optima, see COPYRIGHTS) [contributor, copyright holder]
+  \item Dong Pei (code adapted from optima, see COPYRIGHTS) [contributor]
+}
+
 }
 \keyword{internal}

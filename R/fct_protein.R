@@ -1,13 +1,18 @@
 #' Protein matrix normalization
 #'
 #' Normalizes the protein matrix within a `ScIGMA_object` using the
-#' centered log-ratio (CLR) transform, inspired by the analogous function
-#' in the optima package.
+#' centered log-ratio (CLR) transform of the counts of each cell plus one.
+#' Adapted from `normalizeProtein()` of the optima package (Pei, Griffard et
+#' al., Bioinformatics 2023, doi:10.1093/bioinformatics/btad611; MIT licence,
+#' see the file COPYRIGHTS): the same CLR call; ScIGMA then shifts each marker
+#' to non-negative values.
 #'
 #' @param obj A `ScIGMA_object` (R6).
 #' @import compositions
-#' @return The input `ScIGMA_object` with `protein.mtx` normalized and
-#'  `protein.normalize.method` set to "normalized".
+#' @return The `ScIGMA_object`, with the normalized counts in the assay
+#'   `normalized` of the `proteins` experiment and the method,
+#'   `"CLR normalized"`, in
+#'   `S4Vectors::metadata(obj$mae)$protein_normalize_method`.
 #' @keywords ScIGMA protein normalization
 #' @noRd
 #' @examples
@@ -41,8 +46,10 @@ normalize_protein_clr <- function(obj) {
 #'   mixture-model initialisation). `NULL` uses `getOption("ScIGMA.seed")` and
 #'   otherwise the default seed, 42. The seed is recorded in `obj$seed_log`.
 #'
-#' @return The input `ScIGMA_object` with `protein.mtx` normalized and
-#'  `protein.normalize.method` set to "NSP normalized".
+#' @return The `ScIGMA_object`, with the normalized counts in the assay
+#'   `normalized` of the `proteins` experiment and the method,
+#'   `"NSP normalized"`, in
+#'   `S4Vectors::metadata(obj$mae)$protein_normalize_method`.
 #' @examples
 #' example_file <- system.file("extdata", "ScIGMA_example.h5", package = "ScIGMA")
 #' obj <- read_tapestri_h5(example_file, sample_name = "example")
@@ -83,8 +90,10 @@ normalize_protein_nsp <- function(obj, seed = NULL) {
 #' @param obj A `ScIGMA_object` (R6).
 #' @param cofactor Numeric. The cofactor for asinh transformation.
 #'
-#' @return The input `ScIGMA_object` with `protein.mtx` normalized and
-#'  `protein.normalize.method` set to "asinh normalized".
+#' @return The `ScIGMA_object`, with the normalized counts in the assay
+#'   `normalized` of the `proteins` experiment and the method,
+#'   `"asinh normalized"`, in
+#'   `S4Vectors::metadata(obj$mae)$protein_normalize_method`.
 #' @examples
 #' example_file <- system.file("extdata", "ScIGMA_example.h5", package = "ScIGMA")
 #' obj <- read_tapestri_h5(example_file, sample_name = "example")
@@ -162,8 +171,10 @@ plot_protein_barplot <- function(obj, title = "Protein Percentage Distribution")
 #' @param min_bg_counts Minimum number of background counts to include an empty droplet.
 #' @param max_bg_counts Maximum number of background counts to include an empty droplet.
 #'
-#' @return The input `ScIGMA_object` with `protein.mtx` normalized and
-#'  `protein.normalize.method` set to "DSB normalized".
+#' @return The `ScIGMA_object`, with the normalized counts in the assay
+#'   `normalized` of the `proteins` experiment and the method,
+#'   `"DSB normalized"`, in
+#'   `S4Vectors::metadata(obj$mae)$protein_normalize_method`.
 #' @examples
 #' example_file <- system.file("extdata", "ScIGMA_example.h5", package = "ScIGMA")
 #' obj <- read_tapestri_h5(example_file, sample_name = "example")

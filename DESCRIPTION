@@ -2,12 +2,18 @@ Package: ScIGMA
 Title: ScIGMA – Single-Cell Integrated Genomic & Multi-Omics Analyzer
 Version: 0.99.14
 Authors@R: 
+    c(
     person("Geoffrey", "Pawlak", 
     email = "pawlak.geoffrey@gmail.com", 
     role = c("aut", "cre", "fnd"),
-    comment = c("ORCID" = "0000-0001-8882-1441"))
+    comment = c("ORCID" = "0000-0001-8882-1441")),
+    person("Rachel", "Griffard", role = c("ctb", "cph"),
+    comment = c(ORCID = "0000-0002-3330-695X", "code adapted from optima, see COPYRIGHTS")),
+    person("Dong", "Pei", role = "ctb",
+    comment = "code adapted from optima, see COPYRIGHTS"))
 Description: Analyse targeted single-cell multi-omics data with an open-source, user-friendly R application that provides a code-free graphical user interface for the integrative analysis of paired single-cell DNA and surface protein datasets.
 License: GPL-3
+Copyright: See the file COPYRIGHTS for the code adapted from optima.
 biocViews: SingleCell, Software
 URL: https://github.com/pawlakG/ScIGMA
 BugReports: https://github.com/pawlakG/ScIGMA/issues

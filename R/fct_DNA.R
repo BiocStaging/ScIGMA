@@ -7,6 +7,11 @@
 #' values in the subscript are ignored, as for the delayed matrices this code
 #' used to run on.
 #'
+#' The rule (thresholds, their defaults and the masking to 3) is adapted from
+#' `filterVariant()` of the optima package (Pei, Griffard et al., Bioinformatics
+#' 2023, doi:10.1093/bioinformatics/btad611; MIT licence, see the file
+#' COPYRIGHTS).
+#'
 #' @param dp,gq,vaf,gt Matrices of the same dimensions (depth, genotype quality,
 #'   variant allele frequency in percent, genotype 0/1/2/3).
 #' @param min.dp,min.gq,vaf.ref,vaf.hom,vaf.het Thresholds.
@@ -61,6 +66,10 @@ resolve_filter_block_cells <- function(block_cells, num_variants) {
     max(128L, as.integer(cells %/% 64L) * 64L)
 }
 
+# Adapted from `filterVariant()` of the optima package (Pei, Griffard et al., Bioinformatics 2023,
+# doi:10.1093/bioinformatics/btad611; MIT licence, see the file COPYRIGHTS): the arguments, their defaults,
+# the call masking (mask_variant_calls()) and the prevalence filters of the variants and of the cells. ScIGMA
+# reads the HDF5-backed matrices by blocks of cells and adds the pre-selection of variants.
 #' @importFrom SummarizedExperiment assay assay<-
 #' @importFrom DelayedMatrixStats rowSums2 colSums2
 #' @importFrom DelayedArray realize

@@ -32,7 +32,8 @@ the Ensembl VEP service so that the example needs no network.
 The object is the result of: [read_tapestri_h5()]; [filter_annotate_variants()]
 (`min_cell_pt = 50`, `min_mut_cell_pt = 1`); [select_variants()] with the four
 TP53 variants that tell the cell lines apart; [run_cnv_analysis()] (reference
-clone `clone_03`, the one with none of the four variants);
+clone `clone_03`, the one with none of the four variants, which is the TOM-1
+cell line, taken as diploid: see the vignette);
 [run_compass_inference()] (one chain of 300 steps, seed 42, which is short on
 purpose: use 1,800 steps or more for an analysis); [run_protein_pca()] (NSP);
 [run_protein_umap()]; [run_protein_clustering()] (resolution 0.2) and two gates

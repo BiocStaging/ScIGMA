@@ -252,6 +252,13 @@
 #' x cells, `counts`). The empty droplets and the genome build are kept in
 #' `S4Vectors::metadata(obj$mae)`.
 #'
+#' The reading of the file (the HDF5 paths of the assays, the two omic types and
+#' the labels of the protein normalization) is adapted from `readHdf5()` of the
+#' optima package (Pei, Griffard et al., Bioinformatics 2023,
+#' doi:10.1093/bioinformatics/btad611; MIT licence, see the file COPYRIGHTS).
+#' ScIGMA reads the matrices lazily into a `MultiAssayExperiment` and adds the
+#' empty droplets.
+#'
 #' @param filepath Path of the `.h5` file.
 #' @param sample_name Name of the sample, kept in the object.
 #' @param omic_type `"DNA+protein"` (default) or `"DNA"` to skip the proteins.

@@ -39,6 +39,13 @@ The experiments of `obj$mae` are `dna_variants` (variants x cells, the assays
 cells, `counts`) and, with `omic_type = "DNA+protein"`, `proteins` (antibodies
 x cells, `counts`). The empty droplets and the genome build are kept in
 `S4Vectors::metadata(obj$mae)`.
+
+The reading of the file (the HDF5 paths of the assays, the two omic types and
+the labels of the protein normalization) is adapted from `readHdf5()` of the
+optima package (Pei, Griffard et al., Bioinformatics 2023,
+doi:10.1093/bioinformatics/btad611; MIT licence, see the file COPYRIGHTS).
+ScIGMA reads the matrices lazily into a `MultiAssayExperiment` and adds the
+empty droplets.
 }
 \examples{
 example_file <- system.file("extdata", "ScIGMA_example.h5", package = "ScIGMA")

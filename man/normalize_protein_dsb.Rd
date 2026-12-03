@@ -14,8 +14,10 @@ normalize_protein_dsb(obj, min_bg_counts = 10, max_bg_counts = 500)
 \item{max_bg_counts}{Maximum number of background counts to include an empty droplet.}
 }
 \value{
-The input `ScIGMA_object` with `protein.mtx` normalized and
- `protein.normalize.method` set to "DSB normalized".
+The `ScIGMA_object`, with the normalized counts in the assay
+  `normalized` of the `proteins` experiment and the method,
+  `"DSB normalized"`, in
+  `S4Vectors::metadata(obj$mae)$protein_normalize_method`.
 }
 \description{
 Normalizes protein expression data using the DSB method, which corrects for background
