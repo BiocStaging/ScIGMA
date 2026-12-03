@@ -31,7 +31,7 @@ ScIGMA (Single-cell Integrated Genomic & Multi-omics Analyzer) is an advanced R-
 
 ## Installation
 
-ScIGMA is distributed as a self-contained R package containing a native C++ backend (COMPASS). Installation requires **R version >= 4.6.0** (ScIGMA was validated with Bioconductor 3.23, which needs R 4.6; the locked environment was built with R 4.6.0). Since 2026-11-25 the default Bioconductor release for R 4.6 is 3.24, which was not tested with ScIGMA: on a machine without Bioconductor, use the installation script below, which keeps 3.23.
+ScIGMA is distributed as a self-contained R package containing a native C++ backend (COMPASS). Installation requires **R version >= 4.6.0** (ScIGMA was validated with Bioconductor 3.23, which needs R 4.6; the locked environment was built with R 4.6.0). Since 2026-11-25 the default Bioconductor release for R 4.6 is 3.24, which was not tested with ScIGMA: on a machine without Bioconductor, use the installation script described below, which keeps 3.23.
 
 ### System Dependencies
 
@@ -43,7 +43,14 @@ Before installing the package, ensure your machine has the necessary compiler to
 
 ### Package Installation
 
-Install ScIGMA via the `remotes` package, which will automatically fetch dependencies from CRAN and Bioconductor before compiling the C++ binaries locally for your specific CPU architecture.
+Once ScIGMA is accepted into Bioconductor, install it with `BiocManager`:
+
+```r
+if (!requireNamespace("BiocManager", quietly = TRUE)) install.packages("BiocManager")
+BiocManager::install("ScIGMA")
+```
+
+Until then, or to use the development version, install it from GitHub with the `remotes` package, which fetches the dependencies from CRAN and Bioconductor before compiling the C++ code locally for your CPU architecture:
 
 ```r
 # Install the remotes package if missing
@@ -53,29 +60,27 @@ if (!requireNamespace("remotes", quietly = TRUE)) install.packages("remotes")
 remotes::install_github("pawlakG/ScIGMA", dependencies = TRUE)
 ```
 
-*(Alternatively, you can install from a local source tarball: `remotes::install_local("ScIGMA_0.99.13.tar.gz", dependencies = TRUE)`)*
+*(Alternatively, from a local source tarball: `remotes::install_local("ScIGMA_0.99.13.tar.gz", dependencies = TRUE)`)*
 
-#### Installation script (Windows, macOS, Linux; recommended with a source tarball)
+#### Keeping Bioconductor 3.23 (source tarball; Windows, macOS, Linux)
 
-[`install_ScIGMA.R`](install_ScIGMA.R) checks the R version (and, on Windows, the presence of Rtools45), points the
-repositories at CRAN and Bioconductor 3.23, installs the dependencies from there (binary packages on Windows and
-macOS), compiles ScIGMA and checks in a new R process that the package and its C++ code load. Put the script and the
-tarball in the same folder, then, from a terminal in that folder:
+[`install_ScIGMA.R`](https://github.com/pawlakG/ScIGMA/blob/reproducibility/install_ScIGMA.R), kept in the
+[`reproducibility` branch](https://github.com/pawlakG/ScIGMA/tree/reproducibility) of this repository, installs ScIGMA from
+its source tarball with the Bioconductor release it was validated with: it checks the R version (and, on Windows, the
+presence of Rtools45), points the repositories at CRAN and Bioconductor 3.23, installs the missing dependencies from there
+(binary packages on Windows and macOS), compiles ScIGMA and checks in a new R process that the package and its C++ code
+load. Put the script and the tarball in the same folder, then, from a terminal in that folder:
 
 ```bash
 Rscript install_ScIGMA.R ScIGMA_<version>.tar.gz
 ```
 
-CRAN packages are taken at their current version. On 2026-12-01, 55 of the 231 packages of the locked environment had a
-newer version on CRAN or Bioconductor 3.23, among them Seurat 5.5.0 -> 6.0.1, golem 0.5.1 -> 1.0.1 and shiny 1.14.0 ->
-1.15.0; with these versions (macOS), the whole test suite passes (2,530 expectations) and the reproducibility archive of an
-analysis of the 4-cell-lines dataset is reproduced with 100 % identical clones, clusters and UMAP. Windows was not tested.
-
-Add `--lib=<folder>` to install into a given library instead of the default one, and `--dry-run=TRUE` to only list
-the missing dependencies. On a machine without any of them the first installation is long: ScIGMA needs 234 packages
-besides those shipped with R (Seurat, Bioconductor), including the two Ensembl annotation packages
-(`EnsDb.Hsapiens.v75` and `v86`, 75 MB each). Then start the application with `library(ScIGMA); run_app()`; the
-*Download* tab offers the example dataset to try it on.
+Add `--lib=<folder>` to install into a given library and `--dry-run=TRUE` to only list the missing dependencies. ScIGMA
+needs 234 packages besides those shipped with R, including the two Ensembl annotation packages (`EnsDb.Hsapiens.v75` and
+`v86`, 75 MB each), so the first installation is long. CRAN packages are taken at their current version: on 2026-12-01
+the whole test suite passed with 55 packages newer than those of the validated environment (macOS). On Windows, the
+package installs, compiles, loads and passes its tests on the win-builder service (R 4.6.2); the graphical interface and
+the background COMPASS job were not tested there.
 
 If the installation stops on Windows:
 
@@ -130,7 +135,7 @@ Directly map underlying DNA clonal architecture onto protein-defined cellular sp
 
 ## Reproducibility & Tutorial
 
-To ensure strict computational reproducibility of the manuscript figures and evaluate the method's performance, an independent `reproducibility/` module is provided within this repository.
+To ensure strict computational reproducibility of the manuscript figures and evaluate the method's performance, an independent `reproducibility/` module is provided in the [`reproducibility` branch](https://github.com/pawlakG/ScIGMA/tree/reproducibility) of this repository (it is not part of the R package).
 
 ### 1. Download the Test Dataset
 The standardized multi-omics dataset (57.7 MB) required for execution is hosted externally on Zenodo. It is licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). 
@@ -144,7 +149,7 @@ Or download it manually from your browser: [Download Test Dataset (Zenodo)](http
 The *Download* tab of the application also offers this file (card "Example dataset"), before any data is loaded. The link comes from `example_dataset` in `inst/golem-config.yml`; the MD5 of the file is `d6bd55f5e4daea847f7787d9c56189b3`.
 
 ### 2. Execution Instructions (Programmatic Reproducibility)
-1. Clone this repository and navigate to the `reproducibility/` directory.
+1. Clone the `reproducibility` branch (`git clone --branch reproducibility https://github.com/pawlakG/ScIGMA.git`) and navigate to its `reproducibility/` directory.
 2. The analytical pipeline is powered by `targets`. It is configured to run the full analysis and generate all figures.
 3. Run the following R commands in your console:
    ```r

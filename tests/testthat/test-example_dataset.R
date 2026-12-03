@@ -1,7 +1,8 @@
 # The Download tab offers the example dataset (4 cell lines, DNA + protein, on Zenodo), before
 # and after a file is loaded. Nothing here uses the network: the link is read from the
 # configuration and checked against the facts verified on the Zenodo record (HTTP 200,
-# 57,694,524 bytes, MD5 d6bd55f5e4daea847f7787d9c56189b3).
+# 57,694,524 bytes, MD5 d6bd55f5e4daea847f7787d9c56189b3). The consistency with the pipeline configuration
+# and with the local copy of the file is checked on the `reproducibility` branch.
 
 # The opening tag of the download link in a piece of HTML
 example_link_tag <- function(html) {
@@ -121,29 +122,13 @@ test_that("the Help names the example dataset", {
     }
 })
 
-# The checks below need the source tree: `reproducibility/` and `README.md` are not in the built package
+# This check needs the source tree: README.md is not next to the tests of an installed or checked package
 
-test_that("the pipeline and the README use the same URL as the application", {
-    root <- test_path("..", "..")
-    pipeline_config <- file.path(root, "reproducibility", "config.yml")
-    skip_if_not(file.exists(pipeline_config), "reproducibility/ is not in the package")
+test_that("the README gives the same URL and MD5 as the application", {
+    readme <- file.path(test_path("..", ".."), "README.md")
+    skip_if_not(file.exists(readme), "README.md is not next to the tests")
     info <- example_dataset_info()
-
-    pipeline_url <- yaml::read_yaml(pipeline_config)$default$zenodo$dataset_url
-    expect_identical(pipeline_url, info$url)
-
-    readme <- file.path(root, "README.md")
-    skip_if_not(file.exists(readme), "README.md is not in the package")
     text <- paste(readLines(readme, warn = FALSE), collapse = "\n")
     expect_true(grepl(info$url, text, fixed = TRUE))
     expect_true(grepl(info$md5, text, fixed = TRUE))
-})
-
-test_that("the local copy of the dataset has the size and the MD5 of the configuration", {
-    local_copy <- file.path(test_path("..", ".."), "reproducibility", "data", "test_dataset.h5")
-    skip_if_not(file.exists(local_copy), "no local copy of the dataset")
-    info <- example_dataset_info()
-
-    expect_equal(file.size(local_copy), info$size_bytes)
-    expect_identical(unname(as.character(tools::md5sum(local_copy))), info$md5)
 })
