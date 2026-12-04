@@ -610,27 +610,7 @@ mod_analysis_multiomics_server <- function(id, ScIGMA_data) {
                 ) |>
                 dplyr::ungroup()
 
-            plotly::plot_ly(
-                data = df_summarized,
-                x = ~Gate,
-                y = ~Percentage,
-                color = ~Clone,
-                type = "bar",
-                text = ~ paste0(round(Percentage, 1), "%<br>(n=", Count, ")"),
-                textposition = "outside",
-                textfont = list(size = 12, color = "black", family = "Arial"),
-                constraintext = "none",
-                hoverinfo = "text"
-            ) |>
-                plotly::layout(
-                    barmode = "group",
-                    xaxis = c(list(title = "", tickangle = 45), prism_axis_style),
-                    yaxis = c(list(title = "<b>Frequency (%)</b>", range = c(0, 125)), prism_axis_style),
-                    title = genotype_figure_title(if (!is.null(caption)) gsub("\n", "<br>", caption, fixed = TRUE)),
-                    legend = list(title = list(text = "<b>Clone</b>")),
-                    margin = list(b = 100, t = 50)
-                ) |>
-                plotly::config(displaylogo = FALSE)
+            clone_distribution_barplot(df_summarized, "Gate", prism_axis_style, caption, tick_angle = 45)
         })
 
         # 1. Barplot Rendering: Clusters x Clones
@@ -696,29 +676,7 @@ mod_analysis_multiomics_server <- function(id, ScIGMA_data) {
                 dplyr::ungroup()
 
 
-            plotly::plot_ly(
-                data = dna_clones_clusters_df_summarized,
-                x = ~Cluster,
-                y = ~Percentage,
-                color = ~Clone,
-                # colors = variant_colors,
-                type = "bar",
-                text = ~ paste0(round(Percentage, 1), "%<br>(n=", Count, ")"),
-                textposition = "outside",
-                textfont = list(size = 12, color = "black", family = "Arial"),
-                constraintext = "none",
-                hoverinfo = "text"
-            ) |>
-                plotly::layout(
-                    barmode = "group",
-                    # xaxis = c(list(title = "<b>DNA Variants</b>"), prism_axis_style),
-                    xaxis = c(list(title = ""), prism_axis_style),
-                    yaxis = c(list(title = "<b>Frequency (%)</b>", range = c(0, 125)), prism_axis_style),
-                    title = genotype_figure_title(if (!is.null(caption)) gsub("\n", "<br>", caption, fixed = TRUE)),
-                    legend = list(title = list(text = "<b>Clone</b>")),
-                    margin = list(b = 100, t = 50)
-                ) |>
-                plotly::config(displaylogo = FALSE)
+            clone_distribution_barplot(dna_clones_clusters_df_summarized, "Cluster", prism_axis_style, caption)
         })
 
 

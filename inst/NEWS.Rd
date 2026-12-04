@@ -50,6 +50,11 @@
       clusters are no longer side by side.
     \item The screenshots of the Help tab are captured again from this version,
       at twice the resolution (2,800 pixels wide).
+    \item The distributions of the clones per protein cluster and per gate
+      (multi-omics tab) write the percentage and the count of each bar
+      vertically, on one line: the labels of neighbouring bars no longer
+      overlap. The upload label of the Load tab reads \dQuote{Upload your
+      H5 file}.
   }
 }
 

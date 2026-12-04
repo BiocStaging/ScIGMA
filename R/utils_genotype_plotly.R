@@ -208,3 +208,53 @@ genotype_gate_bars_plotly <- function(bars, caption = NULL) {
     ) |>
         plotly::config(displaylogo = FALSE)
 }
+
+#' Bar plot of the distribution of the clones in groups of cells
+#'
+#' The clone distributions of the multi-omics tab (per protein cluster, per
+#' gate): grouped bars, one per clone in each group, with the percentage and the
+#' number of cells written vertically above each bar so that the labels of
+#' neighbouring bars do not overlap (written horizontally on two lines they did);
+#' the hover gives the clone, the group, the percentage and the count.
+#'
+#' @param data Data frame with one row per group and clone: the group column,
+#'   `Clone`, `Count` and `Percentage`.
+#' @param group Name of the column of the groups (`"Cluster"`, `"Gate"`).
+#' @param axis_style List of the style of the axes of the tab.
+#' @param caption Title of the figure (the source of the clones), or `NULL`.
+#' @param tick_angle Angle of the labels of the groups.
+#' @return A plotly figure.
+#' @noRd
+clone_distribution_barplot <- function(data, group, axis_style, caption = NULL, tick_angle = 0) {
+    label <- paste0(round(data$Percentage, 1), "% (n=", data$Count, ")")
+    hover <- paste0(
+        "<b>Clone:</b> ", data$Clone,
+        "<br><b>", group, ":</b> ", data[[group]],
+        "<br><b>Frequency:</b> ", label
+    )
+    plotly::plot_ly(
+        data = data,
+        x = data[[group]],
+        y = ~Percentage,
+        color = ~Clone,
+        type = "bar",
+        text = label,
+        textposition = "outside",
+        textangle = -90,
+        textfont = list(size = 11, color = "black", family = "Arial"),
+        cliponaxis = FALSE,
+        constraintext = "none",
+        hovertext = hover,
+        hoverinfo = "text"
+    ) |>
+        plotly::layout(
+            barmode = "group",
+            xaxis = c(list(title = "", tickangle = tick_angle), axis_style),
+            # Room above the bars for the labels, ticks up to 100 % only
+            yaxis = c(list(title = "<b>Frequency (%)</b>", range = c(0, 135), tickvals = seq(0, 100, 20)), axis_style),
+            title = genotype_figure_title(if (!is.null(caption)) gsub("\n", "<br>", caption, fixed = TRUE)),
+            legend = list(title = list(text = "<b>Clone</b>")),
+            margin = list(b = 100, t = 50)
+        ) |>
+        plotly::config(displaylogo = FALSE)
+}

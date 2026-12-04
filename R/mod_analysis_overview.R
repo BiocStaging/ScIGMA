@@ -20,7 +20,7 @@ mod_analysis_overview_ui <- function(id) {
                 card(
                     fileInput(
                         ns("file_h5file"),
-                        label = "1. Upload you H5 file.",
+                        label = "1. Upload your H5 file.",
                         accept = ".h5"
                     )
                 )

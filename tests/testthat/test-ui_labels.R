@@ -82,3 +82,9 @@ test_that("the dependency table of the About tab lists the imports of DESCRIPTIO
     expect_match(about, "Minimum required", fixed = TRUE)
     expect_match(about, paste0("ComplexHeatmap ", table$Installed[table$Package == "ComplexHeatmap"]), fixed = TRUE)
 })
+
+test_that("the upload label of the Load tab reads correctly", {
+    load_ui <- ui_text(mod_analysis_overview_ui("overview"))
+    expect_match(load_ui, "1. Upload your H5 file.", fixed = TRUE)
+    expect_false(grepl("Upload you H5", load_ui, fixed = TRUE))
+})
