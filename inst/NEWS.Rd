@@ -1,6 +1,19 @@
 \name{ScIGMANews}
 \title{ScIGMA News}
 
+\section{Changes in version 0.99.15}{
+  \itemize{
+    \item The heterozygous allele frequency threshold of the variant filters is
+      labelled \dQuote{Min VAF Het}: a heterozygous call below it is set to
+      missing (it was labelled as a maximum).
+    \item The message of the scADT-seq UMAP tab before any gate is saved names
+      the scADT-seq Gating tab.
+    \item The About tab shows the installed version of the package (it showed
+      1.0.0), links to the repository of the package and no longer shows a
+      placeholder citation.
+  }
+}
+
 \section{Changes in version 0.99.14}{
   \itemize{
     \item The steps of the analysis that the application runs are exported, for

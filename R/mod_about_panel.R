@@ -1,3 +1,11 @@
+#' Version of the installed package, as the About tab shows it
+#'
+#' @return A character string, such as "0.99.15".
+#' @noRd
+scigma_version_label <- function() {
+    as.character(utils::packageVersion("ScIGMA"))
+}
+
 #' about_panel UI Function
 #'
 #' @description A shiny Module.
@@ -31,7 +39,7 @@ Geoffrey Pawlak<sup>1,2,*</sup>, Benjamin Podvin<sup>2,3,*</sup>, Claude Preudho
 ---
 
 #### How to Cite
-**Pawlak G., Podvin B., et al.** (202X). *ScIGMA: an open-source application for genotype and scADT-seq implementation for scDNA-seq data.* [Journal Name]. DOI: 10.xxxx/xxxx
+**Pawlak G., Podvin B., et al.** *ScIGMA: an open-source application for genotype and scADT-seq implementation for scDNA-seq data.* Manuscript under review.
 
 ---
 
@@ -121,7 +129,7 @@ ScIGMA relies on a robust ecosystem of R packages for single-cell multi-omics in
                         )
                     )
                 ),
-                shiny::markdown("
+                shiny::markdown(sub("{{version}}", scigma_version_label(), fixed = TRUE, x = "
 ---
 
 #### Contact & Support
@@ -133,13 +141,13 @@ METRICS, Lille University Hospital
 **E-mail:** [geoffrey.pawlak@gmail.com](mailto:geoffrey.pawlak@gmail.com)
 
 The source code is publicly available under the GPL-3 license. For bug reports or feature requests, please use our GitHub issue tracker.
-**GitHub Repository:** <a href='https://github.com/geoffrey-pawlak/ScIGMA' target='_blank'>https://github.com/geoffrey-pawlak/ScIGMA</a>
+**GitHub Repository:** <a href='https://github.com/pawlakG/ScIGMA' target='_blank'>https://github.com/pawlakG/ScIGMA</a>
 
 ---
 
     #### Application version
 
-**Version:** 1.0.0
+**Version:** {{version}}
 
 ---
 
@@ -147,7 +155,7 @@ The source code is publicly available under the GPL-3 license. For bug reports o
 This software is released under the **GNU General Public License v3.0 (GPL-3)**. It is an open-source application intended for the scientific community. This 'copyleft' license guarantees your freedom to share and change all versions of the program, and ensures that any derived works must also remain free and open-source.
 
 
-                ")
+                "))
             )
         )
     )

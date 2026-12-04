@@ -1588,7 +1588,7 @@ mod_analysis_Protein_server <- function(id, ScIGMA_data) {
                 ) {
                     output$biplotClones_umap_panel_ui <- renderUI({
                         tagList(fluidRow(h4(
-                            "No sub-samples saved yet. Please create and save Gates in the Bi-plot tab.",
+                            "No sub-samples saved yet. Please create and save gates in the scADT-seq Gating tab.",
                             style = "color:#7f8c8d; padding:20px;"
                         )))
                     })

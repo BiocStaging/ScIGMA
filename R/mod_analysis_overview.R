@@ -286,7 +286,7 @@ mod_analysis_overview_server <- function(id, ScIGMA_data) {
                             4,
                             numericInput(
                                 ns("overview_preprocess_vafHet"),
-                                "Max VAF Het (%)",
+                                "Min VAF Het (%)",
                                 value = 30,
                                 min = 0,
                                 max = 100

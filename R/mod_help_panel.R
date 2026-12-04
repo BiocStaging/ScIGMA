@@ -95,7 +95,7 @@ mod_help_panel_ui <- function(id) {
                     shiny::fluidRow(
                         shiny::column(6,
                             shiny::div(class = "card border-secondary mb-3",
-                                shiny::div(class = "card-header bg-light font-weight-bold", "Max VAF Heterozygous (VAF Het)"),
+                                shiny::div(class = "card-header bg-light font-weight-bold", "Min VAF Heterozygous (VAF Het)"),
                                 shiny::div(class = "card-body text-dark",
                                     shiny::markdown("
                 * **Definition:** The lower bound VAF (%) threshold to define a heterozygous state.
