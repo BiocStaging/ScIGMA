@@ -48,6 +48,8 @@
       \code{generate_multi_barplot_variant_genotype()}) are drawn with one
       panel per cluster on a shared frequency axis, so that the bars of two
       clusters are no longer side by side.
+    \item The screenshots of the Help tab are captured again from this version,
+      at twice the resolution (2,800 pixels wide).
   }
 }
 
