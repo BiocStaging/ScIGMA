@@ -228,7 +228,7 @@ mod_analysis_overview_server <- function(id, ScIGMA_data) {
             watch("dataLoaded")
             message(whereami::whereami())
             if (!is.null(ScIGMA_data$mae)) {
-
+                defaults <- scigma_filter_defaults()
 
                 tagList(
                     mod_variant_selection_ui(ns("variant_selection")),
@@ -247,7 +247,7 @@ mod_analysis_overview_server <- function(id, ScIGMA_data) {
                             numericInput(
                                 ns("overview_preprocess_minDp"),
                                 "Min DP",
-                                value = 10,
+                                value = defaults$min_dp,
                                 min = 0
                             )
                         ),
@@ -256,7 +256,7 @@ mod_analysis_overview_server <- function(id, ScIGMA_data) {
                             numericInput(
                                 ns("overview_preprocess_minGq"),
                                 "Min GQ",
-                                value = 30,
+                                value = defaults$min_gq,
                                 min = 0
                             )
                         ),
@@ -265,7 +265,7 @@ mod_analysis_overview_server <- function(id, ScIGMA_data) {
                             numericInput(
                                 ns("overview_preprocess_vafRef"),
                                 "Max VAF Ref (%)",
-                                value = 5,
+                                value = defaults$vaf_ref,
                                 min = 0,
                                 max = 100
                             )
@@ -275,7 +275,7 @@ mod_analysis_overview_server <- function(id, ScIGMA_data) {
                             numericInput(
                                 ns("overview_preprocess_vafHom"),
                                 "Min VAF Hom (%)",
-                                value = 95,
+                                value = defaults$vaf_hom,
                                 min = 0,
                                 max = 100
                             )
@@ -287,7 +287,7 @@ mod_analysis_overview_server <- function(id, ScIGMA_data) {
                             numericInput(
                                 ns("overview_preprocess_vafHet"),
                                 "Min VAF Het (%)",
-                                value = 30,
+                                value = defaults$vaf_het,
                                 min = 0,
                                 max = 100
                             )
@@ -297,7 +297,7 @@ mod_analysis_overview_server <- function(id, ScIGMA_data) {
                             numericInput(
                                 ns("overview_preprocess_minCellPt"),
                                 "min.cell.pt (%)",
-                                value = 50,
+                                value = defaults$min_cell_pt,
                                 min = 0,
                                 max = 100
                             )
@@ -307,7 +307,7 @@ mod_analysis_overview_server <- function(id, ScIGMA_data) {
                             numericInput(
                                 ns("overview_preprocess_minMutCellPt"),
                                 "min.mut.cell.pt (%)",
-                                value = 1,
+                                value = defaults$min_mut_cell_pt,
                                 min = 0,
                                 max = 100
                             )

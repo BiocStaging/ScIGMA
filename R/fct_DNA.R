@@ -39,6 +39,29 @@ mask_variant_calls <- function(
     list(gt = gt, vaf = vaf)
 }
 
+#' Default thresholds of the variant filters
+#'
+#' The one place where the defaults of the filters are set: the filter panel of
+#' the application and the defaults of `filter_annotate_variants()` and
+#' `filter_variant_ScIGMA_mae()` are these values (a test checks it). They are
+#' the thresholds of the reproducibility pipeline of the manuscript, with which
+#' the published figures and the validations were made.
+#'
+#' @return A named list: `min_dp`, `min_gq`, `vaf_ref`, `vaf_hom`, `vaf_het`
+#'   (percent), `min_cell_pt` and `min_mut_cell_pt` (percent).
+#' @noRd
+scigma_filter_defaults <- function() {
+    list(
+        min_dp = 10,
+        min_gq = 30,
+        vaf_ref = 5,
+        vaf_hom = 95,
+        vaf_het = 30,
+        min_cell_pt = 10,
+        min_mut_cell_pt = 10
+    )
+}
+
 #' Number of cells read per block when filtering
 #'
 #' About 150 bytes per genotype are in memory at a time (measured: a block of
@@ -79,9 +102,9 @@ filter_variant_ScIGMA_mae <- function(
     min.gq = 30,
     vaf.ref = 5,
     vaf.hom = 95,
-    vaf.het = 35,
-    min.cell.pt = 50,
-    min.mut.cell.pt = 1,
+    vaf.het = 30,
+    min.cell.pt = 10,
+    min.mut.cell.pt = 10,
     block_cells = NULL,
     variants = NULL,
     keep_selected = FALSE

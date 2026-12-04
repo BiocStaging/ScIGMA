@@ -109,12 +109,16 @@ obj$mae
 
 `filter_annotate_variants()` keeps a genotype call when its depth, its quality
 and its allele frequency are good enough (`min_dp`, `min_gq`, `vaf_ref`,
-`vaf_hom`, `vaf_het`), then keeps the variants that have a call in at least
-`min_cell_pt` percent of the cells and are mutated in at least `min_mut_cell_pt`
-percent of them. The variants that stay are annotated with the Ensembl Variant
-Effect Predictor. By default the function queries the service; here the
-annotation of the variants of the example is given, so that the vignette needs no
-network access.
+`vaf_hom`, `vaf_het`; a heterozygous call needs an allele frequency of at
+least `vaf_het`), then keeps the variants that have a call in more than
+`min_cell_pt` percent of the cells and are mutated in more than
+`min_mut_cell_pt` percent of them, and the cells that have a call at more than
+`min_cell_pt` percent of the variants (`?filter_annotate_variants` details each
+threshold). The defaults (10 and 10 percent) are those of the application; the
+small example needs stricter values, set below. The variants that stay are
+annotated with the Ensembl Variant Effect Predictor. By default the function
+queries the service; here the annotation of the variants of the example is
+given, so that the vignette needs no network access.
 
 ```{r filter}
 obj <- filter_annotate_variants(

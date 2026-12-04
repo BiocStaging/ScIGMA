@@ -37,6 +37,7 @@ mod_help_panel_ui <- function(id) {
                                     class = "card-body text-dark",
                                     shiny::markdown("
                 * **Definition:** Minimum percentage of cells that must possess a valid, non-missing variant call genotype (`GT = 0, 1, or 2`) for a specific variant to pass the filter.
+                * **How it is applied:** after the quality filters of the calls, a variant is kept when it has a call in **more than** this percentage of the cells of the file, and a cell is kept when it has a call at **more than** this percentage of the variants (all the variants of the file, or the pre-selected ones). Default 10%.
                 * **Optimization Guideline:** If your target variant is located within an amplicon characterized by high GC-content or secondary structures, PCR amplification efficiency drops dramatically, causing extensive missing calls. In these scenarios, **decrease this threshold to 30% or 40%** to avoid discarding valuable loci.
                 ")
                                 )
@@ -51,6 +52,7 @@ mod_help_panel_ui <- function(id) {
                                     class = "card-body text-dark",
                                     shiny::markdown("
                 * **Definition:** Minimum percentage of cells that must display a mutated genotype (`GT = 1 or 2`, heterozygous or homozygous mutant) for that variant to be retained.
+                * **How it is applied:** counted on the calls that pass the quality filters, over all the cells of the file; the variant is kept when it is mutated in **more than** this percentage of them. Default 10%.
                 * **Optimization Guideline:** When tracking rare subclones, low-frequency ancestral mutations, or minimal residual disease (MRD) variants, **lower this threshold** to prevent the pipeline from filtering out critical subclonal mutations.
                 ")
                                 )
@@ -98,7 +100,7 @@ mod_help_panel_ui <- function(id) {
                                 shiny::div(class = "card-header bg-light font-weight-bold", "Min VAF Heterozygous (VAF Het)"),
                                 shiny::div(class = "card-body text-dark",
                                     shiny::markdown("
-                * **Definition:** The lower bound VAF (%) threshold to define a heterozygous state.
+                * **Definition:** The lower bound VAF (%) threshold to define a heterozygous state: a heterozygous call (`GT = 1`) whose VAF is **below** this value is set to missing. It is a minimum, not a maximum. Default 30%.
                 * **Optimization Guideline:** Increase to prevent false-positive heterozygous calls from low-level PCR amplification bias.
                 ")
                                 )

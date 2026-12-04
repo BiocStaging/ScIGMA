@@ -4,15 +4,17 @@
 # exactly the one of the previous implementation, which is kept below as the
 # reference.
 
+# Its defaults follow the defaults of the package (scigma_filter_defaults()), so that a call with the defaults
+# is compared with the same thresholds.
 reference_filter_variants <- function(
     obj,
-    min.dp = 10,
-    min.gq = 30,
-    vaf.ref = 5,
-    vaf.hom = 95,
-    vaf.het = 35,
-    min.cell.pt = 50,
-    min.mut.cell.pt = 1
+    min.dp = scigma_filter_defaults()$min_dp,
+    min.gq = scigma_filter_defaults()$min_gq,
+    vaf.ref = scigma_filter_defaults()$vaf_ref,
+    vaf.hom = scigma_filter_defaults()$vaf_hom,
+    vaf.het = scigma_filter_defaults()$vaf_het,
+    min.cell.pt = scigma_filter_defaults()$min_cell_pt,
+    min.mut.cell.pt = scigma_filter_defaults()$min_mut_cell_pt
 ) {
     vaf_mtx <- SummarizedExperiment::assay(obj$mae[["dna_variants"]], "vaf")
     gt_mtx <- SummarizedExperiment::assay(obj$mae[["dna_variants"]], "gt")
@@ -100,7 +102,12 @@ test_that("the block size follows the memory budget, in multiples of 64 cells, a
 })
 
 test_that("in-memory data: one block gives the result of the reference", {
-    kept <- expect_same_filtering(filter_test_object(filter_test_data()))
+    # Strict prevalence thresholds, so that the synthetic data lose cells as well as variants and the comparison
+    # covers both filters (with the defaults of the package every synthetic cell passes)
+    kept <- expect_same_filtering(
+        filter_test_object(filter_test_data()),
+        min.cell.pt = 50, min.mut.cell.pt = 1, vaf.het = 35
+    )
     expect_gt(kept[["variants"]], 5)
     expect_lt(kept[["variants"]], 190)
     expect_gt(kept[["cells"]], 50)
@@ -218,10 +225,12 @@ test_that("keep_selected keeps the chosen variants whatever their prevalence, an
     expect_true(all(forced_vaf["v001", ] == -1))
     # The quality filters of the genotypes still apply to the kept variants
     cells <- match(colnames(forced_experiment), colnames(obj$mae[["dna_variants"]]))
+    defaults <- scigma_filter_defaults()
     expected <- mask_variant_calls(
         dp = data$dp[rows, cells], gq = data$gq[rows, cells],
         vaf = data$vaf[rows, cells], gt = data$gt[rows, cells],
-        min.dp = 10, min.gq = 30, vaf.ref = 5, vaf.hom = 95, vaf.het = 35
+        min.dp = defaults$min_dp, min.gq = defaults$min_gq, vaf.ref = defaults$vaf_ref,
+        vaf.hom = defaults$vaf_hom, vaf.het = defaults$vaf_het
     )
     expect_identical(unname(forced_gt), unname(expected$gt))
     expect_identical(unname(forced_vaf), unname(expected$vaf))

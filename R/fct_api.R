@@ -276,19 +276,36 @@ unannotated_variant_rowdata <- function(rowdata) {
 #' (named `"Unmapped:<variant>"`). The strings of the result are cleaned of the
 #' carriage returns and the blanks that the files may carry.
 #'
+#' @details
+#' The thresholds are applied in two steps. First each genotype call is set to
+#' missing (3) when its read depth is below `min_dp`, its genotype quality below
+#' `min_gq`, or its allele frequency contradicts its genotype: above `vaf_ref`
+#' for a reference call, below `vaf_het` for a heterozygous call, below
+#' `vaf_hom` for a homozygous alternate call. Then, on the calls that remain, a
+#' variant is kept when it has a call in more than `min_cell_pt` percent of the
+#' cells of the file and is mutated (heterozygous or homozygous) in more than
+#' `min_mut_cell_pt` percent of them, and a cell is kept when it has a call at
+#' more than `min_cell_pt` percent of the variants (all the variants of the file,
+#' or those of `variants`). The defaults are those of the filter panel of the
+#' application and of the reproducibility pipeline of the manuscript.
+#'
 #' @param obj A `ScIGMA_object`, see [read_tapestri_h5()]. It is modified in
 #'   place (R6 reference semantics) and returned invisibly.
-#' @param min_dp Integer. Minimum read depth of a genotype call.
-#' @param min_gq Integer. Minimum genotype quality of a genotype call.
-#' @param vaf_ref Numeric. Maximum allele frequency (percent) of a reference call.
-#' @param vaf_hom Numeric. Minimum allele frequency (percent) of a homozygous
-#'   alternate call.
-#' @param vaf_het Numeric. Minimum allele frequency (percent) of a heterozygous
-#'   call.
-#' @param min_cell_pt Numeric. Minimum percentage of cells in which a variant has
-#'   a genotype call.
-#' @param min_mut_cell_pt Numeric. Minimum percentage of cells in which a variant
-#'   is mutated.
+#' @param min_dp Integer. A call whose read depth is below this value is set to
+#'   missing.
+#' @param min_gq Integer. A call whose genotype quality is below this value is
+#'   set to missing.
+#' @param vaf_ref Numeric. A reference call whose allele frequency (percent) is
+#'   above this value is set to missing.
+#' @param vaf_hom Numeric. A homozygous alternate call whose allele frequency
+#'   (percent) is below this value is set to missing.
+#' @param vaf_het Numeric. A heterozygous call whose allele frequency (percent)
+#'   is below this value is set to missing: it is a minimum, not a maximum.
+#' @param min_cell_pt Numeric. Percentage of the cells in which a variant must
+#'   have a call, and percentage of the variants at which a cell must have a
+#'   call, to be kept (see Details).
+#' @param min_mut_cell_pt Numeric. Percentage of the cells in which a variant
+#'   must be mutated to be kept.
 #' @param variants Character vector of variant identifiers (row names of the
 #'   `dna_variants` experiment, such as `"chr17:7577581:A/G"`) or `NULL` (all
 #'   variants). Only these variants are read, filtered and annotated; the coverage

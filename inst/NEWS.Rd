@@ -11,6 +11,18 @@
     \item The About tab shows the installed version of the package (it showed
       1.0.0), links to the repository of the package and no longer shows a
       placeholder citation.
+    \item The defaults of the variant filters are the same in the application,
+      in \code{filter_annotate_variants()} and in the internal filter: those
+      of the reproducibility pipeline of the manuscript (\code{min_dp} 10,
+      \code{min_gq} 30, \code{vaf_ref} 5, \code{vaf_hom} 95, \code{vaf_het}
+      30, \code{min_cell_pt} 10, \code{min_mut_cell_pt} 10). The application
+      used \code{min_cell_pt} 50 and \code{min_mut_cell_pt} 1: with the
+      defaults it now keeps at least the cells it kept before, and the variants
+      that are genotyped in more than 10 percent of the cells and mutated in
+      more than 10 percent of them.
+    \item The help says how each threshold is applied, in the application and
+      in \code{?filter_annotate_variants}; \code{min_cell_pt} also filters the
+      cells.
   }
 }
 
