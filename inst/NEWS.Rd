@@ -32,6 +32,10 @@
     \item The About tab, the README and the vignette credit the related tools
       (mosaic, optima, scafari, scDNA, Tapestri Insights) with their
       references.
+    \item The ridge plot shows a choice of markers (\emph{Markers shown}; the
+      first 20 of the panel by default) and its height grows with their
+      number, so that panels of more than 20 antibodies stay readable;
+      \code{generate_protein_ridgeplot()} takes a \code{markers} argument.
   }
 }
 

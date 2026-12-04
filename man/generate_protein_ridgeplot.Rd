@@ -4,18 +4,25 @@
 \alias{generate_protein_ridgeplot}
 \title{Generate Protein Abundance Ridge Plot}
 \usage{
-generate_protein_ridgeplot(obj)
+generate_protein_ridgeplot(obj, markers = NULL)
 }
 \arguments{
-\item{obj}{A ScIGMA_data object.}
+\item{obj}{A \code{ScIGMA_object} with a \code{proteins} experiment.}
+
+\item{markers}{Character vector of markers to draw, in the order wanted (the
+first at the top), or \code{NULL} for the first 20 markers of the panel.}
 }
 \value{
 An interactive Plotly object.
 }
 \description{
-API function to generate the protein ridge plot outside the Shiny context.
+The distribution over the cells of the abundance of each marker (normalized
+once a normalization has run, read counts before), one ridge per marker. With
+many antibodies, choose the markers to draw: by default the first 20 of the
+panel are drawn, and the height of the figure grows with their number.
 }
 \examples{
 obj <- example_scigma_object()
 generate_protein_ridgeplot(obj)
+generate_protein_ridgeplot(obj, markers = c("CD34", "CD19", "CD33"))
 }

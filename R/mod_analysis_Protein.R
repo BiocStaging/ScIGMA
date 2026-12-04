@@ -171,6 +171,17 @@ mod_analysis_Protein_server <- function(id, ScIGMA_data) {
                 )
                 heatmap_state <- Filter(Negate(is.null), heatmap_state)
 
+                # Markers of the ridge plot: the selection is kept when the interface is rebuilt,
+                # renamed with the markers by the normalization
+                all_markers <- rownames(ScIGMA_data$mae[["proteins"]])
+                curr_ridge_markers <- shiny::isolate(input$ridge_markers)
+                if (!is.null(curr_ridge_markers)) {
+                    curr_ridge_markers <- intersect(sanitize_protein_markers(curr_ridge_markers), all_markers)
+                }
+                if (length(curr_ridge_markers) == 0L) {
+                    curr_ridge_markers <- ridge_plot_markers(all_markers)
+                }
+
                 navset_card_underline(
                     id = ns("protein_tabs"),
                     selected = curr_tab,
@@ -240,9 +251,19 @@ mod_analysis_Protein_server <- function(id, ScIGMA_data) {
                                         "input['%s'] == 'ridge'",
                                         ns("abundance_view")
                                     ),
-                                    fluidRow(plotlyOutput(
-                                        outputId = ns("protein_ridge")
-                                    ))
+                                    shinyWidgets::pickerInput(
+                                        inputId = ns("ridge_markers"),
+                                        label = "Markers shown",
+                                        choices = all_markers,
+                                        selected = curr_ridge_markers,
+                                        multiple = TRUE,
+                                        options = shinyWidgets::pickerOptions(
+                                            actionsBox = TRUE,
+                                            liveSearch = TRUE,
+                                            selectedTextFormat = "count > 4"
+                                        )
+                                    ),
+                                    fluidRow(uiOutput(ns("protein_ridge_container")))
                                 ),
                                 conditionalPanel(
                                     condition = sprintf(
@@ -1085,11 +1106,22 @@ mod_analysis_Protein_server <- function(id, ScIGMA_data) {
         # Heatmap of the z-scored abundance per DNA clone, next to the ridge plot
         mod_protein_heatmap_server("abundance_heatmap", ScIGMA_data)
 
-        # Render ridge plot for all proteins
-        output$protein_ridge <- renderPlotly({
+        # Ridge plot of the selected markers (the first 20 by default); its height follows their number
+        ridge_markers <- reactive({
             watch("dnaVariant_filtered")
             watch("protein_normalized")
-            render_protein_ridge_plot(obj = ScIGMA_data)
+            req(ScIGMA_data$mae[["proteins"]])
+            available <- rownames(ScIGMA_data$mae[["proteins"]])
+            ridge_plot_markers(available, intersect(input$ridge_markers, available))
+        })
+        output$protein_ridge_container <- renderUI({
+            plotlyOutput(
+                outputId = ns("protein_ridge"),
+                height = paste0(ridge_plot_height(length(ridge_markers())), "px")
+            )
+        })
+        output$protein_ridge <- renderPlotly({
+            render_protein_ridge_plot(obj = ScIGMA_data, markers = ridge_markers())
         })
 
         # --- 6. PERSISTENCE LOGIC (R6 Bridge) ---

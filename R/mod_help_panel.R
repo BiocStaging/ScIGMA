@@ -282,7 +282,7 @@ mod_help_panel_ui <- function(id) {
                             icon = shiny::icon("chart-bar"),
                             shiny::markdown("
                 * **Ridge Plots & Barplots:** Assess the continuous expression landscape and distribution of cell-surface markers across your cohort.
-                * **Ridge plot:** the distribution over the cells of the abundance of each marker, normalized once a normalization has run (read counts before).
+                * **Ridge plot:** the distribution over the cells of the abundance of each marker, normalized once a normalization has run (read counts before). *Markers shown* chooses the markers (the first 20 of the panel by default); the plot grows with their number.
                 * **Protein Percentage Distribution (bar plot):** the share of each antibody in all the antibody reads of the cells (raw read counts, all cells, percent). A rare antibody can show 0% (the share is rounded) while some cells have a normalized abundance above 0 in the ridge plot.
                 * **scADT-seq Gating:** Replicate classic flow cytometry gating hierarchies natively in single-cell multi-omics. Interactively draw polygons on 2D antibody-oligo plots to isolate pure scADT-seq subpopulations.
                 * **Clones in the biplot and the heatmap:** after COMPASS the clones are named with their size and the share of native genotype calls of their cells. *Minimum share of native genotype calls per cell* greys out or leaves out (biplot) or leaves out (heatmap) the cells whose clone rests mostly on imputed genotypes.

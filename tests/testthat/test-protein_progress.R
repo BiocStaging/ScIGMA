@@ -244,3 +244,27 @@ test_that("the waiter is given the step that runs, from the first to the last", 
     expect_identical(told[[2]]$label, "CLR normalization")
     expect_identical(told[[6]]$label, "Neighbour graph")
 })
+
+test_that("the ridge plot of the tab shows the selected markers, the first 20 by default, at a height that follows them", {
+    obj <- protein_heatmap_object(extra_proteins = 41L) # 45 antibodies, as in a reviewer's panel
+    run_protein_tab(obj, function(env) {
+        with(env, {
+            html <- as.character(output$protein_main_ui$html)
+            picker <- regmatches(html, regexpr('(?s)<select[^>]*id="proxy1-ridge_markers".*?</select>', html, perl = TRUE))
+            expect_length(picker, 1L)
+            expect_identical(lengths(regmatches(picker, gregexpr("<option ", picker))), 45L)
+            expect_identical(lengths(regmatches(picker, gregexpr('selected>', picker))), 20L)
+
+            expect_match(as.character(output$protein_ridge_container$html), "height:720px", fixed = TRUE)
+            drawn <- output$protein_ridge
+            expect_match(drawn, '"P1"', fixed = TRUE)
+            expect_false(grepl('"X41"', drawn, fixed = TRUE))
+
+            session$setInputs(ridge_markers = c("X41", "P2"))
+            expect_match(as.character(output$protein_ridge_container$html), "height:400px", fixed = TRUE)
+            drawn <- output$protein_ridge
+            expect_match(drawn, '"X41"', fixed = TRUE)
+            expect_false(grepl('"P1"', drawn, fixed = TRUE))
+        })
+    })
+})

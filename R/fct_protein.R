@@ -114,16 +114,19 @@ normalize_protein_asinh <- function(obj, cofactor = 5) {
 
 #' Render ridge plot with ggplot2 and plotly
 #' @noRd
-render_protein_ridge_plot <- function(obj) {
-    # We extract the CLR assay if it exists, otherwise fallback to counts
-    # assay_to_use <- ifelse("clr" %in% SummarizedExperiment::assayNames(obj$mae[["proteins"]]), "clr", "counts")
+render_protein_ridge_plot <- function(obj, markers = NULL) {
+    # The normalized abundance when a normalization has run, the read counts otherwise
     assay_to_use <- ifelse("normalized" %in% SummarizedExperiment::assayNames(obj$mae[["proteins"]]),
         "normalized", "counts"
     )
+    abundance <- SummarizedExperiment::assay(obj$mae[["proteins"]], assay_to_use)
+    markers <- ridge_plot_markers(rownames(abundance), markers)
 
-    tmp_data <- t(SummarizedExperiment::assay(obj$mae[["proteins"]], assay_to_use)) |>
+    tmp_data <- t(as.matrix(abundance[markers, , drop = FALSE])) |>
         dplyr::as_tibble() |>
-        tidyr::pivot_longer(dplyr::everything())
+        tidyr::pivot_longer(dplyr::everything()) |>
+        # The first marker of the selection at the top
+        dplyr::mutate(name = factor(name, levels = rev(markers)))
 
     tmp_plot <- tmp_data |>
         ggplot2::ggplot(ggplot2::aes(x = value, y = name, fill = name)) +
@@ -131,7 +134,37 @@ render_protein_ridge_plot <- function(obj) {
         ggridges::theme_ridges() +
         ggplot2::theme(legend.position = "none")
 
-    plotly::ggplotly(tmp_plot)
+    plotly::ggplotly(tmp_plot, height = ridge_plot_height(length(markers)))
+}
+
+#' Markers of the ridge plot
+#'
+#' With many antibodies (45 in some panels) one ridge per marker is hard to read:
+#' the plot shows a selection, by default the first `max_markers` of the panel.
+#'
+#' @param available Names of the markers of the object, in their order.
+#' @param markers Markers asked for, or `NULL` for the default.
+#' @param max_markers Number of markers of the default selection.
+#' @return The markers to draw, in the order asked for.
+#' @noRd
+ridge_plot_markers <- function(available, markers = NULL, max_markers = 20L) {
+    if (is.null(markers) || length(markers) == 0L) {
+        return(utils::head(available, max_markers))
+    }
+    unknown <- setdiff(markers, available)
+    if (length(unknown) > 0L) {
+        stop("Unknown protein markers: ", paste(unknown, collapse = ", "), call. = FALSE)
+    }
+    unique(markers)
+}
+
+#' Height of the ridge plot, in pixels, for a number of markers
+#'
+#' @param n_markers Number of markers drawn.
+#' @return An integer: 30 pixels per marker plus the margins, at least 400.
+#' @noRd
+ridge_plot_height <- function(n_markers) {
+    as.integer(max(400L, 30L * n_markers + 120L))
 }
 
 #' @noRd
@@ -333,16 +366,22 @@ run_protein_clustering <- function(obj, resolution = 0.8, seed = NULL) {
 #' Generate Protein Abundance Ridge Plot
 #'
 #' @description
-#' API function to generate the protein ridge plot outside the Shiny context.
+#' The distribution over the cells of the abundance of each marker (normalized
+#' once a normalization has run, read counts before), one ridge per marker. With
+#' many antibodies, choose the markers to draw: by default the first 20 of the
+#' panel are drawn, and the height of the figure grows with their number.
 #'
-#' @param obj A ScIGMA_data object.
+#' @param obj A `ScIGMA_object` with a `proteins` experiment.
+#' @param markers Character vector of markers to draw, in the order wanted (the
+#'   first at the top), or `NULL` for the first 20 markers of the panel.
 #' @return An interactive Plotly object.
 #' @examples
 #' obj <- example_scigma_object()
 #' generate_protein_ridgeplot(obj)
+#' generate_protein_ridgeplot(obj, markers = c("CD34", "CD19", "CD33"))
 #' @export
-generate_protein_ridgeplot <- function(obj) {
-    render_protein_ridge_plot(obj)
+generate_protein_ridgeplot <- function(obj, markers = NULL) {
+    render_protein_ridge_plot(obj, markers = markers)
 }
 
 #' Name of the protein assay shown in the heatmap
