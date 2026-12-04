@@ -6,6 +6,93 @@ scigma_version_label <- function() {
     as.character(utils::packageVersion("ScIGMA"))
 }
 
+#' Dependencies of the installed package, with their versions
+#'
+#' Reads the `Imports` and `LinkingTo` of the DESCRIPTION of the installed
+#' ScIGMA, so that the About tab lists the real dependencies: for each one the
+#' version installed, the minimum version that ScIGMA requires, whether the
+#' installed version meets it, its source and its title.
+#'
+#' @return A data frame with the columns `Package`, `Installed`, `Minimum`,
+#'   `Status` ("OK", "Below minimum", "Not installed" or "" when no minimum is
+#'   required and the package is installed), `Source` and `Title`.
+#' @noRd
+scigma_dependency_table <- function() {
+    description <- utils::packageDescription("ScIGMA")
+    entries <- unlist(lapply(c("Imports", "LinkingTo"), function(field) {
+        value <- description[[field]]
+        if (is.null(value)) character() else strsplit(gsub("\\s+", " ", value), ",")[[1]]
+    }))
+    entries <- trimws(entries)
+    entries <- entries[nzchar(entries)]
+    package <- trimws(sub("\\(.*$", "", entries))
+    minimum <- ifelse(grepl(">=", entries), trimws(sub(".*>=\\s*([^)]+)\\).*", "\\1", entries)), NA_character_)
+    keep <- !duplicated(package)
+    package <- package[keep]
+    minimum <- minimum[keep]
+    base_packages <- rownames(utils::installed.packages(priority = "base"))
+    rows <- lapply(seq_along(package), function(i) {
+        p <- package[i]
+        installed <- tryCatch(as.character(utils::packageVersion(p)), error = function(e) NA_character_)
+        pkg_description <- if (is.na(installed)) NULL else utils::packageDescription(p)
+        source <- if (p %in% base_packages) {
+            "Base R"
+        } else if (!is.null(pkg_description$biocViews)) {
+            "Bioconductor"
+        } else if (!is.null(pkg_description$Repository)) {
+            pkg_description$Repository
+        } else {
+            "Other"
+        }
+        title <- if (is.null(pkg_description$Title)) "" else gsub("\\s+", " ", pkg_description$Title)
+        data.frame(
+            Package = p,
+            Installed = if (is.na(installed)) "" else installed,
+            Minimum = if (is.na(minimum[i])) "" else minimum[i],
+            Status = dependency_status(installed, minimum[i]),
+            Source = source,
+            Title = title,
+            stringsAsFactors = FALSE
+        )
+    })
+    do.call(rbind, rows)
+}
+
+#' Whether an installed version meets a minimum version
+#'
+#' @param installed Installed version (a string) or `NA` when not installed.
+#' @param minimum Minimum version (a string) or `NA` when none is required.
+#' @return "Not installed", "Below minimum", "OK", or "" (installed, no minimum).
+#' @noRd
+dependency_status <- function(installed, minimum) {
+    if (is.na(installed)) {
+        return("Not installed")
+    }
+    if (is.na(minimum)) {
+        return("")
+    }
+    if (package_version(installed) >= package_version(minimum)) "OK" else "Below minimum"
+}
+
+#' The dependency table of the About tab, as Markdown
+#'
+#' @param table The result of `scigma_dependency_table()`.
+#' @return A Markdown table, one row per dependency.
+#' @noRd
+scigma_dependency_markdown <- function(table = scigma_dependency_table()) {
+    cell <- function(x) gsub("|", "/", x, fixed = TRUE)
+    rows <- sprintf(
+        "|%s|%s|%s|%s|%s|%s|",
+        cell(table$Package), cell(table$Installed), cell(table$Minimum),
+        cell(table$Status), cell(table$Source), cell(table$Title)
+    )
+    paste(c(
+        "|Package|Installed|Minimum required|Status|Source|Title|",
+        "|:---|:---|:---|:---|:---|:---|",
+        rows
+    ), collapse = "\n")
+}
+
 #' about_panel UI Function
 #'
 #' @description A shiny Module.
@@ -55,7 +142,8 @@ ScIGMA builds on earlier tools for Tapestri single-cell DNA and protein data:
 ---
 
 #### Core Dependencies & Libraries
-ScIGMA relies on a robust ecosystem of R packages for single-cell multi-omics integration and visualization.
+ScIGMA relies on a robust ecosystem of R packages for single-cell multi-omics integration and visualization. The table
+lists the packages that ScIGMA imports, with the version installed here and the minimum version that ScIGMA requires.
                 "),
                 bslib::accordion(
                     id = ns("libraries_accordion"),
@@ -65,78 +153,7 @@ ScIGMA relies on a robust ecosystem of R packages for single-cell multi-omics in
                         icon = shiny::icon("cubes"),
                         shiny::div(
                             style = "max-height: 400px; overflow-y: auto; font-size: 0.85em;",
-                            shiny::markdown("
-|Package Name|Version|Source|Category|Description|
-|:---|:---|:---|:---|:---|
-|GenomicRanges|1.60.0|Bioconductor|Single-cell & Genomics|Representation and manipulation of genomic intervals and annotations.|
-|IRanges|2.42.0|Bioconductor|Single-cell & Genomics|Vector, list, and range-like data structures for biological sequences.|
-|S4Vectors|0.46.0|Bioconductor|Single-cell & Genomics|Low-level S4 vectors and containers for bioconductor packages.|
-|SingleCellExperiment|1.30.1|Bioconductor|Single-cell & Genomics|S4 class container for single-cell data storage and manipulation.|
-|SummarizedExperiment|1.38.1|Bioconductor|Single-cell & Genomics|Container for matrix-like assays and genomic coordinates annotations.|
-|MultiAssayExperiment|1.34.0|Bioconductor|Single-cell & Genomics|Integration of multi-omics data across multiple genomic assays.|
-|Seurat|5.4.0|CRAN|Single-cell & Genomics|Comprehensive data analysis and visualization framework for single-cell genomics.|
-|EnsDb.Hsapiens.v75|2.99.0|Bioconductor|Single-cell & Genomics|Ensembl-based genomic annotations for Homo sapiens (build GRCh37/hg19).|
-|EnsDb.Hsapiens.v86|2.99.0|Bioconductor|Single-cell & Genomics|Ensembl-based genomic annotations for Homo sapiens (build GRCh38/hg38).|
-|ensembldb|2.32.0|Bioconductor|Single-cell & Genomics|Utilities to build and query Ensembl-based annotation databases.|
-|DelayedArray|0.34.1|Bioconductor|Data Formats & Large Datasets|Delayed operations on array-like datasets for memory-efficient handling.|
-|DelayedMatrixStats|1.30.0|Bioconductor|Data Formats & Large Datasets|Fast matrix calculation methods for DelayedMatrix and DelayedArray objects.|
-|HDF5Array|1.36.0|Bioconductor|Data Formats & Large Datasets|Read and write HDF5 datasets as DelayedArray representations.|
-|rhdf5|2.52.1|Bioconductor|Data Formats & Large Datasets|R interface to the HDF5 high-performance data management library.|
-|Matrix|1.7.5|CRAN|Data Formats & Large Datasets|Classes and methods for dense and sparse matrix computations.|
-|dplyr|1.2.0|CRAN|Data Manipulation & Utilities|A grammar for data manipulation providing a consistent set of verbs.|
-|forcats|1.0.1|CRAN|Data Manipulation & Utilities|Tools for working with categorical variables (factors) in R.|
-|purrr|1.2.1|CRAN|Data Manipulation & Utilities|A functional programming toolkit for writing cleaner, robust code.|
-|stringr|1.6.0|CRAN|Data Manipulation & Utilities|Consistent, simple wrappers for common string manipulation operations.|
-|tibble|3.3.1|CRAN|Data Manipulation & Utilities|A modern reimagining of data frames with lazy evaluation.|
-|tidyr|1.3.2|CRAN|Data Manipulation & Utilities|Tools to reshape and tidy messy datasets for analysis.|
-|data.table|1.18.2.1|CRAN|Data Manipulation & Utilities|High-performance data manipulation and aggregation with fast syntax.|
-|magrittr|2.0.4|CRAN|Data Manipulation & Utilities|Pipes to write cleaner, readable, and chaining-friendly R code.|
-|rlang|1.1.7|CRAN|Data Manipulation & Utilities|Tidyverse engine for low-level R programming and metaprogramming.|
-|utils|4.6.0|Base R|Data Manipulation & Utilities|Utility functions for system, files, and package management.|
-|zip|2.3.3|CRAN|Data Manipulation & Utilities|Cross-platform compression utilities to zip and unzip files.|
-|shiny|1.13.0|CRAN|Shiny & Interactive UI|Web application framework for creating interactive dashboards in R.|
-|bslib|0.10.0|CRAN|Shiny & Interactive UI|Tools for customizing Bootstrap themes and HTML layouts.|
-|DT|0.34.0|CRAN|Shiny & Interactive UI|R wrapper for the DataTables library for interactive tables.|
-|gridlayout|0.2.1|CRAN|Shiny & Interactive UI|Layout manager for building structured, grid-based Shiny apps.|
-|promises|1.5.0|CRAN|Shiny & Interactive UI|Abstractions for asynchronous programming and reactive systems.|
-|shinybusy|0.3.3|CRAN|Shiny & Interactive UI|Busy indicator animations for R Shiny web applications.|
-|shinycssloaders|1.1.0|CRAN|Shiny & Interactive UI|CSS loading animations for Shiny outputs during calculations.|
-|shinyjs|2.1.1|CRAN|Shiny & Interactive UI|Easily perform common JavaScript operations in Shiny apps.|
-|shinyWidgets|0.9.1|CRAN|Shiny & Interactive UI|Custom input widgets and UI controls for Shiny applications.|
-|waiter|0.2.5.1|CRAN|Shiny & Interactive UI|Loading screens and progress bars for Shiny applications.|
-|golem|0.5.1|CRAN|Shiny & Interactive UI|An opinionated framework for building production-grade Shiny applications.|
-|gargoyle|0.0.1|CRAN|Shiny & Interactive UI|An event-driven programming framework for reactive Shiny apps.|
-|ggplot2|4.0.2|CRAN|Data Visualization|Declarative graphics system based on the Grammar of Graphics.|
-|ggprism|1.0.7|CRAN|Data Visualization|Add-on for ggplot2 to customize plots with Prism-like styling.|
-|ggridges|0.5.7|CRAN|Data Visualization|Create ridgeline plots for visualizing density distributions.|
-|plotly|4.12.0|CRAN|Data Visualization|Create interactive, web-based quality graphs from ggplot2 objects.|
-|scales|1.4.0|CRAN|Data Visualization|Internal scaling infrastructure for mapping data to visual properties.|
-|viridis|0.6.5|CRAN|Data Visualization|Colorblind-friendly, perceptually uniform color palettes for visualization.|
-|viridisLite|0.4.3|CRAN|Data Visualization|Lightweight implementation of viridis color palettes without dependencies.|
-|colorBlindness|0.1.9|CRAN|Data Visualization|Safe color palettes and simulation of color vision deficiencies.|
-|ComplexHeatmap|2.24.1|Bioconductor|Data Visualization|Highly customizable, comprehensive heatmap plotting with annotation.|
-|InteractiveComplexHeatmap|1.16.0|Bioconductor|Data Visualization|Render ComplexHeatmap plots as interactive widgets in Shiny.|
-|circlize|0.4.17|CRAN|Data Visualization|Circular visualization layout engine for multi-omics data mapping.|
-|DiagrammeR|1.0.11|CRAN|Data Visualization|Graph and network visualization using Graphviz and Mermaid syntax.|
-|DiagrammeRsvg|0.1|CRAN|Data Visualization|Convert DiagrammeR SVG outputs into raw SVG strings.|
-|grid|4.6.0|Base R|Data Visualization|Low-level graphics system for plotting primitives and viewports.|
-|BiocParallel|1.42.2|Bioconductor|Parallel Computing & Async|Parallel execution framework designed for Bioconductor computations.|
-|future|1.70.0|CRAN|Parallel Computing & Async|Unified parallel and distributed processing framework for R.|
-|callr|3.8.0|CRAN|Parallel Computing & Async|Run R code in background R processes: the COMPASS job that can be followed and cancelled.|
-|parallel|4.6.0|Base R|Parallel Computing & Async|Support for parallel computation via multicore or socket clusters.|
-|config|0.3.2|CRAN|Development & Core|Manage environment-specific configuration files in YAML format.|
-|httr2|1.2.2|CRAN|Development & Core|Modern HTTP client for sending requests and parsing API responses.|
-|methods|4.6.0|Base R|Development & Core|Formal methods and classes for object-oriented R programming.|
-|pkgload|1.5.0|CRAN|Development & Core|Simulate package installation and load packages during development.|
-|R6|2.6.1|CRAN|Development & Core|Fast, lightweight object-oriented class system for R.|
-|Rcpp|1.1.1|CRAN|Development & Core|Seamless R and C++ integration for high-performance computing.|
-|stats|4.6.0|Base R|Development & Core|Standard statistical calculations, distributions, and models.|
-|tools|4.6.0|Base R|Development & Core|Internal tools for package development, checks, and processing.|
-|whereami|0.2.0|CRAN|Development & Core|Determine the source file and path of active code execution.|
-|compositions|2.0.9|CRAN|Development & Core|Mathematical methods for compositional data analysis in R.|
-|uwot|0.2.4|CRAN|Development & Core|Fast implementation of Uniform Manifold Approximation and Projection (UMAP).|
-|testthat|3.3.2|CRAN|Development & Core|Unit testing framework to ensure package stability and correctness.|
-                            ")
+                            shiny::markdown(scigma_dependency_markdown())
                         )
                     )
                 ),
@@ -149,7 +166,7 @@ For questions, bug reports, or feature requests, please contact:
 **Dr. Geoffrey Pawlak**
 METRICS, Lille University Hospital
 1 Place de Verdun, 59000 Lille, France
-**E-mail:** [geoffrey.pawlak@gmail.com](mailto:geoffrey.pawlak@gmail.com)
+**E-mail:** [pawlak.geoffrey@gmail.com](mailto:pawlak.geoffrey@gmail.com)
 
 The source code is publicly available under the GPL-3 license. For bug reports or feature requests, please use our GitHub issue tracker.
 **GitHub Repository:** <a href='https://github.com/pawlakG/ScIGMA' target='_blank'>https://github.com/pawlakG/ScIGMA</a>

@@ -42,3 +42,43 @@ test_that("the About tab shows the installed version, the real repository and no
     expect_match(about, "https://github.com/pawlakG/ScIGMA", fixed = TRUE)
     expect_false(grepl("geoffrey-pawlak", about, fixed = TRUE))
 })
+
+test_that("the About tab gives the e-mail of the maintainer", {
+    about <- ui_text(mod_about_panel_ui("about"))
+    # The maintainer of DESCRIPTION: the person with the role "cre" of Authors@R
+    authors <- eval(parse(text = utils::packageDescription("ScIGMA")[["Authors@R"]]))
+    creator <- authors[vapply(authors, function(person) "cre" %in% person$role, logical(1))]
+    email <- creator[[1]]$email
+    expect_identical(email, "pawlak.geoffrey@gmail.com")
+    expect_match(about, email, fixed = TRUE)
+    expect_false(grepl("geoffrey.pawlak@", about, fixed = TRUE))
+})
+
+test_that("a version meets its minimum or not, and a missing package is said so", {
+    expect_identical(dependency_status("1.2.0", "1.2.0"), "OK")
+    expect_identical(dependency_status("1.10.0", "1.9.5"), "OK") # versions compare as versions, not as text
+    expect_identical(dependency_status("1.1.1", "1.1.2"), "Below minimum")
+    expect_identical(dependency_status("4.6.0", NA), "")
+    expect_identical(dependency_status(NA, "1.0"), "Not installed")
+})
+
+test_that("the dependency table of the About tab lists the imports of DESCRIPTION, installed at their minimum or above", {
+    table <- scigma_dependency_table()
+    description <- utils::packageDescription("ScIGMA")
+    imports <- trimws(sub("\\(.*$", "", trimws(strsplit(gsub("\\s+", " ", description$Imports), ",")[[1]])))
+    expect_setequal(table$Package, unique(c(imports, "Rcpp")))
+    expect_false(any(c("gridlayout", "promises", "BiocParallel", "future", "httr2", "uwot") %in% table$Package))
+    for (i in seq_len(nrow(table))) {
+        expect_identical(table$Installed[i], as.character(utils::packageVersion(table$Package[i])), info = table$Package[i])
+    }
+    # The check asked for: every installed dependency meets the minimum that DESCRIPTION declares
+    with_minimum <- nzchar(table$Minimum)
+    expect_true(any(with_minimum))
+    expect_identical(unique(table$Status[with_minimum]), "OK", info = paste(table$Package[table$Status != "OK" & with_minimum], collapse = ", "))
+    expect_identical(table$Source[table$Package == "stats"], "Base R")
+    expect_identical(table$Source[table$Package == "ComplexHeatmap"], "Bioconductor")
+
+    about <- ui_text(mod_about_panel_ui("about"))
+    expect_match(about, "Minimum required", fixed = TRUE)
+    expect_match(about, paste0("ComplexHeatmap ", table$Installed[table$Package == "ComplexHeatmap"]), fixed = TRUE)
+})

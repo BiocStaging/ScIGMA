@@ -37,8 +37,13 @@
       number, so that panels of more than 20 antibodies stay readable;
       \code{generate_protein_ridgeplot()} takes a \code{markers} argument.
     \item \code{DESCRIPTION} declares a minimum version for every dependency
-      outside base R: the versions of the Bioconductor 3.23 environment in
-      which the package is checked and tested.
+      outside base R: the lowest versions with which the test suite was run and
+      passed (Bioconductor 3.23; Seurat 5.5.0 and later, for example).
+    \item The About tab lists the real dependencies of the package, read from
+      its \code{DESCRIPTION}, with the version installed, the minimum version
+      required and whether the installed version meets it (the table was
+      written by hand, with versions that were no longer those installed), and
+      gives the e-mail address of the maintainer.
     \item The genotypes of the variants per protein cluster (multi-omics tab,
       \code{generate_multi_barplot_variant_genotype()}) are drawn with one
       panel per cluster on a shared frequency axis, so that the bars of two
