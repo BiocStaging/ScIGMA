@@ -36,6 +36,9 @@
       first 20 of the panel by default) and its height grows with their
       number, so that panels of more than 20 antibodies stay readable;
       \code{generate_protein_ridgeplot()} takes a \code{markers} argument.
+    \item \code{DESCRIPTION} declares a minimum version for every dependency
+      outside base R: the versions of the Bioconductor 3.23 environment in
+      which the package is checked and tested.
   }
 }
 
