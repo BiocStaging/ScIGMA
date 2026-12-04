@@ -7,7 +7,7 @@
 generate_protein_barplot(obj, title = "Protein Percentage Distribution")
 }
 \arguments{
-\item{obj}{A ScIGMA_data object.}
+\item{obj}{A \code{ScIGMA_object} with a \code{proteins} experiment.}
 
 \item{title}{The plot title.}
 }
@@ -15,7 +15,13 @@ generate_protein_barplot(obj, title = "Protein Percentage Distribution")
 An interactive Plotly object.
 }
 \description{
-API function to generate the protein distribution barplot outside the Shiny context.
+The share of each antibody in all the antibody reads of the cells, in percent:
+the read count of the antibody summed over the cells, divided by the read
+counts of all the antibodies summed over the cells. It uses the raw read counts
+(assay \code{counts}), whatever the normalization, and every cell of the object. The
+shares are rounded to 0.001 percent, so a rare antibody can show 0 while some
+cells have a normalized abundance above 0 (see
+\code{\link[=generate_protein_ridgeplot]{generate_protein_ridgeplot()}}).
 }
 \examples{
 obj <- example_scigma_object()

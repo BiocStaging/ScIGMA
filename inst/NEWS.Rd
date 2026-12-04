@@ -23,6 +23,15 @@
     \item The help says how each threshold is applied, in the application and
       in \code{?filter_annotate_variants}; \code{min_cell_pt} also filters the
       cells.
+    \item The help says that ScIGMA does not call variants (it reads the
+      genotype calls of the Tapestri pipeline), explains the number of chains
+      and the chain length of COMPASS and when to change them, says where a
+      copy-neutral loss of heterozygosity can be seen (the COMPASS tree, not
+      the CNV tab), and defines the ridge plot and the Protein Percentage
+      Distribution (share of each antibody in all the antibody reads).
+    \item The About tab, the README and the vignette credit the related tools
+      (mosaic, optima, scafari, scDNA, Tapestri Insights) with their
+      references.
   }
 }
 

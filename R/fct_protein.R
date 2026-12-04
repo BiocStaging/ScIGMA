@@ -678,9 +678,15 @@ generate_protein_heatmap <- function(
 #' Generate Protein Barplot
 #'
 #' @description
-#' API function to generate the protein distribution barplot outside the Shiny context.
+#' The share of each antibody in all the antibody reads of the cells, in percent:
+#' the read count of the antibody summed over the cells, divided by the read
+#' counts of all the antibodies summed over the cells. It uses the raw read counts
+#' (assay `counts`), whatever the normalization, and every cell of the object. The
+#' shares are rounded to 0.001 percent, so a rare antibody can show 0 while some
+#' cells have a normalized abundance above 0 (see
+#' [generate_protein_ridgeplot()]).
 #'
-#' @param obj A ScIGMA_data object.
+#' @param obj A `ScIGMA_object` with a `proteins` experiment.
 #' @param title The plot title.
 #' @return An interactive Plotly object.
 #' @examples

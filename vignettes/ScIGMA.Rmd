@@ -59,7 +59,9 @@ amplicons and the proteins), so that the tools of Bioconductor apply to them.
 The package does not replace COMPASS or Seurat: it runs them on this kind of data
 and adds the steps that tie the genotypes to the proteins. The reading of the
 file, the filters of the genotype calls and the CLR normalization of the proteins
-are adapted from the optima package [@Pei2023]. Its results can be
+are adapted from the optima package [@Pei2023]; scafari [@Wind2025] is another
+R/Shiny application for these data. ScIGMA does not call variants: it reads the
+genotype calls of the Tapestri pipeline that the `.h5` file holds. Its results can be
 exported as a Seurat object, a `MultiAssayExperiment` or flat tables from the
 application, together with an archive of every parameter and seed.
 
@@ -214,6 +216,16 @@ between 0.99 and 1.07 on 18 genes of the panel: TOM-1 has no copy number
 change there relative to its own genome, and it serves as the reference.
 Relative copy ratios do not show that TOM-1 is diploid, so a ploidy of 2 for the
 reference is an assumption, and the ploidies below are relative to TOM-1.
+
+The read depth cannot show a copy-neutral loss of heterozygosity (CN-LOH).
+COMPASS infers such events from the allele frequencies of the selected variants
+and writes them in the nodes of its tree (label `CNLOH`): with the settings of
+this vignette its tree places a CN-LOH of the *TP53* region on the clones that
+are homozygous for a *TP53* variant.
+
+```{r cnloh}
+grepl("CNLOH", S4Vectors::metadata(obj$mae)$compass$tree_dot, fixed = TRUE)
+```
 
 ```{r cnv}
 obj <- run_cnv_analysis(obj, diploid_reference = "clone_03", use_compass_clones = FALSE)

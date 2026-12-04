@@ -27,6 +27,14 @@ ScIGMA (Single-cell Integrated Genomic & Multi-omics Analyzer) is an advanced R-
 - **Automated Variant Annotation**: Integrated RESTful communication with the Ensembl Variant Effect Predictor (VEP) API to stratify biological consequences and map pathogenic status via ClinVar.
 - **Proteogenomic Dimensionality Reduction**: Utilizes UMAP algorithms for protein space mapping and cross-projects inferred phylogenetic clones directly onto immunophenotypic spatial coordinates.
 
+### Related tools
+ScIGMA builds on earlier tools for Tapestri single-cell DNA and protein data:
+[mosaic](https://github.com/MissionBio/mosaic) (Mission Bio, Python);
+optima (R; Pei *et al.*, Bioinformatics 2023, [doi:10.1093/bioinformatics/btad611](https://doi.org/10.1093/bioinformatics/btad611)), from which the reading of the file, the filters of the genotype calls and the CLR normalization are adapted (see `inst/COPYRIGHTS`);
+scafari (R/Shiny; Wind *et al.*, Bioinformatics 2025, [doi:10.1093/bioinformatics/btaf477](https://doi.org/10.1093/bioinformatics/btaf477));
+[scDNA](https://github.com/bowmanr/scDNA) (R);
+and Tapestri Insights (Mission Bio's graphical software).
+
 ---
 
 ## Installation
@@ -125,8 +133,8 @@ generate_multi_umap_dna_clones(obj)
 
 ### Protocol Overview
 
-1. **Upload**: Load raw `.h5` assay matrices containing DNA variants and corresponding protein expression data.
-2. **Pre-processing**: Define strict filtering parameters (e.g., minimum depth, VAF thresholds) to clean the mutational matrices.
+1. **Upload**: Load raw `.h5` assay matrices containing DNA variants and corresponding protein expression data. ScIGMA does not call variants: it reads the genotype calls of the Tapestri pipeline that the file holds.
+2. **Pre-processing**: Define strict filtering parameters (e.g., minimum depth, VAF thresholds) to clean the genotype matrices.
 3. **Inference**: Execute the COMPASS MCMC algorithms to impute missing genotypes and extract the clonal tree.
 4. **Annotation**: Trigger the API module to functionally annotate selected variants against Ensembl and ClinVar.
 5. **Integration**: Reduce protein dimensions, define phenotypic subpopulations, and compute the mathematical intersection between genomic clones and protein profiles.
@@ -187,7 +195,7 @@ If you prefer to manually explore the test dataset using the ScIGMA graphical us
 3. In the "Load and process" panel, select the downloaded `.h5` file and choose "DNA & protein" as the data type.
 4. Click **Load file**. Once loaded, use the Preprocess controls to set your desired DNA filtering thresholds (e.g., Min DP=10, Min GQ=30).
 5. Click **Filter Cells and DNA variants** to begin the interactive analysis.
-6. Navigate through the *DNA* and *Protein* tabs to explore mutations, run the COMPASS algorithm, normalize protein data, and discover multi-omics interactions.
+6. Navigate through the *DNA* and *Protein* tabs to explore variants, run the COMPASS algorithm, normalize protein data, and discover multi-omics interactions.
 
 ### 4. Random seeds
 
