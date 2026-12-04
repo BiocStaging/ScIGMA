@@ -30,11 +30,11 @@ test_that("the genotypes per protein cluster come from the API figure, with or w
             expect_false(grepl("contradicted", shown, fixed = TRUE))
             expect_match(shown, "Genotypes: COMPASS", fixed = TRUE)
 
-            # One cluster only
+            # One cluster only: one panel, titled with it
             session$setInputs(selected_clusters_multiomics = "1")
             one <- widget_text(output$plot_clust_variants)
-            expect_match(one, "<b>C1</b>", fixed = TRUE)
-            expect_false(grepl("<b>C0</b>", one, fixed = TRUE))
+            expect_match(one, "<b>Cluster 1</b>", fixed = TRUE)
+            expect_false(grepl("<b>Cluster 0</b>", one, fixed = TRUE))
 
             # The origin off: the genotypes alone, no caption
             session$setInputs(show_origin_cluster = FALSE, selected_clusters_multiomics = c("0", "1"))

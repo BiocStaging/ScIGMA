@@ -153,49 +153,60 @@ test_that("the UMAP of a genotype draws the origin as the shape and says where t
     expect_identical(unique(ggplot2::ggplot_build(native)$data[[1]]$shape), 19)
 })
 
+# The barplot by cluster has one panel per cluster: the traces of a panel use its x axis ("x" for the first
+# cluster, "x2" for the second, ...) and are named by their key; one legend entry per key.
+panel_of <- function(trace) if (is.null(trace$xaxis)) "x" else trace$xaxis
+bar_value <- function(traces, name, axis, variant) {
+    hit <- Filter(function(trace) identical(trace$name, name) && identical(panel_of(trace), axis), traces)
+    if (length(hit) == 0L) return(0)
+    stats::setNames(hit[[1]]$y, as.character(hit[[1]]$x))[[variant]]
+}
+legend_entries <- function(traces) {
+    shown <- vapply(traces, function(trace) isTRUE(trace$showlegend), logical(1))
+    vapply(traces[shown], function(trace) trace$name, character(1))
+}
+panel_titles <- function(built) vapply(built$x$layout$annotations, function(a) a$text, character(1))
+
 test_that("the barplot by cluster stacks the origins of each genotype and keeps the percentages", {
     obj <- origin_figure_object()
     p <- generate_multi_barplot_variant_genotype(obj, c(v1, v2))
     built <- plotly::plotly_build(p)
     traces <- built$x$data
-    names_drawn <- vapply(traces, function(trace) trace$name, character(1))
-    # Only the keys that occur, genotype by genotype, native then imputed
-    expect_identical(
-        names_drawn,
-        c("WT | native", "WT | imputed", "HET | native", "HET | imputed")
-    )
+    # One legend entry per key that occurs, genotype by genotype, native then imputed; each key toggles every panel
+    expect_identical(legend_entries(traces), c("WT | native", "WT | imputed", "HET | native", "HET | imputed"))
+    expect_true(all(vapply(traces, function(trace) identical(trace$legendgroup, trace$name), logical(1))))
     expect_identical(built$x$layout$barmode, "stack")
-    # The bars keep the order of the clusters and variants, whichever piece comes first
-    order <- built$x$layout$xaxis$categoryarray
-    expect_identical(order[1:2], c("<b>C0</b> | KIT - c.1A>G", "<b>C0</b> | NRAS - c.2C>T"))
-    expect_identical(order[3:4], c("<b>C1</b> | KIT - c.1A>G", "<b>C1</b> | NRAS - c.2C>T"))
-    expect_identical(built$x$layout$xaxis$categoryorder, "array")
+    # One panel per cluster, in their order, the cluster as the title; the variants in the same order in each
+    expect_identical(panel_titles(built), c("<b>Cluster 0</b>", "<b>Cluster 1</b>"))
+    expect_setequal(unique(vapply(traces, panel_of, character(1))), c("x", "x2"))
+    kit <- "KIT - c.1A>G"
+    nras <- "NRAS - c.2C>T"
+    for (axis in c("xaxis", "xaxis2")) {
+        expect_identical(built$x$layout[[axis]]$categoryarray, c(kit, nras))
+        expect_identical(built$x$layout[[axis]]$categoryorder, "array")
+    }
     expect_match(built$x$layout$title$text, "Genotypes: COMPASS (native 56%, imputed 44% of 16 calls; 2 variants)", fixed = TRUE)
     expect_match(built$x$layout$legend$title$text, "Genotype | origin", fixed = TRUE)
 
     # Fills: the palette of the keys
     palette <- genotype_origin_palette()
+    names_drawn <- vapply(traces, function(trace) trace$name, character(1))
     colours <- vapply(traces, function(trace) trace$marker$color, character(1))
     expect_identical(unname(colours), unname(palette[names_drawn]))
 
     # Values: v1 in cluster 0 is WT 50 % native and 25 % imputed, HET 25 % native
-    by_trace <- function(name) {
-        trace <- traces[[match(name, names_drawn)]]
-        stats::setNames(trace$y, trace$x)
-    }
-    label <- function(cluster, variant) paste0("<b>C", cluster, "</b> | ", variant)
-    kit <- "KIT - c.1A>G"
-    expect_equal(by_trace("WT | native")[[label(0, kit)]], 50)
-    expect_equal(by_trace("WT | imputed")[[label(0, kit)]], 25)
-    expect_equal(by_trace("HET | native")[[label(0, kit)]], 25)
-    expect_equal(by_trace("HET | imputed")[[label(1, kit)]], 75) # c5, c6 and c8
-    expect_equal(by_trace("HET | native")[[label(1, kit)]], 25) # c7
+    expect_equal(bar_value(traces, "WT | native", "x", kit), 50)
+    expect_equal(bar_value(traces, "WT | imputed", "x", kit), 25)
+    expect_equal(bar_value(traces, "HET | native", "x", kit), 25)
+    expect_equal(bar_value(traces, "HET | imputed", "x2", kit), 75) # c5, c6 and c8
+    expect_equal(bar_value(traces, "HET | native", "x2", kit), 25) # c7
     # Every bar adds up to 100 %
     totals <- tapply(
         unlist(lapply(traces, function(trace) trace$y)),
-        unlist(lapply(traces, function(trace) as.character(trace$x))),
+        unlist(lapply(traces, function(trace) paste(panel_of(trace), as.character(trace$x)))),
         sum
     )
+    expect_length(totals, 4L)
     expect_equal(as.numeric(totals), rep(100, length(totals)))
 })
 
@@ -203,20 +214,18 @@ test_that("the barplot by cluster without the origin is the plot of the genotype
     obj <- origin_figure_object()
     plain <- plotly::plotly_build(generate_multi_barplot_variant_genotype(obj, c(v1, v2), show_origin = FALSE))
     traces <- plain$x$data
-    expect_identical(vapply(traces, function(trace) trace$name, character(1)), c("WT", "HET"))
+    expect_identical(legend_entries(traces), c("WT", "HET"))
     expect_null(plain$x$layout$title$text)
     expect_match(plain$x$layout$legend$title$text, "Genotype", fixed = TRUE)
     expect_false(grepl("origin", plain$x$layout$legend$title$text))
     # The same percentages as the pieces added up: v1 cluster 0 is 75 % WT and 25 % HET
-    kit0 <- "<b>C0</b> | KIT - c.1A>G"
-    wt <- traces[[1]]
-    expect_equal(stats::setNames(wt$y, wt$x)[[kit0]], 75)
-    het <- traces[[2]]
-    expect_equal(stats::setNames(het$y, het$x)[[kit0]], 25)
+    kit <- "KIT - c.1A>G"
+    expect_equal(bar_value(traces, "WT", "x", kit), 75)
+    expect_equal(bar_value(traces, "HET", "x", kit), 25)
 
     # Native calls: genotypes alone, the missing ones are shown
     native <- plotly::plotly_build(generate_multi_barplot_variant_genotype(obj, v1, use_compass = FALSE))
-    expect_setequal(vapply(native$x$data, function(trace) trace$name, character(1)), c("WT", "HET", "Missing/ADO"))
+    expect_setequal(legend_entries(native$x$data), c("WT", "HET", "Missing/ADO"))
     expect_match(native$x$layout$title$text, "native calls (no imputation)", fixed = TRUE)
 })
 
@@ -224,7 +233,8 @@ test_that("the barplot can be restricted to some clusters or cells", {
     obj <- origin_figure_object()
     one <- plotly::plotly_build(generate_multi_barplot_variant_genotype(obj, v1, cluster_subset = "1"))
     x <- unique(unlist(lapply(one$x$data, function(trace) as.character(trace$x))))
-    expect_identical(x, "<b>C1</b> | KIT - c.1A>G")
+    expect_identical(x, "KIT - c.1A>G")
+    expect_identical(panel_titles(one), "<b>Cluster 1</b>")
     cells <- plotly::plotly_build(generate_multi_barplot_variant_genotype(obj, v1, cells = c("c1", "c2")))
     expect_match(cells$x$layout$title$text, "of 2 calls", fixed = TRUE)
     expect_error(generate_multi_barplot_variant_genotype(obj, v1, cells = "nobody"), "None of the cells")

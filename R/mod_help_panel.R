@@ -397,7 +397,7 @@ mod_help_panel_ui <- function(id) {
                             icon = shiny::icon("chart-pie"),
                             shiny::markdown("
                 * **DNA Clones Accordion:** Generates stacked barplots showing the exact compositional distribution of phylogenetic clones across each unsupervised proteomic cluster.
-                * **DNA Variants Accordion:** Renders stacked barplots displaying the frequency distribution of individual genotypes (`WT`, `HET`, `HOM`, `Missing/ADO`) across cell-surface marker clusters.
+                * **DNA Variants Accordion:** Renders stacked barplots displaying the frequency distribution of individual genotypes (`WT`, `HET`, `HOM`, `Missing/ADO`) across cell-surface marker clusters, one panel per cluster on a shared frequency axis.
                 "),
                             tags$figure(
                                 style = "display: inline-block; text-align: center;",

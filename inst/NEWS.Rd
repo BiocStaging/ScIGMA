@@ -39,6 +39,10 @@
     \item \code{DESCRIPTION} declares a minimum version for every dependency
       outside base R: the versions of the Bioconductor 3.23 environment in
       which the package is checked and tested.
+    \item The genotypes of the variants per protein cluster (multi-omics tab,
+      \code{generate_multi_barplot_variant_genotype()}) are drawn with one
+      panel per cluster on a shared frequency axis, so that the bars of two
+      clusters are no longer side by side.
   }
 }
 

@@ -33,10 +33,11 @@ genotypes alone.}
 A plotly figure.
 }
 \description{
-Stacked bars of the genotypes of the variants in each cluster. With
-\code{show_origin} each genotype is split by where it comes from (a lighter colour
-for a genotype that COMPASS imputed); the sum of the pieces of a genotype is
-its percentage without the split. The title gives the share of each origin.
+Stacked bars of the genotypes of the variants in each cluster, one panel per
+cluster on a shared y axis. With \code{show_origin} each genotype is split by where
+it comes from (a lighter colour for a genotype that COMPASS imputed); the sum
+of the pieces of a genotype is its percentage without the split. The title
+gives the share of each origin.
 }
 \examples{
 obj <- example_scigma_object()
