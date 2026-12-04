@@ -24,6 +24,8 @@
     \item The help of \code{run_cnv_analysis()} states that the native clones
       are used by default, also after COMPASS, and the vignette gives the
       evidence for the diploid reference of the example (TOM-1).
+    \item The help pages are written in roxygen markdown: code is shown as code
+      and the references to other functions are links.
     \item The classes \code{ScIGMA_object}, \code{ExpressionProfile} and
       \code{NSP} are documented. The placeholder \code{inst/CITATION} was
       removed: the citation is built from \code{DESCRIPTION} until the paper

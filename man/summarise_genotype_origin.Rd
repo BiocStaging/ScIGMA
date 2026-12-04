@@ -11,27 +11,27 @@ summarise_genotype_origin(
 )
 }
 \arguments{
-\item{obj}{A `ScIGMA_object` (R6) or a `MultiAssayExperiment`, after COMPASS.}
+\item{obj}{A \code{ScIGMA_object} (R6) or a \code{MultiAssayExperiment}, after COMPASS.}
 
-\item{by}{Level of the summary: `"overall"` (one row), `"variant"`, `"cell"`,
-`"clone"` (calls pooled over the cells of each clone; the cells without a
-clone are left out) or `"clone_variant"`.}
+\item{by}{Level of the summary: \code{"overall"} (one row), \code{"variant"}, \code{"cell"},
+\code{"clone"} (calls pooled over the cells of each clone; the cells without a
+clone are left out) or \code{"clone_variant"}.}
 
-\item{clones}{Named factor or vector of clones, by barcode; for `"clone"` and
-`"clone_variant"`. `NULL` uses `obj$dna.clones`.}
+\item{clones}{Named factor or vector of clones, by barcode; for \code{"clone"} and
+\code{"clone_variant"}. \code{NULL} uses \code{obj$dna.clones}.}
 }
 \value{
-A data frame with the counts `N_Calls`, `N_Native`, `N_Imputed` and
-  the percentages `Pct_Native`, `Pct_Imputed`, preceded by the columns that
-  identify the level
-  (`Barcode`, `Variant_ID`, `Clone`, `N_Cells`). For `"clone"` it also gives
-  `Pct_Cells_Fully_Native`, the percentage of the cells of the clone whose
-  inferred genotypes are all native.
+A data frame with the counts \code{N_Calls}, \code{N_Native}, \code{N_Imputed} and
+the percentages \code{Pct_Native}, \code{Pct_Imputed}, preceded by the columns that
+identify the level
+(\code{Barcode}, \code{Variant_ID}, \code{Clone}, \code{N_Cells}). For \code{"clone"} it also gives
+\code{Pct_Cells_Fully_Native}, the percentage of the cells of the clone whose
+inferred genotypes are all native.
 }
 \description{
 After COMPASS every genotype is the one of the cell's node in the tree. Each
-(variant, cell) call is classed as `native` (a usable native call that COMPASS
-confirms) or `imputed` (any other genotype that COMPASS gives: no usable
+(variant, cell) call is classed as \code{native} (a usable native call that COMPASS
+confirms) or \code{imputed} (any other genotype that COMPASS gives: no usable
 native call, because it is missing, removed by the quality filters or flagged
 by the Tapestri filter mask, or a usable native call that the tree changes).
 Native calls and COMPASS use the same reads, so a native call that the tree

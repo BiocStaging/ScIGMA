@@ -19,7 +19,7 @@ filter_annotate_variants(
 )
 }
 \arguments{
-\item{obj}{A `ScIGMA_object`, see [read_tapestri_h5()]. It is modified in
+\item{obj}{A \code{ScIGMA_object}, see \code{\link[=read_tapestri_h5]{read_tapestri_h5()}}. It is modified in
 place (R6 reference semantics) and returned invisibly.}
 
 \item{min_dp}{Integer. Minimum read depth of a genotype call.}
@@ -41,22 +41,22 @@ a genotype call.}
 is mutated.}
 
 \item{variants}{Character vector of variant identifiers (row names of the
-`dna_variants` experiment, such as `"chr17:7577581:A/G"`) or `NULL` (all
+\code{dna_variants} experiment, such as \code{"chr17:7577581:A/G"}) or \code{NULL} (all
 variants). Only these variants are read, filtered and annotated; the coverage
 of each cell is measured on them.}
 
-\item{keep_selected}{Logical. With `variants`, keep them whatever their
-prevalence (`min_cell_pt`, `min_mut_cell_pt`); the quality filters of the
+\item{keep_selected}{Logical. With \code{variants}, keep them whatever their
+prevalence (\code{min_cell_pt}, \code{min_mut_cell_pt}); the quality filters of the
 genotypes still apply.}
 
-\item{annotation}{`NULL` (default) to query the VEP service, or a data frame
+\item{annotation}{\code{NULL} (default) to query the VEP service, or a data frame
 with the annotation of the variants in the format that the query returns, one
-row per variant with its identifier in the column `original_variant`. The
+row per variant with its identifier in the column \code{original_variant}. The
 service is then not contacted: this is how the example of the package works
 offline.}
 }
 \value{
-The `ScIGMA_object`, invisibly.
+The \code{ScIGMA_object}, invisibly.
 }
 \description{
 Keeps the genotype calls of good quality, the variants that are covered and
@@ -64,7 +64,7 @@ mutated in enough cells, and annotates the variants that stay (gene, protein
 and coding change, effect, ClinVar significance) with the Ensembl Variant
 Effect Predictor (VEP) REST service. The annotation is auxiliary: when the
 service cannot be reached the analysis goes on with the variants unannotated
-(named "Unmapped:<variant>"). The strings of the result are cleaned of the
+(named \code{"Unmapped:<variant>"}). The strings of the result are cleaned of the
 carriage returns and the blanks that the files may carry.
 }
 \examples{

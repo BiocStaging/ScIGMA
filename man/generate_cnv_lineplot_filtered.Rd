@@ -29,8 +29,8 @@ clones come from genotypes that it inferred).}
 A plot object (Plotly or standard depending on plot_cnv_genome).
 }
 \description{
-API function to generate the Ploidy profile lineplot in the same 
-way as in the Shiny module `mod_analysis_CNV`. When the CNV analysis left out
+API function to generate the Ploidy profile lineplot in the same
+way as in the Shiny module \code{mod_analysis_CNV}. When the CNV analysis left out
 the cells whose clone rests on too few native genotype calls (the minimum
 share of the CNV tab), the title says how many.
 }

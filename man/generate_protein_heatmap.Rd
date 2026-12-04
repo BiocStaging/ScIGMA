@@ -19,64 +19,64 @@ generate_protein_heatmap(
 )
 }
 \arguments{
-\item{obj}{A `ScIGMA_object` (R6) with a `proteins` experiment and
-`dna.clones`. The "normalized" assay is used when it exists, "counts"
+\item{obj}{A \code{ScIGMA_object} (R6) with a \code{proteins} experiment and
+\code{dna.clones}. The "normalized" assay is used when it exists, "counts"
 otherwise.}
 
-\item{mode}{Character. `"cells"` or `"clones"`.}
+\item{mode}{Character. \code{"cells"} or \code{"clones"}.}
 
 \item{cluster_proteins}{Logical. Cluster the proteins (rows).}
 
-\item{cluster_within_clones}{Logical. Mode `"cells"`: cluster the cells inside
+\item{cluster_within_clones}{Logical. Mode \code{"cells"}: cluster the cells inside
 each clone.}
 
-\item{cluster_clones}{Logical. Mode `"clones"`: cluster the clones.}
+\item{cluster_clones}{Logical. Mode \code{"clones"}: cluster the clones.}
 
 \item{include_unassigned}{Logical. Show the cells that no clone claims
 ("unassigned"), as the last group.}
 
 \item{exclude}{Character vector. Clones that are not shown ("small" by
-default); `NULL` shows them all.}
+default); \code{NULL} shows them all.}
 
 \item{max_cells_per_clone}{Number of cells above which a clone is subsampled
-(mode `"cells"`); `Inf` disables it.}
+(mode \code{"cells"}); \code{Inf} disables it.}
 
-\item{clip}{Numeric. The z-scores are bounded to `[-clip, clip]`.}
+\item{clip}{Numeric. The z-scores are bounded to \verb{[-clip, clip]}.}
 
-\item{seed}{Integer or `NULL`. Seed of the subsampling; `NULL` uses
-`getOption("ScIGMA.seed")` and otherwise the default seed, 42. It is
-recorded in `obj$seed_log` when a subsampling happens. The random state of
+\item{seed}{Integer or \code{NULL}. Seed of the subsampling; \code{NULL} uses
+\code{getOption("ScIGMA.seed")} and otherwise the default seed, 42. It is
+recorded in \code{obj$seed_log} when a subsampling happens. The random state of
 the session is left untouched.}
 
 \item{show_origin}{Logical. After COMPASS the clones come from the genotypes
 that it inferred: add a strip of the share of native genotype calls of each
-cell (mode `"cells"`) or of each clone (mode `"clones"`). `FALSE` draws the
-clones alone. The clones are named by their name and, in mode `"cells"`,
+cell (mode \code{"cells"}) or of each clone (mode \code{"clones"}). \code{FALSE} draws the
+clones alone. The clones are named by their name and, in mode \code{"cells"},
 their number of cells, never by a share of native calls.}
 }
 \value{
-A `ComplexHeatmap::Heatmap`; draw it with `ComplexHeatmap::draw()`.
+A \code{ComplexHeatmap::Heatmap}; draw it with \code{ComplexHeatmap::draw()}.
 }
 \description{
 Alternative to the ridge plot: the abundance of every protein, as a z-score
 over all the cells, split by the DNA clones (variant clusters) that
-`obj$dna.clones` assigns the cells to. The cells are linked to the clones by
+\code{obj$dna.clones} assigns the cells to. The cells are linked to the clones by
 barcode; a cell without clone is not shown.
 
 Two modes:
 \itemize{
-  \item `"cells"`: one column per cell, grouped by clone (the largest clone
-    first). The cells are clustered inside each clone and the proteins over
-    the cells shown. A clone with more than `max_cells_per_clone` cells is
-    subsampled at random (`seed`) and the title of its group says so.
-  \item `"clones"`: pseudo-bulk, one column per clone with the mean z-score of
-    its cells, a bar with its number of cells, and the clones and the
-    proteins clustered (the clones only when there are at least 3 of them).
-    The colour scale is symmetric and spans the observed means. Missing
-    values are ignored in the mean of a clone.
+\item \code{"cells"}: one column per cell, grouped by clone (the largest clone
+first). The cells are clustered inside each clone and the proteins over
+the cells shown. A clone with more than \code{max_cells_per_clone} cells is
+subsampled at random (\code{seed}) and the title of its group says so.
+\item \code{"clones"}: pseudo-bulk, one column per clone with the mean z-score of
+its cells, a bar with its number of cells, and the clones and the
+proteins clustered (the clones only when there are at least 3 of them).
+The colour scale is symmetric and spans the observed means. Missing
+values are ignored in the mean of a clone.
 }
 The clustering is hierarchical, Euclidean distance and Ward's method
-(`ward.D2`).
+(\code{ward.D2}).
 }
 \examples{
 obj <- example_scigma_object()

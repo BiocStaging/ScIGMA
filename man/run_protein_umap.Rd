@@ -14,29 +14,29 @@ run_protein_umap(
 )
 }
 \arguments{
-\item{obj}{A `ScIGMA_object` after [run_protein_pca()]. It is modified in place
+\item{obj}{A \code{ScIGMA_object} after \code{\link[=run_protein_pca]{run_protein_pca()}}. It is modified in place
 and returned invisibly.}
 
-\item{features}{Character vector of the markers to build the UMAP on, or `NULL`
-to use the first `dims` principal components.}
+\item{features}{Character vector of the markers to build the UMAP on, or \code{NULL}
+to use the first \code{dims} principal components.}
 
-\item{dims}{Number of principal components used when `features` is `NULL`
+\item{dims}{Number of principal components used when \code{features} is \code{NULL}
 (all but two of the markers by default).}
 
 \item{n_neighbors}{Integer. Size of the neighbourhood.}
 
 \item{min_dist}{Numeric. Minimum distance between points in the embedding.}
 
-\item{seed}{Integer seed, or `NULL` for the seed of the package (option
-`ScIGMA.seed`, 42 by default).}
+\item{seed}{Integer seed, or \code{NULL} for the seed of the package (option
+\code{ScIGMA.seed}, 42 by default).}
 }
 \value{
-The `ScIGMA_object`, invisibly. The embedding is the `umap` reduction of
-  `obj$seurat_object`, see `Seurat::Embeddings()`.
+The \code{ScIGMA_object}, invisibly. The embedding is the \code{umap} reduction of
+\code{obj$seurat_object}, see \code{Seurat::Embeddings()}.
 }
 \description{
 Computes the UMAP of the cells from the normalized protein abundances (the
-principal components, or a chosen set of markers) with `Seurat::RunUMAP()`.
+principal components, or a chosen set of markers) with \code{Seurat::RunUMAP()}.
 }
 \examples{
 example_file <- system.file("extdata", "ScIGMA_example.h5", package = "ScIGMA")

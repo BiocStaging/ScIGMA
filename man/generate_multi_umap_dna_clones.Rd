@@ -13,21 +13,21 @@ generate_multi_umap_dna_clones(
 )
 }
 \arguments{
-\item{obj}{A `ScIGMA_object` with a UMAP and DNA clones.}
+\item{obj}{A \code{ScIGMA_object} with a UMAP and DNA clones.}
 
 \item{use_compass}{Logical. Show the COMPASS clones (the clones built from the
 native calls when COMPASS has not been run).}
 
 \item{show_origin}{Logical. Give the native share of each clone and the source
-of the clones. `FALSE` draws the clones alone.}
+of the clones. \code{FALSE} draws the clones alone.}
 
 \item{min_native_pct}{Numeric, 0 to 100. Smallest share of native genotype
 calls (boundary included) that a cell needs to keep its COMPASS clone; 0
 keeps every cell. It does not apply to the clones built from the native
-calls (`use_compass = FALSE`), which are native by construction.}
+calls (\code{use_compass = FALSE}), which are native by construction.}
 
-\item{below_threshold}{`"grey"` draws the cells below `min_native_pct` in
-grey, with their number in the legend; `"remove"` leaves them out. The sizes
+\item{below_threshold}{\code{"grey"} draws the cells below \code{min_native_pct} in
+grey, with their number in the legend; \code{"remove"} leaves them out. The sizes
 and the native shares of the clones are those of the cells that stay.}
 }
 \value{
@@ -35,7 +35,7 @@ A ggplot.
 }
 \description{
 After COMPASS the clones come from the genotypes that it inferred. With
-`show_origin` each clone is labelled with its size and the share of the
+\code{show_origin} each clone is labelled with its size and the share of the
 genotype calls of its cells that are native, and the caption says where the
 clones come from.
 }

@@ -7,17 +7,17 @@
 normalize_protein_nsp(obj, seed = NULL)
 }
 \arguments{
-\item{obj}{A `ScIGMA_object` (R6).}
+\item{obj}{A \code{ScIGMA_object} (R6).}
 
-\item{seed}{Integer or `NULL`. Seed of the NSP model (jitter, subsampling and
-mixture-model initialisation). `NULL` uses `getOption("ScIGMA.seed")` and
-otherwise the default seed, 42. The seed is recorded in `obj$seed_log`.}
+\item{seed}{Integer or \code{NULL}. Seed of the NSP model (jitter, subsampling and
+mixture-model initialisation). \code{NULL} uses \code{getOption("ScIGMA.seed")} and
+otherwise the default seed, 42. The seed is recorded in \code{obj$seed_log}.}
 }
 \value{
-The `ScIGMA_object`, with the normalized counts in the assay
-  `normalized` of the `proteins` experiment and the method,
-  `"NSP normalized"`, in
-  `S4Vectors::metadata(obj$mae)$protein_normalize_method`.
+The \code{ScIGMA_object}, with the normalized counts in the assay
+\code{normalized} of the \code{proteins} experiment and the method,
+\code{"NSP normalized"}, in
+\code{S4Vectors::metadata(obj$mae)$protein_normalize_method}.
 }
 \description{
 Normalizes protein expression data using the NSP method.

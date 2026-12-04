@@ -17,16 +17,16 @@ run_compass_inference(
 
 \item{chains}{Integer. Number of Markov Chains to run. The default, 1 chain of 1,800
 steps, is the choice of the tuning of the validation
-(`reproducibility/validation/genotypes`).}
+(\code{reproducibility/validation/genotypes}).}
 
 \item{chain_length}{Integer. Iterations per chain.}
 
 \item{patient_sex}{Character. Patient biological sex ("male" or "female").}
 
-\item{seed}{Integer or `NULL`. Seed of the MCMC chains. A run is reproducible
-for a given seed (chain `i` uses its own generator seeded with `(seed, i)`).
-`NULL` uses `getOption("ScIGMA.seed")` and otherwise the default seed, 42.
-The seed is recorded in `metadata(obj$mae)$compass$seed`.}
+\item{seed}{Integer or \code{NULL}. Seed of the MCMC chains. A run is reproducible
+for a given seed (chain \code{i} uses its own generator seeded with \verb{(seed, i)}).
+\code{NULL} uses \code{getOption("ScIGMA.seed")} and otherwise the default seed, 42.
+The seed is recorded in \code{metadata(obj$mae)$compass$seed}.}
 }
 \value{
 The mutated ScIGMA_object with inferred phylogeny and clonal assignments.

@@ -12,18 +12,18 @@ generate_multi_barplot_clones_per_cluster(
 )
 }
 \arguments{
-\item{obj}{A `ScIGMA_object` with protein clusters and DNA clones.}
+\item{obj}{A \code{ScIGMA_object} with protein clusters and DNA clones.}
 
 \item{use_compass}{Logical. Show the COMPASS clones (the clones built from the
 native calls when COMPASS has not been run).}
 
 \item{show_origin}{Logical. Give the native share of each clone and the source
-of the clones in the caption. `FALSE` draws the clones alone.}
+of the clones in the caption. \code{FALSE} draws the clones alone.}
 
 \item{min_native_pct}{Numeric, 0 to 100. Cells whose share of native genotype
 calls is below it are left out of the bars (and said in the caption); 0
 keeps every cell. It does not apply to the native clones
-(`use_compass = FALSE`).}
+(\code{use_compass = FALSE}).}
 }
 \value{
 A ggplot.

@@ -7,19 +7,19 @@
 set_protein_gates(obj, gates)
 }
 \arguments{
-\item{obj}{A `ScIGMA_object` with a `proteins` experiment. It is modified in
+\item{obj}{A \code{ScIGMA_object} with a \code{proteins} experiment. It is modified in
 place and returned invisibly.}
 
 \item{gates}{Named list of character vectors of cell barcodes, one element per
 gate. A cell that is in several gates is shown in the last one.}
 }
 \value{
-The `ScIGMA_object`, invisibly.
+The \code{ScIGMA_object}, invisibly.
 }
 \description{
 Stores gates, named sets of cells (for example populations drawn on the
 biaxial plots of two markers), for the figures that colour the cells by gate,
-such as [generate_protein_umap_gating()].
+such as \code{\link[=generate_protein_umap_gating]{generate_protein_umap_gating()}}.
 }
 \examples{
 example_file <- system.file("extdata", "ScIGMA_example.h5", package = "ScIGMA")

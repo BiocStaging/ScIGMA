@@ -16,15 +16,15 @@ run_cnv_analysis(
 )
 }
 \arguments{
-\item{obj}{A `ScIGMA_object` with clones, see [select_variants()]. It is
+\item{obj}{A \code{ScIGMA_object} with clones, see \code{\link[=select_variants]{select_variants()}}. It is
 modified in place and returned invisibly.}
 
 \item{diploid_reference}{Name of the clone used as the diploid reference (see
-`levels(obj$dna.clones)`). The method assumes that this clone is diploid on
+\code{levels(obj$dna.clones)}). The method assumes that this clone is diploid on
 most amplicons; the ploidies of the other clones are relative to it.}
 
 \item{amp_completeness}{Numeric. A cell is kept when this percentage of the
-amplicons have more than `amp_read_depth` reads in it.}
+amplicons have more than \code{amp_read_depth} reads in it.}
 
 \item{amp_read_depth}{Numeric. Reads that an amplicon must exceed in a cell to
 count as complete.}
@@ -32,32 +32,32 @@ count as complete.}
 \item{mean_cell_read_depth}{Numeric. An amplicon stays when its mean read count
 over the kept cells is at least this value.}
 
-\item{use_compass_clones}{Logical. Use the COMPASS clones (`TRUE`) or the clones
-of the native calls (`FALSE`, the default).}
+\item{use_compass_clones}{Logical. Use the COMPASS clones (\code{TRUE}) or the clones
+of the native calls (\code{FALSE}, the default).}
 
 \item{min_native_pct}{Numeric. With the COMPASS clones, cells whose share of
 native genotype calls is below this percentage are left out (0 keeps all).}
 
-\item{exclude_clone}{Name of a clone left out of the profile (`"small"`, the
+\item{exclude_clone}{Name of a clone left out of the profile (\code{"small"}, the
 group of the rare clones, by default).}
 }
 \value{
-The `ScIGMA_object`, invisibly.
+The \code{ScIGMA_object}, invisibly.
 }
 \description{
 Keeps the amplicons and the cells with enough reads, then gives for each clone
 the ploidy of every amplicon relative to a reference clone that is diploid
 (median of the ratios to that clone, times two). By default, as in the
 application, the clones are those of the native genotype calls
-([select_variants()]), also after [run_compass_inference()]; with
-`use_compass_clones = TRUE`, after [run_compass_inference()], they are the
+(\code{\link[=select_variants]{select_variants()}}), also after \code{\link[=run_compass_inference]{run_compass_inference()}}; with
+\code{use_compass_clones = TRUE}, after \code{\link[=run_compass_inference]{run_compass_inference()}}, they are the
 COMPASS clones.
 }
 \details{
-The result is stored in `obj$cnv_dp_filtered` (the filtered read counts, a list
-of the matrix, the cells and the amplicons kept), `obj$cnv.active.clones` (the
-clones of the cells that were kept) and `obj$ploidy.mtx` (amplicons x clones),
-which [generate_cnv_heatmap_filtered()] and [generate_cnv_lineplot_filtered()]
+The result is stored in \code{obj$cnv_dp_filtered} (the filtered read counts, a list
+of the matrix, the cells and the amplicons kept), \code{obj$cnv.active.clones} (the
+clones of the cells that were kept) and \code{obj$ploidy.mtx} (amplicons x clones),
+which \code{\link[=generate_cnv_heatmap_filtered]{generate_cnv_heatmap_filtered()}} and \code{\link[=generate_cnv_lineplot_filtered]{generate_cnv_lineplot_filtered()}}
 draw.
 }
 \examples{

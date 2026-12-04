@@ -7,15 +7,15 @@
 normalize_protein_asinh(obj, cofactor = 5)
 }
 \arguments{
-\item{obj}{A `ScIGMA_object` (R6).}
+\item{obj}{A \code{ScIGMA_object} (R6).}
 
 \item{cofactor}{Numeric. The cofactor for asinh transformation.}
 }
 \value{
-The `ScIGMA_object`, with the normalized counts in the assay
-  `normalized` of the `proteins` experiment and the method,
-  `"asinh normalized"`, in
-  `S4Vectors::metadata(obj$mae)$protein_normalize_method`.
+The \code{ScIGMA_object}, with the normalized counts in the assay
+\code{normalized} of the \code{proteins} experiment and the method,
+\code{"asinh normalized"}, in
+\code{S4Vectors::metadata(obj$mae)$protein_normalize_method}.
 }
 \description{
 Normalizes protein expression data using asinh transformation.

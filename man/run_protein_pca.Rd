@@ -12,18 +12,18 @@ run_protein_pca(
 )
 }
 \arguments{
-\item{obj}{A `ScIGMA_object` with a `proteins` experiment, see
-[read_tapestri_h5()]. It is modified in place and returned invisibly.}
+\item{obj}{A \code{ScIGMA_object} with a \code{proteins} experiment, see
+\code{\link[=read_tapestri_h5]{read_tapestri_h5()}}. It is modified in place and returned invisibly.}
 
-\item{norm_method}{One of `"DSB"` (default), `"NSP"`, `"CLR"` and `"asinh"`.}
+\item{norm_method}{One of \code{"DSB"} (default), \code{"NSP"}, \code{"CLR"} and \code{"asinh"}.}
 
 \item{asinh_cofactor}{Cofactor of the arcsinh normalization (5 by default).}
 
-\item{seed}{Integer seed of the random steps, or `NULL` for the seed of the
-package (option `ScIGMA.seed`, 42 by default).}
+\item{seed}{Integer seed of the random steps, or \code{NULL} for the seed of the
+package (option \code{ScIGMA.seed}, 42 by default).}
 }
 \value{
-The `ScIGMA_object`, invisibly.
+The \code{ScIGMA_object}, invisibly.
 }
 \description{
 Normalizes the protein read counts, builds a Seurat object from them and runs
@@ -32,12 +32,12 @@ clustering and the UMAP rest. The marker names are first made safe for R (for
 example "Mouse IgG1k" becomes "Mouse-IgG1k"). The normalization is DSB, NSP,
 CLR or the arcsinh transformation; DSB uses the empty droplets of the file as
 background and falls back on CLR when the file has none (the method that was
-applied is in `S4Vectors::metadata(obj$mae)$protein_normalize_method`).
+applied is in \code{S4Vectors::metadata(obj$mae)$protein_normalize_method}).
 }
 \details{
-The Seurat object is stored in `obj$seurat_object` and the normalized counts in
-the assay `normalized` of the `proteins` experiment. The seed of the random
-steps is recorded in `obj$seed_log` (see the option `ScIGMA.seed`). With only a
+The Seurat object is stored in \code{obj$seurat_object} and the normalized counts in
+the assay \code{normalized} of the \code{proteins} experiment. The seed of the random
+steps is recorded in \code{obj$seed_log} (see the option \code{ScIGMA.seed}). With only a
 handful of markers the loess fit of the variable-feature step of Seurat warns
 that it has few points; those warnings, and the one about the counts being given
 as a dense matrix, are not passed on. Any other warning is.

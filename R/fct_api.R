@@ -273,7 +273,7 @@ unannotated_variant_rowdata <- function(rowdata) {
 #' and coding change, effect, ClinVar significance) with the Ensembl Variant
 #' Effect Predictor (VEP) REST service. The annotation is auxiliary: when the
 #' service cannot be reached the analysis goes on with the variants unannotated
-#' (named "Unmapped:<variant>"). The strings of the result are cleaned of the
+#' (named `"Unmapped:<variant>"`). The strings of the result are cleaned of the
 #' carriage returns and the blanks that the files may carry.
 #'
 #' @param obj A `ScIGMA_object`, see [read_tapestri_h5()]. It is modified in

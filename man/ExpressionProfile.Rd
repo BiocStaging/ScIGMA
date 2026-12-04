@@ -79,7 +79,7 @@ scale (values divided by their maximum).}
     \if{html}{\out{</div>}}
   }
   \subsection{Returns}{
-    A new `ExpressionProfile` object.
+    A new \code{ExpressionProfile} object.
   }
 }
 
@@ -88,7 +88,7 @@ scale (values divided by their maximum).}
 \if{latex}{\out{\hypertarget{method-ExpressionProfile-fit}{}}}
 \subsection{\code{ExpressionProfile$fit()}}{
   Estimate the density of the values and list its peaks and
-  valleys.
+valleys.
   \subsection{Usage}{
     \if{html}{\out{<div class="r">}}
     \preformatted{ExpressionProfile$fit(expression)}
@@ -103,8 +103,8 @@ for the normalisation by the maximum to make sense).}
     \if{html}{\out{</div>}}
   }
   \subsection{Returns}{
-    The object, invisibly. The results are in `peaks_`, `valleys_`,
-  `grid_` and `liklihood_`.
+    The object, invisibly. The results are in \code{peaks_}, \code{valleys_},
+\code{grid_} and \code{liklihood_}.
   }
 }
 

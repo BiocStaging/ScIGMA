@@ -35,21 +35,21 @@ generate_protein_biplot(
 \item{show_origin}{Logical. With clones, name each one with its size and the
 share of the genotype calls of its cells that are native (after COMPASS the
 clones come from genotypes that it inferred) and give the source of the clones
-under the title. `FALSE` names the clones only.}
+under the title. \code{FALSE} names the clones only.}
 
 \item{min_native_pct}{Numeric, 0 to 100. With clones, the cells whose share of
 native genotype calls is below it are drawn in grey (or left out, see
-`below_threshold`) and counted under the title; 0 keeps every cell.}
+\code{below_threshold}) and counted under the title; 0 keeps every cell.}
 
-\item{below_threshold}{`"grey"` draws the cells below `min_native_pct` in grey,
-with their number in the legend; `"remove"` leaves them out.}
+\item{below_threshold}{\code{"grey"} draws the cells below \code{min_native_pct} in grey,
+with their number in the legend; \code{"remove"} leaves them out.}
 }
 \value{
 An interactive Plotly object.
 }
 \description{
-API function to generate an interactive biplot (scatter plot) between 
-two protein markers outside the Shiny context, with the possibility to color 
+API function to generate an interactive biplot (scatter plot) between
+two protein markers outside the Shiny context, with the possibility to color
 by a specific genotype/clone.
 }
 \examples{

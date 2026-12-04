@@ -7,16 +7,16 @@
 select_variants(obj, variant_ids)
 }
 \arguments{
-\item{obj}{A `ScIGMA_object` whose variants were filtered and annotated with
-[filter_annotate_variants()]. It is modified in place (R6 reference
+\item{obj}{A \code{ScIGMA_object} whose variants were filtered and annotated with
+\code{\link[=filter_annotate_variants]{filter_annotate_variants()}}. It is modified in place (R6 reference
 semantics) and returned invisibly.}
 
 \item{variant_ids}{Character vector of the variants to select: their
-annotated identifiers (the column `variant_id` of the annotation, such as
-`"TP53:chr17:7577581:A/G"`) or their row names (`"chr17:7577581:A/G"`).}
+annotated identifiers (the column \code{variant_id} of the annotation, such as
+\code{"TP53:chr17:7577581:A/G"}) or their row names (\code{"chr17:7577581:A/G"}).}
 }
 \value{
-The `ScIGMA_object`, invisibly.
+The \code{ScIGMA_object}, invisibly.
 }
 \description{
 Chooses the variants on which the cells are grouped into clones, and builds
@@ -26,10 +26,10 @@ clone, and the clones of fewer than 1 percent of the cells are grouped as
 "small". The clone names and colours are stored in the object.
 }
 \details{
-The selection gives `obj$variants.filtered` (the annotation of the selected
-variants, with a `label` made of the protein and coding change),
-`obj$dna.clones` and `obj$dna.clones_pre_compass` (the clones of each cell,
-a named factor) and `obj$dna_clone_colors`. [run_compass_inference()] then
+The selection gives \code{obj$variants.filtered} (the annotation of the selected
+variants, with a \code{label} made of the protein and coding change),
+\code{obj$dna.clones} and \code{obj$dna.clones_pre_compass} (the clones of each cell,
+a named factor) and \code{obj$dna_clone_colors}. \code{\link[=run_compass_inference]{run_compass_inference()}} then
 imputes the missing genotypes of these variants.
 }
 \examples{

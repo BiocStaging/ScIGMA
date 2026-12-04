@@ -12,39 +12,39 @@ read_tapestri_h5(
 )
 }
 \arguments{
-\item{filepath}{Path of the `.h5` file.}
+\item{filepath}{Path of the \code{.h5} file.}
 
 \item{sample_name}{Name of the sample, kept in the object.}
 
-\item{omic_type}{`"DNA+protein"` (default) or `"DNA"` to skip the proteins.}
+\item{omic_type}{\code{"DNA+protein"} (default) or \code{"DNA"} to skip the proteins.}
 
 \item{block.size}{Size in bytes of the blocks in which the lazy matrices are
-processed (`DelayedArray.block.size`).}
+processed (\code{DelayedArray.block.size}).}
 }
 \value{
-A `ScIGMA_object`, see [ScIGMA_object].
+A \code{ScIGMA_object}, see \link{ScIGMA_object}.
 }
 \description{
-Reads the single-cell DNA and protein data of a Mission Bio Tapestri `.h5`
-file into a `ScIGMA_object`: the genotypes of the variants and their read
+Reads the single-cell DNA and protein data of a Mission Bio Tapestri \code{.h5}
+file into a \code{ScIGMA_object}: the genotypes of the variants and their read
 depth, quality and allele frequency, the read counts of the amplicons, the
 protein read counts and, when the file has them, the empty droplets that DSB
 uses as background. The matrices are read lazily from the file (HDF5-backed).
 The strings are cleaned when the variants are filtered, see
-[filter_annotate_variants()].
+\code{\link[=filter_annotate_variants]{filter_annotate_variants()}}.
 }
 \details{
-The experiments of `obj$mae` are `dna_variants` (variants x cells, the assays
-`gt`, `dp`, `gq`, `vaf` and the Tapestri filter mask), `amplicons` (amplicons x
-cells, `counts`) and, with `omic_type = "DNA+protein"`, `proteins` (antibodies
-x cells, `counts`). The empty droplets and the genome build are kept in
-`S4Vectors::metadata(obj$mae)`.
+The experiments of \code{obj$mae} are \code{dna_variants} (variants x cells, the assays
+\code{gt}, \code{dp}, \code{gq}, \code{vaf} and the Tapestri filter mask), \code{amplicons} (amplicons x
+cells, \code{counts}) and, with \code{omic_type = "DNA+protein"}, \code{proteins} (antibodies
+x cells, \code{counts}). The empty droplets and the genome build are kept in
+\code{S4Vectors::metadata(obj$mae)}.
 
 The reading of the file (the HDF5 paths of the assays, the two omic types and
-the labels of the protein normalization) is adapted from `readHdf5()` of the
+the labels of the protein normalization) is adapted from \code{readHdf5()} of the
 optima package (Pei, Griffard et al., Bioinformatics 2023,
 doi:10.1093/bioinformatics/btad611; MIT licence, see the file COPYRIGHTS).
-ScIGMA reads the matrices lazily into a `MultiAssayExperiment` and adds the
+ScIGMA reads the matrices lazily into a \code{MultiAssayExperiment} and adds the
 empty droplets.
 }
 \examples{

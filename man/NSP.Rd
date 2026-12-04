@@ -98,17 +98,17 @@ signal and the background of a cell.}
     \describe{
       \item{\code{jitter}}{Standard deviation of the Gaussian noise added to the
 counts before the arcsinh transformation.}
-      \item{\code{random_state}}{Integer seed of the transformation, or `NULL` to draw
+      \item{\code{random_state}}{Integer seed of the transformation, or \code{NULL} to draw
 from the random number generator of the session.}
       \item{\code{sample_size}}{Number of cells used to fit the signal and background
-models (`Inf` for all the cells).}
+models (\code{Inf} for all the cells).}
       \item{\code{max_zero_read_cells}}{Largest share of cells that may have no read
 left after scaling for a candidate scale to be kept.}
     }
     \if{html}{\out{</div>}}
   }
   \subsection{Returns}{
-    A new `NSP` object.
+    A new \code{NSP} object.
   }
 }
 
@@ -127,14 +127,14 @@ left after scaling for a candidate scale to be kept.}
     \describe{
       \item{\code{reads}}{Numeric matrix of counts, cells in rows and antibodies in
 columns.}
-      \item{\code{scale}}{Scaling factor, or `NULL` to look for it with
-`scaling_factor()`.}
+      \item{\code{scale}}{Scaling factor, or \code{NULL} to look for it with
+\code{scaling_factor()}.}
     }
     \if{html}{\out{</div>}}
   }
   \subsection{Returns}{
-    A numeric matrix with the dimensions of `reads`; the rows of the
-  cells without any read are zero.
+    A numeric matrix with the dimensions of \code{reads}; the rows of the
+cells without any read are zero.
   }
 }
 
@@ -143,7 +143,7 @@ columns.}
 \if{latex}{\out{\hypertarget{method-NSP-scaling_factor}{}}}
 \subsection{\code{NSP$scaling_factor()}}{
   Look for the scaling factor from the peaks of the density
-  of each antibody, after the arcsinh transformation.
+of each antibody, after the arcsinh transformation.
   \subsection{Usage}{
     \if{html}{\out{<div class="r">}}
     \preformatted{NSP$scaling_factor(reads, jitter = 0.5)}
@@ -160,8 +160,8 @@ arcsinh transformation.}
     \if{html}{\out{</div>}}
   }
   \subsection{Returns}{
-    A list: `scale` (the scaling factor, 1 when none is found) and
-  `ab` (the indices of the antibodies that support it).
+    A list: \code{scale} (the scaling factor, 1 when none is found) and
+\code{ab} (the indices of the antibodies that support it).
   }
 }
 
@@ -170,7 +170,7 @@ arcsinh transformation.}
 \if{latex}{\out{\hypertarget{method-NSP-arcsinh}{}}}
 \subsection{\code{NSP$arcsinh()}}{
   Add Gaussian noise to the counts and apply the inverse
-  hyperbolic sine.
+hyperbolic sine.
   \subsection{Usage}{
     \if{html}{\out{<div class="r">}}
     \preformatted{NSP$arcsinh(reads, jitter = NULL)}
@@ -180,13 +180,13 @@ arcsinh transformation.}
     \if{html}{\out{<div class="arguments">}}
     \describe{
       \item{\code{reads}}{Numeric matrix of counts.}
-      \item{\code{jitter}}{Standard deviation of the noise; the `jitter` field when
-`NULL`.}
+      \item{\code{jitter}}{Standard deviation of the noise; the \code{jitter} field when
+\code{NULL}.}
     }
     \if{html}{\out{</div>}}
   }
   \subsection{Returns}{
-    A numeric matrix with the dimensions of `reads`.
+    A numeric matrix with the dimensions of \code{reads}.
   }
 }
 

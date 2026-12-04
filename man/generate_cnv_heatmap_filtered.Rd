@@ -12,7 +12,7 @@ generate_cnv_heatmap_filtered(
 )
 }
 \arguments{
-\item{obj}{A ScIGMA object containing `ploidy.mtx` and `mae`.}
+\item{obj}{A ScIGMA object containing \code{ploidy.mtx} and \code{mae}.}
 
 \item{features}{Selection vector for the X axis (e.g., c("chr1", "chr2") or c("TP53", "KRAS")). If NULL, displays all.}
 
@@ -20,7 +20,7 @@ generate_cnv_heatmap_filtered(
 
 \item{show_origin}{Logical. No longer used: the heatmap names the clones only
 (the size and the share of native genotype calls of a clone are in the title
-of the line plot, see `generate_cnv_lineplot_filtered()`). Kept so that calls
+of the line plot, see \code{generate_cnv_lineplot_filtered()}). Kept so that calls
 that give it still work.}
 }
 \value{

@@ -12,12 +12,12 @@
 \item{group_path}{Character string. Absolute path to the group inside the HDF5 file.}
 }
 \value{
-A named list where each element corresponds to a dataset under `group_path`.
+A named list where each element corresponds to a dataset under \code{group_path}.
 }
 \description{
 Lists the contents of a given group in an HDF5 file and returns a
 named list of datasets found directly under that group (no recursion).
-Each dataset is read with `rhdf5::h5read()`. Length-1 datasets are
+Each dataset is read with \code{rhdf5::h5read()}. Length-1 datasets are
 coerced to a simple vector.
 }
 \keyword{internal}

@@ -4,38 +4,38 @@
 \alias{ScIGMA_object}
 \title{The ScIGMA object}
 \value{
-A `ScIGMA_object`, an R6 object, as [read_tapestri_h5()] creates it.
+A \code{ScIGMA_object}, an R6 object, as \code{\link[=read_tapestri_h5]{read_tapestri_h5()}} creates it.
 }
 \description{
 An R6 object that holds the data and the results of an analysis. It is
-created by [read_tapestri_h5()] and passed from one step of the analysis to
+created by \code{\link[=read_tapestri_h5]{read_tapestri_h5()}} and passed from one step of the analysis to
 the next: the functions of the package read and write its fields, and, as for
 any R6 object, they modify it in place, so that the object that a step returns
 is the same object. It is not meant to be built by hand.
 }
 \details{
-The data are in `mae`, a `MultiAssayExperiment::MultiAssayExperiment` with the
-experiments `dna_variants` (variants x cells; the assays `gt` genotype, `dp`
-depth, `gq` quality, `vaf` allele frequency and the Tapestri filter mask, and
-after COMPASS `compass_imputed`), `amplicons` (amplicons x cells, the read
-`counts`) and `proteins` (antibodies x cells, `counts` and, after
-[run_protein_pca()], `normalized`). The genotype codes are 0 (reference), 1
+The data are in \code{mae}, a \code{MultiAssayExperiment::MultiAssayExperiment} with the
+experiments \code{dna_variants} (variants x cells; the assays \code{gt} genotype, \code{dp}
+depth, \code{gq} quality, \code{vaf} allele frequency and the Tapestri filter mask, and
+after COMPASS \code{compass_imputed}), \code{amplicons} (amplicons x cells, the read
+\code{counts}) and \code{proteins} (antibodies x cells, \code{counts} and, after
+\code{\link[=run_protein_pca]{run_protein_pca()}}, \code{normalized}). The genotype codes are 0 (reference), 1
 (heterozygous), 2 (homozygous alternate) and 3 (missing). Large matrices are
-read lazily from the HDF5 file (`DelayedArray`). The results of COMPASS, the
-genome build and the empty droplets are in `S4Vectors::metadata(mae)`.
+read lazily from the HDF5 file (\code{DelayedArray}). The results of COMPASS, the
+genome build and the empty droplets are in \code{S4Vectors::metadata(mae)}.
 
 The steps of the analysis fill the other fields in this order: the filtering
-([filter_annotate_variants()]) annotates the variants; [select_variants()] gives
-the clones; [run_compass_inference()] replaces `dna.clones` by the COMPASS
-clones; [run_cnv_analysis()] gives the ploidy of the clones; the protein steps
-give `seurat_object`.
+(\code{\link[=filter_annotate_variants]{filter_annotate_variants()}}) annotates the variants; \code{\link[=select_variants]{select_variants()}} gives
+the clones; \code{\link[=run_compass_inference]{run_compass_inference()}} replaces \code{dna.clones} by the COMPASS
+clones; \code{\link[=run_cnv_analysis]{run_cnv_analysis()}} gives the ploidy of the clones; the protein steps
+give \code{seurat_object}.
 }
 \section{Public fields}{
   \if{html}{\out{<div class="r6-fields">}}
   \describe{
-    \item{\code{mae}}{The `MultiAssayExperiment` described in the details.}
+    \item{\code{mae}}{The \code{MultiAssayExperiment} described in the details.}
 
-    \item{\code{mae_raw}}{The `mae` as it was loaded; `reset_analysis()` restores it.}
+    \item{\code{mae_raw}}{The \code{mae} as it was loaded; \code{reset_analysis()} restores it.}
 
     \item{\code{backing_files}}{List of the HDF5 files that back the matrices.}
 
@@ -51,15 +51,15 @@ genotype calls, kept after COMPASS.}
 
     \item{\code{dna_clone_colors}}{Named character vector: the colour of each clone.}
 
-    \item{\code{dna_clone_names}}{Data frame (`Signature_Key`, `Clone`, `Source`): one
+    \item{\code{dna_clone_names}}{Data frame (\code{Signature_Key}, \code{Clone}, \code{Source}): one
 name per genotype signature, native or COMPASS.}
 
     \item{\code{variants.filtered}}{Data frame: the annotation of the selected variants,
-with a `label` column.}
+with a \code{label} column.}
 
     \item{\code{cnv_dp_filtered}}{List: the result of the amplicon and cell filter of the
-copy-number analysis (`filtered_cnv_mtx`, `cell_selection`,
-`amplicon_selection`, `amplicon_meanCellRead_summary`).}
+copy-number analysis (\code{filtered_cnv_mtx}, \code{cell_selection},
+\code{amplicon_selection}, \code{amplicon_meanCellRead_summary}).}
 
     \item{\code{is_cnv_filtered}}{Logical: whether the copy-number filter was applied.}
 
@@ -69,17 +69,17 @@ copy-number analysis uses.}
     \item{\code{ploidy.mtx}}{Matrix of the ploidy of each amplicon (rows) in each clone
 (columns), relative to the diploid reference clone.}
 
-    \item{\code{seurat_object}}{The `Seurat` object of the proteins, with the normalized
+    \item{\code{seurat_object}}{The \code{Seurat} object of the proteins, with the normalized
 counts, the PCA, the neighbour graph and, once computed, the UMAP and the
-clusters (`seurat_clusters`).}
+clusters (\code{seurat_clusters}).}
 
     \item{\code{protein_gates}}{Named list of character vectors of barcodes, one element
-per manual gate of the proteins, see [set_protein_gates()].}
+per manual gate of the proteins, see \code{\link[=set_protein_gates]{set_protein_gates()}}.}
 
     \item{\code{protein_gating_tree}}{List: the state of the gating panel of the
 application (gates and their cells).}
 
-    \item{\code{umaps}}{List: the quality metrics of the UMAP (`metrics`).}
+    \item{\code{umaps}}{List: the quality metrics of the UMAP (\code{metrics}).}
 
     \item{\code{seed_log}}{Named list: the seed that each random step used.}
 
@@ -115,7 +115,7 @@ time and parameters.}
   \subsection{Arguments}{
     \if{html}{\out{<div class="arguments">}}
     \describe{
-      \item{\code{step}}{Character. Name of the step (one of `reproducibility_steps()`).}
+      \item{\code{step}}{Character. Name of the step (one of \code{reproducibility_steps()}).}
       \item{\code{params}}{Named list of the parameters of the step.}
     }
     \if{html}{\out{</div>}}
@@ -165,16 +165,16 @@ time and parameters.}
   \subsection{Arguments}{
     \if{html}{\out{<div class="arguments">}}
     \describe{
-      \item{\code{mae}}{A `MultiAssayExperiment`, or `NULL`.}
-      \item{\code{mae_raw}}{The `MultiAssayExperiment` as loaded; `mae` when `NULL`.}
+      \item{\code{mae}}{A \code{MultiAssayExperiment}, or \code{NULL}.}
+      \item{\code{mae_raw}}{The \code{MultiAssayExperiment} as loaded; \code{mae} when \code{NULL}.}
       \item{\code{backing_files}}{List of the HDF5 files that back the matrices.}
       \item{\code{filetype}}{Type of the file the data come from.}
-      \item{\code{seurat_object}}{A `Seurat` object of the proteins, or `NULL`.}
+      \item{\code{seurat_object}}{A \code{Seurat} object of the proteins, or \code{NULL}.}
     }
     \if{html}{\out{</div>}}
   }
   \subsection{Returns}{
-    A new `ScIGMA_object`.
+    A new \code{ScIGMA_object}.
   }
 }
 
@@ -182,7 +182,7 @@ time and parameters.}
 \if{html}{\out{<a id="method-ScIGMA_object-print"></a>}}
 \if{latex}{\out{\hypertarget{method-ScIGMA_object-print}{}}}
 \subsection{\code{ScIGMA_object$print()}}{
-  Print the `MultiAssayExperiment` of the object.
+  Print the \code{MultiAssayExperiment} of the object.
   \subsection{Usage}{
     \if{html}{\out{<div class="r">}}
     \preformatted{ScIGMA_object$print(...)}
@@ -205,8 +205,8 @@ time and parameters.}
 \if{latex}{\out{\hypertarget{method-ScIGMA_object-reset_analysis}{}}}
 \subsection{\code{ScIGMA_object$reset_analysis()}}{
   Go back to the data as they were loaded: the results of
-  every step (clones, copy number, proteins, gates, seeds) are removed
-  and `mae` is restored from `mae_raw`.
+every step (clones, copy number, proteins, gates, seeds) are removed
+and \code{mae} is restored from \code{mae_raw}.
   \subsection{Usage}{
     \if{html}{\out{<div class="r">}}
     \preformatted{ScIGMA_object$reset_analysis()}

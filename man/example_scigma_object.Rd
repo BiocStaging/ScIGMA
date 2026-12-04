@@ -11,7 +11,7 @@ example_scigma_object(refresh = FALSE)
 the session already has.}
 }
 \value{
-A `ScIGMA_object`, see [ScIGMA_object].
+A \code{ScIGMA_object}, see \link{ScIGMA_object}.
 }
 \description{
 A small, complete analysis of the example data of the package, built with the
@@ -20,26 +20,26 @@ vignette. It is computed when first asked for (about ten seconds) and kept for
 the rest of the session.
 }
 \details{
-The example data (`inst/extdata/ScIGMA_example.h5`) are a subset of the public
+The example data (\code{inst/extdata/ScIGMA_example.h5}) are a subset of the public
 dataset "4 Cell Line Mix for SNV, CNV, and Protein Multi-omics Analysis"
 (Mission Bio, Tapestri; Zenodo, DOI 10.5281/zenodo.20818440; licence CC BY-SA
 4.0): 400 of its 1,313 cells, 1,000 of its 27,719 variants, its 127 amplicons,
 its 10 antibodies and 2,000 empty droplets. The script
-`system.file("scripts", "make_example_data.R", package = "ScIGMA")` makes them;
-the annotation of the variants (`ScIGMA_example_vep.rds`) was fetched once from
+\code{system.file("scripts", "make_example_data.R", package = "ScIGMA")} makes them;
+the annotation of the variants (\code{ScIGMA_example_vep.rds}) was fetched once from
 the Ensembl VEP service so that the example needs no network.
 
-The object is the result of: [read_tapestri_h5()]; [filter_annotate_variants()]
-(`min_cell_pt = 50`, `min_mut_cell_pt = 1`); [select_variants()] with the four
-TP53 variants that tell the cell lines apart; [run_cnv_analysis()] (reference
-clone `clone_03`, the one with none of the four variants, which is the TOM-1
+The object is the result of: \code{\link[=read_tapestri_h5]{read_tapestri_h5()}}; \code{\link[=filter_annotate_variants]{filter_annotate_variants()}}
+(\code{min_cell_pt = 50}, \code{min_mut_cell_pt = 1}); \code{\link[=select_variants]{select_variants()}} with the four
+TP53 variants that tell the cell lines apart; \code{\link[=run_cnv_analysis]{run_cnv_analysis()}} (reference
+clone \code{clone_03}, the one with none of the four variants, which is the TOM-1
 cell line, taken as diploid: see the vignette);
-[run_compass_inference()] (one chain of 300 steps, seed 42, which is short on
-purpose: use 1,800 steps or more for an analysis); [run_protein_pca()] (NSP);
-[run_protein_umap()]; [run_protein_clustering()] (resolution 0.2) and two gates
-made with [set_protein_gates()] (the cells above the median of CD19, and of
+\code{\link[=run_compass_inference]{run_compass_inference()}} (one chain of 300 steps, seed 42, which is short on
+purpose: use 1,800 steps or more for an analysis); \code{\link[=run_protein_pca]{run_protein_pca()}} (NSP);
+\code{\link[=run_protein_umap]{run_protein_umap()}}; \code{\link[=run_protein_clustering]{run_protein_clustering()}} (resolution 0.2) and two gates
+made with \code{\link[=set_protein_gates]{set_protein_gates()}} (the cells above the median of CD19, and of
 CD34). Do not modify the object that is returned: it is shared by the calls of
-the session; ask for a new one with `refresh = TRUE`.
+the session; ask for a new one with \code{refresh = TRUE}.
 }
 \examples{
 obj <- example_scigma_object()

@@ -14,7 +14,7 @@ generate_multi_barplot_variant_genotype(
 )
 }
 \arguments{
-\item{obj}{A `ScIGMA_object` with protein clusters (`seurat_clusters`).}
+\item{obj}{A \code{ScIGMA_object} with protein clusters (\code{seurat_clusters}).}
 
 \item{variant_ids}{Ids of the variants (row names of the DNA assays).}
 
@@ -22,19 +22,19 @@ generate_multi_barplot_variant_genotype(
 native calls when COMPASS has not been run, with a warning).}
 
 \item{show_origin}{Logical. Split the genotypes by origin and give their source
-in the title. `FALSE` draws one bar per cluster and variant with the
+in the title. \code{FALSE} draws one bar per cluster and variant with the
 genotypes alone.}
 
-\item{cluster_subset}{Clusters to show, or `NULL` for all.}
+\item{cluster_subset}{Clusters to show, or \code{NULL} for all.}
 
-\item{cells}{Barcodes to count, or `NULL` for all the cells of the clusters.}
+\item{cells}{Barcodes to count, or \code{NULL} for all the cells of the clusters.}
 }
 \value{
 A plotly figure.
 }
 \description{
 Stacked bars of the genotypes of the variants in each cluster. With
-`show_origin` each genotype is split by where it comes from (a lighter colour
+\code{show_origin} each genotype is split by where it comes from (a lighter colour
 for a genotype that COMPASS imputed); the sum of the pieces of a genotype is
 its percentage without the split. The title gives the share of each origin.
 }

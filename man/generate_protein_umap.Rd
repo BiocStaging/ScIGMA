@@ -7,7 +7,7 @@
 generate_protein_umap(obj)
 }
 \arguments{
-\item{obj}{A `ScIGMA_object` (R6) with a protein UMAP (`obj$seurat_object`).}
+\item{obj}{A \code{ScIGMA_object} (R6) with a protein UMAP (\code{obj$seurat_object}).}
 }
 \value{
 A ggplot. An error is raised when the UMAP was not computed.
