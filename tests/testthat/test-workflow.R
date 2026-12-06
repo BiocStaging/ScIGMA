@@ -122,6 +122,11 @@ test_that("run_protein_pca drops the known Seurat fit warnings and passes every 
     expect_no_warning(muffle_seurat_fit_warnings(warning("span too small.   fewer data values than degrees of freedom.")))
     expect_no_warning(muffle_seurat_fit_warnings(warning("Data is of class matrix. Coercing to dgCMatrix.")))
     expect_warning(muffle_seurat_fit_warnings(warning("something else")), "something else")
+    # "NaNs produced" is dropped only when it comes from the loess call
+    loess_residual_sd <- function(sum.squares, one.delta) sqrt(sum.squares / one.delta)
+    other_sqrt <- function(x) sqrt(x)
+    expect_no_warning(muffle_seurat_fit_warnings(loess_residual_sd(-1, 1)))
+    expect_warning(muffle_seurat_fit_warnings(other_sqrt(-1)))
     expect_identical(muffle_seurat_fit_warnings({
         warning("pseudoinverse used at 0.3")
         42

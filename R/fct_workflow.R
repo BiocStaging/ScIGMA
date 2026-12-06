@@ -190,11 +190,20 @@ seurat_fit_warnings <- c(
     "There are other near singularities",
     "Data is of class matrix"
 )
+# The same loess fit can also give "NaNs produced" (R 4.7) from the square root of its residual
+# variance. That message is generic, so it is dropped only when it comes from this call.
+is_loess_nan_warning <- function(w) {
+    call <- conditionCall(w)
+    !is.null(call) &&
+        identical(paste(deparse(call), collapse = ""), "sqrt(sum.squares/one.delta)") &&
+        any(vapply(translated_pattern("NaNs produced", "R"), grepl, logical(1L), x = conditionMessage(w)))
+}
 muffle_seurat_fit_warnings <- function(expr) {
     withCallingHandlers(
         expr,
         warning = function(w) {
-            if (any(vapply(seurat_fit_warnings, grepl, logical(1L), x = conditionMessage(w), fixed = TRUE))) {
+            if (any(vapply(seurat_fit_warnings, grepl, logical(1L), x = conditionMessage(w), fixed = TRUE)) ||
+                is_loess_nan_warning(w)) {
                 invokeRestart("muffleWarning")
             }
         }
