@@ -74,7 +74,7 @@ Imports:
     plotly (>= 4.12.0),
     purrr (>= 1.2.2),
     R6 (>= 2.6.1),
-    Rcpp (>= 1.1.1),
+    Rcpp (>= 1.1.1-1.1),
     rhdf5 (>= 2.56.0),
     rlang (>= 1.2.0),
     S4Vectors (>= 0.50.3),
@@ -106,7 +106,7 @@ Suggests:
     rmarkdown (>= 2.31),
     BiocStyle (>= 2.40.0)
 LinkingTo: 
-    Rcpp (>= 1.1.1)
+    Rcpp (>= 1.1.1-1.1)
 Config/testthat/edition: 3
 Encoding: UTF-8
 LazyData: false
