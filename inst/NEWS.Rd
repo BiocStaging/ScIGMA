@@ -1,6 +1,34 @@
 \name{ScIGMANews}
 \title{ScIGMA News}
 
+\section{Changes in version 0.99.16}{
+  \itemize{
+    \item The code copied from other projects is credited: the C++ sampler is
+      copied from COMPASS (Sollier et al. 2023; commit 8238988 of
+      cbg-ethz/COMPASS, GPL-3) and the classes \code{NSP} and
+      \code{ExpressionProfile} are translated from the Mission Bio package
+      missionbio.demultiplex 6.8.0. The file COPYRIGHTS gives the source, the
+      licence and the changes; each copied file names its origin; the authors
+      of COMPASS and Mission Bio are listed in Authors@R; the About tab, the
+      vignette and the README credit them.
+    \item The README says which part of the code was written with the
+      assistance of an AI coding tool.
+    \item The help of the mutation threshold of the variant filters and
+      \code{?filter_annotate_variants} say that, with the default of 10
+      percent, a subclone smaller than 10 percent of the cells is not seen,
+      and how to look for rare subclones.
+    \item Unexpected warnings are no longer hidden: the warnings and messages
+      that ScIGMA expects (number parsing, k-means convergence, plotly
+      selection before the plot is drawn...) are dropped one by one, whatever
+      the language of the session, and any other warning is shown.
+    \item Rcpp >= 1.1.1-1.1 is required: Rcpp 1.1.1 does not build with R 4.6.
+      Rcpp 1.1.2 was tested.
+    \item Coding practice (BiocCheck): no more \code{<<-}, \code{1:n} or
+      redundant condition text; the NSP code is indented like the rest of the
+      package.
+  }
+}
+
 \section{Changes in version 0.99.15}{
   \itemize{
     \item The heterozygous allele frequency threshold of the variant filters is
