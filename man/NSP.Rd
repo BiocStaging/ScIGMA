@@ -24,6 +24,11 @@ number generator of the session is restored afterwards. Called alone,
 underscore hold the intermediate results of the last call to \code{transform()}.
 The function \code{\link{normalize_protein_nsp}} applies the method to the
 protein experiment of a ScIGMA object.
+
+The class is a translation into R of the Python class
+\code{NSP} of the module
+\code{missionbio/demultiplex/protein/nsp.py} of the Mission Bio package
+missionbio.demultiplex 6.8.0 (see the file COPYRIGHTS).
 }
 \examples{
 set.seed(1)

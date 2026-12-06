@@ -1,3 +1,7 @@
+// Copied from COMPASS (https://github.com/cbg-ethz/COMPASS, commit 8238988,
+// GPL-3), Sollier et al. 2023, doi:10.1038/s41467-023-40378-8.
+// Modified for ScIGMA, 2026: see inst/COPYRIGHTS.
+
 #include <string>
 #include <vector>
 #include <set>

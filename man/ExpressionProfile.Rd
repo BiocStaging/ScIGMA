@@ -21,6 +21,11 @@ within two bandwidths of it. The positions of the peaks and valleys are given
 back on the scale of the input. The calls are \code{ExpressionProfile$new(bandwidth)}
 and \code{fit(expression)}, which returns the object invisibly so that calls
 can be chained.
+
+The class is a translation into R of the Python class
+\code{ExpressionProfile} of the module
+\code{missionbio/demultiplex/protein/nsp.py} of the Mission Bio package
+missionbio.demultiplex 6.8.0 (see the file COPYRIGHTS).
 }
 \examples{
 set.seed(1)

@@ -10,10 +10,23 @@ Authors@R:
     person("Rachel", "Griffard", role = c("ctb", "cph"),
     comment = c(ORCID = "0000-0002-3330-695X", "code adapted from optima, see COPYRIGHTS")),
     person("Dong", "Pei", role = "ctb",
-    comment = "code adapted from optima, see COPYRIGHTS"))
+    comment = "code adapted from optima, see COPYRIGHTS"),
+    person("Etienne", "Sollier", role = c("ctb", "cph"),
+    comment = c(ORCID = "0000-0002-3612-8562", "COMPASS C++ code, see COPYRIGHTS")),
+    person("Jack", "Kuipers", role = c("ctb", "cph"),
+    comment = c(ORCID = "0000-0001-5357-2705", "COMPASS C++ code, see COPYRIGHTS")),
+    person("Koichi", "Takahashi", role = c("ctb", "cph"),
+    comment = c(ORCID = "0000-0002-8027-9659", "COMPASS C++ code, see COPYRIGHTS")),
+    person("Niko", "Beerenwinkel", role = c("ctb", "cph"),
+    comment = c(ORCID = "0000-0002-0573-6119", "COMPASS C++ code, see COPYRIGHTS")),
+    person("Katharina", "Jahn", role = c("ctb", "cph"),
+    comment = c(ORCID = "0000-0002-6983-4615", "COMPASS C++ code, see COPYRIGHTS")),
+    person("Mission Bio, Inc.", role = "cph",
+    comment = "NSP code translated from missionbio.demultiplex, see COPYRIGHTS"))
 Description: Analyse targeted single-cell multi-omics data with an open-source, user-friendly R application that provides a code-free graphical user interface for the integrative analysis of paired single-cell DNA and surface protein datasets.
 License: GPL-3
-Copyright: See the file COPYRIGHTS for the code adapted from optima.
+Copyright: See the file COPYRIGHTS for the code copied or adapted from
+    COMPASS, the Mission Bio demultiplex package and optima.
 biocViews: SingleCell, Software
 URL: https://github.com/pawlakG/ScIGMA
 BugReports: https://github.com/pawlakG/ScIGMA/issues

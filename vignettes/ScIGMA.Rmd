@@ -246,7 +246,9 @@ ComplexHeatmap::draw(generate_cnv_heatmap_filtered(obj, features = "chr17"))
 and runs the principal component analysis and the neighbour graph. The methods
 are `"DSB"` (the default, which uses the empty droplets of the file as
 background [@Mule2022]), `"NSP"`, `"CLR"` and `"asinh"`. This vignette uses NSP,
-as the pipeline of the manuscript does.
+as the pipeline of the manuscript does. NSP (noise corrected and scaled protein
+counts) is translated into R from the Python package missionbio.demultiplex of
+Mission Bio (see the file COPYRIGHTS of the package).
 
 ```{r protein-pca}
 obj <- run_protein_pca(obj, norm_method = "NSP", seed = 42)

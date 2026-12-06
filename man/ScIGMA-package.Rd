@@ -28,6 +28,12 @@ Other contributors:
 \itemize{
   \item Rachel Griffard (\href{https://orcid.org/0000-0002-3330-695X}{ORCID}) (code adapted from optima, see COPYRIGHTS) [contributor, copyright holder]
   \item Dong Pei (code adapted from optima, see COPYRIGHTS) [contributor]
+  \item Etienne Sollier (\href{https://orcid.org/0000-0002-3612-8562}{ORCID}) (COMPASS C++ code, see COPYRIGHTS) [contributor, copyright holder]
+  \item Jack Kuipers (\href{https://orcid.org/0000-0001-5357-2705}{ORCID}) (COMPASS C++ code, see COPYRIGHTS) [contributor, copyright holder]
+  \item Koichi Takahashi (\href{https://orcid.org/0000-0002-8027-9659}{ORCID}) (COMPASS C++ code, see COPYRIGHTS) [contributor, copyright holder]
+  \item Niko Beerenwinkel (\href{https://orcid.org/0000-0002-0573-6119}{ORCID}) (COMPASS C++ code, see COPYRIGHTS) [contributor, copyright holder]
+  \item Katharina Jahn (\href{https://orcid.org/0000-0002-6983-4615}{ORCID}) (COMPASS C++ code, see COPYRIGHTS) [contributor, copyright holder]
+  \item Mission Bio, Inc. (NSP code translated from missionbio.demultiplex, see COPYRIGHTS) [copyright holder]
 }
 
 }

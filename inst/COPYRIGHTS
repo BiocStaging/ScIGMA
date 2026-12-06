@@ -1,5 +1,49 @@
 ScIGMA is licensed under the GNU General Public License version 3 (see
-DESCRIPTION and LICENSE.md). It contains code from the following project.
+DESCRIPTION and LICENSE.md). It contains code from the following projects:
+COMPASS, the Mission Bio demultiplex package, and optima.
+
+COMPASS
+-------
+Sollier E, Kuipers J, Takahashi K, Beerenwinkel N, Jahn K. COMPASS: joint copy
+number and mutation phylogeny reconstruction from amplicon single-cell
+sequencing data. Nature Communications 2023;14:4921.
+doi:10.1038/s41467-023-40378-8. Software doi:10.5281/zenodo.10822292.
+Source: https://github.com/cbg-ethz/COMPASS, compared at commit
+8238988a9a7bc24336f957cb9235cded96fba9e1 (2025-08-24).
+Licence: GNU General Public License version 3 (the LICENSE file of the
+repository), the licence of ScIGMA. The repository names no copyright holder;
+the authors above are those of its .zenodo.json file.
+
+Code copied from COMPASS, in src/:
+- Unchanged (whitespace aside): Node.h, Scores.h, Structures.h, Tree.h.
+- Modified for ScIGMA: Inference.cpp, Inference.h, Node.cpp, Scores.cpp,
+  Tree.cpp. The changes: console output through Rcpp::Rcout; random numbers
+  from one engine per chain seeded from the user's seed and the chain index
+  (src/Random.h) instead of std::rand(); messages of parallel chains in OpenMP
+  critical sections; a progress file read by the R session; corrected
+  assignments in Scores.cpp ("c_ref==1" written for "c_ref=1") and a logical
+  "&&" in Node.cpp; node indices followed after delete_node() and node counts
+  of the Hastings ratios taken before the deletion in the tree moves of
+  Tree.cpp.
+- Not reused: COMPASS.cpp, input.cpp (command-line program and file input).
+- Written for ScIGMA: compass_rcpp.cpp (R interface), Random.h.
+Each copied file starts with a notice that gives its origin.
+
+Mission Bio demultiplex
+-----------------------
+Mission Bio, Inc. missionbio.demultiplex, version 6.8.0 (conda package built
+2026-02-09, channel of Mission Bio; https://missionbio.com/), module
+missionbio/demultiplex/protein/nsp.py.
+Code translated from it into R:
+- R/class_TapestriNSP.R, the classes NSP and ExpressionProfile: the NSP
+  (Noise corrected and Scaled Protein counts) normalization of the protein
+  counts, from the Python classes NSP and ExpressionProfile (same methods,
+  arguments, defaults and fields).
+No licence file and no copyright line ship with the module. The package
+metadata give the author as MissionBio and state two licences: "MIT" (METADATA
+of the Python wheel) and "GPL-3" (about.json of the conda package). Both are
+compatible with the GNU GPL version 3; the MIT permission notice is reproduced
+at the end of this file.
 
 optima
 ------

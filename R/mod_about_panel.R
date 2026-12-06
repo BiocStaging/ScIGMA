@@ -133,7 +133,8 @@ Geoffrey Pawlak<sup>1,2,*</sup>, Benjamin Podvin<sup>2,3,*</sup>, Claude Preudho
 #### Related tools
 ScIGMA builds on earlier tools for Tapestri single-cell DNA and protein data:
 
-* **mosaic** (Mission Bio), a Python package: <a href='https://github.com/MissionBio/mosaic' target='_blank'>github.com/MissionBio/mosaic</a>.
+* **COMPASS**, a C++ program (Sollier E, Kuipers J, Takahashi K, Beerenwinkel N, Jahn K. Nature Communications 2023;14:4921, doi:10.1038/s41467-023-40378-8). The C++ sampler of ScIGMA is copied from it, with changes (see the file COPYRIGHTS of the package).
+* **mosaic** (Mission Bio), a Python package: <a href='https://github.com/MissionBio/mosaic' target='_blank'>github.com/MissionBio/mosaic</a>. The NSP normalization of ScIGMA is translated from missionbio.demultiplex, a Mission Bio package that mosaic depends on (see the file COPYRIGHTS of the package).
 * **optima**, an R package (Pei D, Griffard R, *et al.* Bioinformatics 2023;39(10):btad611, doi:10.1093/bioinformatics/btad611). The reading of the file, the filters of the genotype calls and the CLR normalization of ScIGMA are adapted from it (see the file COPYRIGHTS of the package).
 * **scafari**, an R/Shiny application for the interactive analysis of variants and copy number (Wind SM, Reinkens T, Behrens YL, Sandmann S. Bioinformatics 2025;41(9), doi:10.1093/bioinformatics/btaf477).
 * **scDNA**, an R package for Tapestri data, including protein data: <a href='https://github.com/bowmanr/scDNA' target='_blank'>github.com/bowmanr/scDNA</a>.
