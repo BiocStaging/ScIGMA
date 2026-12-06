@@ -55,7 +55,7 @@ mod_help_panel_ui <- function(id) {
                                     shiny::markdown("
                 * **Definition:** Minimum percentage of cells that must display a mutated genotype (`GT = 1 or 2`, heterozygous or homozygous mutant) for that variant to be retained.
                 * **How it is applied:** counted on the calls that pass the quality filters, over all the cells of the file; the variant is kept when it is mutated in **more than** this percentage of them. Default 10%.
-                * **Optimization Guideline:** When tracking rare subclones, low-frequency ancestral variants, or minimal residual disease (MRD) variants, **lower this threshold** to prevent the pipeline from filtering out critical subclonal mutations.
+                * **Optimization Guideline:** When tracking rare subclones, low-frequency ancestral variants, or minimal residual disease (MRD) variants, **lower this threshold** to prevent the pipeline from filtering out critical subclonal mutations. With the default of 10%, a variant mutated in 10% of the cells or fewer is removed, so a subclone smaller than 10% of the cells is not seen: lower the threshold (for example to 1%), and keep min.cell.pt to require that the variant is covered.
                 ")
                                 )
                             )

@@ -42,7 +42,10 @@ have a call, and percentage of the variants at which a cell must have a
 call, to be kept (see Details).}
 
 \item{min_mut_cell_pt}{Numeric. Percentage of the cells in which a variant
-must be mutated to be kept.}
+must be mutated to be kept. With the default (10), a variant mutated in 10
+percent of the cells or fewer is removed, so a subclone smaller than that
+is not seen: lower it (for example to 1) to look for rare subclones;
+\code{min_cell_pt} still requires that the variant is covered.}
 
 \item{variants}{Character vector of variant identifiers (row names of the
 \code{dna_variants} experiment, such as \code{"chr17:7577581:A/G"}) or \code{NULL} (all

@@ -76,3 +76,17 @@ test_that("the third-party code is credited in COPYRIGHTS and in the copied file
     holders <- trimws(format(authors[is_holder], include = c("given", "family")))
     expect_true(all(c("Etienne Sollier", "Katharina Jahn", "Mission Bio, Inc.") %in% holders))
 })
+
+test_that("the help and the documentation say how to keep a rare subclone", {
+    help <- rendered_text(mod_help_panel_ui("help"))
+    expect_match(help, "a subclone smaller than 10% of the cells is not seen", fixed = TRUE)
+    # The source Rd file when the tests run on the source tree, the installed one otherwise
+    source_rd <- testthat::test_path("..", "..", "man", "filter_annotate_variants.Rd")
+    rd <- if (file.exists(source_rd)) {
+        tools::parse_Rd(source_rd)
+    } else {
+        tools::Rd_db("ScIGMA")[["filter_annotate_variants.Rd"]]
+    }
+    text <- paste(utils::capture.output(tools::Rd2txt(rd, options = list(underline_titles = FALSE))), collapse = " ")
+    expect_match(gsub("\\s+", " ", text), "to look for rare subclones", fixed = TRUE)
+})
