@@ -34,7 +34,10 @@ protein_run_pca <- function(
     seed <- scigma_seed(seed)
 
     if (norm_method == "DSB") {
-        has_empty_drops <- !is.null(suppressWarnings(ScIGMA_data$get_empty_drops()))
+        has_empty_drops <- !is.null(muffle_conditions(
+            ScIGMA_data$get_empty_drops(),
+            warnings = "No empty drops matrix found"
+        ))
         if (has_empty_drops) {
             message("Empty drops detected. Running DSB normalization...")
             report(1L, "DSB normalization (empty droplets as background)")

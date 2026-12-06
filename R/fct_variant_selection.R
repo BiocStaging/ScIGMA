@@ -60,8 +60,9 @@ variant_selection_table <- function(mae) {
     }
     if ("pos" %in% names(row_data)) {
         missing_pos <- is.na(parsed$pos)
-        parsed$pos[missing_pos] <- suppressWarnings(
-            as.numeric(row_data$pos[missing_pos])
+        parsed$pos[missing_pos] <- muffle_conditions(
+            as.numeric(row_data$pos[missing_pos]),
+            warnings = coercion_warnings()
         )
     }
 

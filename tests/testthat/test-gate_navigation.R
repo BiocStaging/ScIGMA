@@ -38,7 +38,7 @@ test_that("each subset of the gating tree gets a working link, also after a rese
             }
         ),
         warning = function(w) {
-            if (grepl("event_data", conditionMessage(w), fixed = TRUE)) invokeRestart("muffleWarning")
+            if (grepl("plotly_selected", conditionMessage(w), fixed = TRUE)) invokeRestart("muffleWarning")
         }
     )
 })

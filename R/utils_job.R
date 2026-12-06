@@ -51,8 +51,9 @@ compass_job_progress <- function(prefix, n_chains, use_cna = TRUE) {
             if (identical(line, "done")) {
                 return(1)
             }
-            fields <- suppressWarnings(
-                as.numeric(strsplit(line, "[[:space:]]+")[[1L]])
+            fields <- muffle_conditions(
+                as.numeric(strsplit(line, "[[:space:]]+")[[1L]]),
+                warnings = coercion_warnings()
             )
             if (length(fields) != 3L || anyNA(fields) || fields[[3L]] <= 0) {
                 return(NA_real_)

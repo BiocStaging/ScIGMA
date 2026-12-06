@@ -366,7 +366,7 @@ NSP <- R6Class(
                 rbind,
                 pbapply::pblapply(seq_len(nrow(asinh_reads)), function(i) {
                     x <- asinh_reads[i, ]
-                    suppressWarnings({
+                    muffle_conditions({
                         km <- kmeans(x, centers = 2)
                         mc <- mclust::Mclust(
                             x,
@@ -376,7 +376,7 @@ NSP <- R6Class(
                             verbose = FALSE
                         )
                         if (is.null(mc)) c(km$centers) else mc$parameters$mean
-                    })
+                    }, warnings = kmeans_convergence_warnings())
                 })
             )
             list(

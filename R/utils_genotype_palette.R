@@ -23,7 +23,7 @@ genotype_origin_labels <- c("native", "imputed")
 #' @return A factor with the levels of `genotype_levels`.
 #' @noRd
 recode_genotype <- function(code) {
-    code <- suppressWarnings(as.integer(as.character(code)))
+    code <- muffle_conditions(as.integer(as.character(code)), warnings = coercion_warnings())
     label <- c("WT", "HET", "HOM")[match(code, 0:2)]
     label[is.na(label)] <- "Missing/ADO"
     factor(label, levels = genotype_levels)

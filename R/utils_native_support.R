@@ -7,7 +7,7 @@
 #' @return A single number; 0 (no restriction) for anything that is not one.
 #' @noRd
 native_pct_value <- function(x) {
-    x <- suppressWarnings(as.numeric(x))
+    x <- muffle_conditions(as.numeric(x), warnings = coercion_warnings())
     if (length(x) != 1L || is.na(x) || x < 0) {
         return(0)
     }

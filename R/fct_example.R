@@ -48,7 +48,8 @@ example_scigma_object <- function(refresh = FALSE) {
     progress <- pbapply::pboptions(type = "none")
     on.exit(pbapply::pboptions(progress), add = TRUE)
 
-    suppressMessages({
+    # The progress messages of the steps are not wanted here
+    muffle_conditions(messages = ".", {
         obj <- read_tapestri_h5(h5_file, sample_name = "ScIGMA_example")
         obj <- filter_annotate_variants(
             obj,

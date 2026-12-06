@@ -901,7 +901,8 @@ validation_run_compass <- function(
         prefix <- file.path(tempfile("compass_validation_"), "run")
     }
     dir.create(dirname(prefix), showWarnings = FALSE, recursive = TRUE)
-    suppressMessages(run_compass_mcmc(
+    # The progress messages of each run are not wanted in a series of runs
+    muffle_conditions(messages = ".", run_compass_mcmc(
         variant_matrices = inputs$variant_matrices,
         locus_regions = inputs$locus_regions,
         region_matrix = inputs$region_matrix,
@@ -1216,7 +1217,7 @@ validation_cnv_mask <- function(counts, clones, fraction, scheme = c("entries", 
 #' @return A list: `amplicon` (amplicons x clones) and `gene` (genes x clones, or `NULL`).
 #' @noRd
 validation_cnv_profile <- function(counts, clones, ref_clone, genes = NULL) {
-    amplicon <- suppressWarnings(process_cnv_to_clonal_profile(
+    amplicon <- muffle_conditions(warnings = "null size factor", process_cnv_to_clonal_profile(
         list(filtered_cnv_mtx = counts),
         clones,
         diploid_ref = ref_clone,

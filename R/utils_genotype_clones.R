@@ -68,7 +68,7 @@ restrict_clones_by_native_support <- function(
         below_threshold = below_threshold,
         active = FALSE
     )
-    min_native_pct <- suppressWarnings(as.numeric(min_native_pct))
+    min_native_pct <- muffle_conditions(as.numeric(min_native_pct), warnings = coercion_warnings())
     if (
         is.null(clones) ||
             length(min_native_pct) != 1L ||

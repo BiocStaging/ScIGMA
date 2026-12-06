@@ -933,15 +933,17 @@ mod_analysis_Protein_server <- function(id, ScIGMA_data) {
 
         # Listener
         observeEvent(
-            suppressWarnings(event_data(
-                "plotly_selected",
-                source = ns("gating_plot")
-            )),
+            # plotly warns while the gating plot is not drawn yet (its event is
+            # registered when it is)
+            muffle_conditions(
+                event_data("plotly_selected", source = ns("gating_plot")),
+                warnings = "is not registered"
+            ),
             {
-                sel <- suppressWarnings(event_data(
-                    "plotly_selected",
-                    source = ns("gating_plot")
-                ))
+                sel <- muffle_conditions(
+                    event_data("plotly_selected", source = ns("gating_plot")),
+                    warnings = "is not registered"
+                )
 
                 # 1. Absolute shield: Intercept NULL, list(), and empty dataframes
                 if (

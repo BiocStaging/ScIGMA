@@ -33,7 +33,7 @@ scigma_machine_info <- function(
     }
     # Strictly positive finite number, or NA
     as_amount <- function(x) {
-        value <- suppressWarnings(as.numeric(first_value(x)))
+        value <- muffle_conditions(as.numeric(first_value(x)), warnings = coercion_warnings())
         if (length(value) == 1L && is.finite(value) && value > 0) {
             value
         } else {
