@@ -29,7 +29,8 @@ ScIGMA (Single-cell Integrated Genomic & Multi-omics Analyzer) is an advanced R-
 
 ### Related tools
 ScIGMA builds on earlier tools for Tapestri single-cell DNA and protein data:
-[mosaic](https://github.com/MissionBio/mosaic) (Mission Bio, Python);
+COMPASS (C++; Sollier *et al.*, Nature Communications 2023, [doi:10.1038/s41467-023-40378-8](https://doi.org/10.1038/s41467-023-40378-8)), whose sampler is copied into ScIGMA with changes;
+[mosaic](https://github.com/MissionBio/mosaic) (Mission Bio, Python), whose package missionbio.demultiplex is the source of the NSP normalization, translated into R;
 optima (R; Pei *et al.*, Bioinformatics 2023, [doi:10.1093/bioinformatics/btad611](https://doi.org/10.1093/bioinformatics/btad611)), from which the reading of the file, the filters of the genotype calls and the CLR normalization are adapted (see `inst/COPYRIGHTS`);
 scafari (R/Shiny; Wind *et al.*, Bioinformatics 2025, [doi:10.1093/bioinformatics/btaf477](https://doi.org/10.1093/bioinformatics/btaf477));
 [scDNA](https://github.com/bowmanr/scDNA) (R);
@@ -238,6 +239,12 @@ This computational tool is specifically tailored for:
 ## Contributing and Bug Reports
 
 For methodological questions, or system bug reports, please use the issue tracker or contact the maintainer directly.
+
+### Development and provenance of the code
+
+The code copied or adapted from other projects (COMPASS, the Mission Bio package missionbio.demultiplex, optima) is listed, with its source, version and licence, in `inst/COPYRIGHTS`; each copied file names its origin.
+
+Since November 2026, part of the code, tests and documentation was written with the assistance of an AI coding tool (Claude Code, Anthropic; models Claude Sonnet 5.5 and Claude Opus 5.5). Each of these commits carries a `Co-Authored-By` trailer that names the model. The maintainer reviewed the changes, which are checked by tests with known answers, `R CMD check` and BiocCheck, and remains responsible for the code.
 
 ---
 
