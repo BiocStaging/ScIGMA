@@ -132,3 +132,18 @@ test_that("a renamed clone is recorded and can be renamed outside a Shiny sessio
     expect_identical(obj$analysis_params$clone_rename$params, list(old_name = "clone_02", new_name = "Blast"))
     expect_identical(obj$dna_clone_names$Clone[2], "Blast")
 })
+
+test_that("the writer returns the paths of the files it wrote, in order, and nothing else", {
+    obj <- reproducibility_object()
+    obj$record_step("load", list(file_name = "test.h5"))
+    dir <- tempfile()
+    dir.create(dir)
+    writeLines("not from the writer", file.path(dir, "other.txt"))
+    written <- write_reproducibility_files(obj, dir)
+    expect_identical(dirname(written), rep(dir, length(written)))
+    expect_identical(basename(written)[[1L]], "parameters.yml")
+    expect_identical(utils::tail(basename(written), 1L), "README.txt")
+    expect_false(anyDuplicated(written) > 0L)
+    expect_true(all(file.exists(written)))
+    expect_setequal(c(basename(written), "other.txt"), list.files(dir))
+})

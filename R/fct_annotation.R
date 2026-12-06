@@ -46,7 +46,7 @@ normalize_chrom <- function(chrom) {
 #' @noRd
 chrom_rank <- function(chrom) {
     chrom <- normalize_chrom(chrom)
-    standard <- c(as.character(1:22), "X", "Y", "MT")
+    standard <- c(as.character(seq_len(22)), "X", "Y", "MT")
     rank <- match(chrom, standard)
     other <- is.na(rank)
     rank[other] <- length(standard) +

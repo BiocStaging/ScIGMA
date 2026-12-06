@@ -92,37 +92,39 @@ ExpressionProfile <- R6Class(
             grid <- kde$x[filt]
             likelihood <- kde$y[filt]
 
-            peaks <- data.frame(x = numeric(), p = numeric())
-            valleys <- data.frame(x = numeric(), p = numeric())
-
-            add_extrema <- function(index, type) {
+            # Row of an extremum, or NULL when too few cells lie around it
+            extremum_row <- function(index) {
                 center <- grid[index]
                 num_cells <- sum(
                     expr_norm > (center - 2 * self$bandwidth) &
                         expr_norm < (center + 2 * self$bandwidth)
                 )
                 if (num_cells > 5) {
-                    row <- data.frame(x = center * expr_max, p = likelihood[index])
-                    if (type == "peak") {
-                        peaks <<- rbind(peaks, row)
-                    } else {
-                        valleys <<- rbind(valleys, row)
-                    }
+                    data.frame(x = center * expr_max, p = likelihood[index])
+                } else {
+                    NULL
                 }
             }
 
             half_window_size <- as.integer(self$bandwidth / (grid[2] - grid[1]) / 2)
 
+            peak_rows <- list()
+            valley_rows <- list()
             for (i in seq_along(grid)) {
                 win_start <- max(1, i - half_window_size)
                 win_end <- min(length(grid), i + half_window_size)
                 window_lik <- likelihood[win_start:win_end]
 
                 if (likelihood[i] == max(window_lik)) {
-                    add_extrema(i, "peak")
+                    peak_rows <- c(peak_rows, list(extremum_row(i)))
                 }
-                if (likelihood[i] == min(window_lik)) add_extrema(i, "valley")
+                if (likelihood[i] == min(window_lik)) {
+                    valley_rows <- c(valley_rows, list(extremum_row(i)))
+                }
             }
+            empty <- data.frame(x = numeric(), p = numeric())
+            peaks <- do.call(rbind, c(list(empty), peak_rows))
+            valleys <- do.call(rbind, c(list(empty), valley_rows))
 
             self$liklihood_ <- likelihood
             self$grid_ <- grid

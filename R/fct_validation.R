@@ -1086,11 +1086,11 @@ validation_masking_task <- function(
             recall_wt = recall[1L],
             recall_het = recall[2L],
             recall_hom = recall[3L],
-            balanced_accuracy_wt_het = mean_or_na(recall[1:2]),
+            balanced_accuracy_wt_het = mean_or_na(recall[seq_len(2)]),
             f1_wt = f1[1L],
             f1_het = f1[2L],
             f1_hom = f1[3L],
-            f1_wt_het = mean_or_na(f1[1:2]),
+            f1_wt_het = mean_or_na(f1[seq_len(2)]),
             n_wt = support[1L],
             n_het = support[2L],
             n_hom = support[3L],
@@ -1418,7 +1418,7 @@ validation_infer_sex <- function(
     germline_het <- counted & n_het / pmax(n_calls, 1) >= min_het_share &
         is.finite(median_af) & median_af >= het_af[1L] & median_af <= het_af[2L]
     on_x <- chrom == "X" & pos > par1_end & pos < par2_start
-    autosome <- chrom %in% as.character(1:22)
+    autosome <- chrom %in% as.character(seq_len(22))
     table <- data.frame(
         group = c("chrX outside the PARs", "autosomes"),
         variants_counted = c(sum(counted & on_x), sum(counted & autosome)),

@@ -187,3 +187,10 @@ test_that("with the service, annotated variants keep their annotation and others
     expect_identical(row_data$gene, c("NRAS", "TP53", NA))
     expect_null(S4Vectors::metadata(result$mae)$vep_status)
 })
+
+test_that("the VEP error keeps its classes, its message and no call", {
+    e <- tryCatch(scigma_vep_error("timeout"), error = identity)
+    expect_identical(class(e), c("scigma_vep_unavailable", "error", "condition"))
+    expect_identical(conditionMessage(e), "Ensembl VEP request failed: timeout")
+    expect_null(conditionCall(e))
+})

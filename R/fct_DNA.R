@@ -521,7 +521,7 @@ generate_dna_variant_heatmap <- function(
     if (isTRUE(use_imputed)) {
         if (!has_compass(obj)) {
             stop(
-                "Error : 'compass_imputed' Assay not found. Please rerun COMPASS inference."
+                "The 'compass_imputed' assay is missing. Please rerun COMPASS inference."
             )
         }
         gt_full <- SummarizedExperiment::assay(
@@ -530,7 +530,7 @@ generate_dna_variant_heatmap <- function(
         )
 
         if (!all(short_variants %in% rownames(gt_full))) {
-            stop("Error : Some selected variants do not exist in the matrix.")
+            stop("Some selected variants are not in the matrix.")
         }
 
         msk_full <- matrix(

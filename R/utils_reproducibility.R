@@ -194,10 +194,13 @@ yaml_plain_numbers <- function(x) {
 #' @noRd
 write_reproducibility_files <- function(obj, dir) {
     dir.create(dir, recursive = TRUE, showWarnings = FALSE)
-    written <- character(0)
+    # Paths of the files written, in order, kept in an environment that put()
+    # can update
+    written <- new.env(parent = emptyenv())
+    written$paths <- character(0)
     put <- function(name) {
         path <- file.path(dir, name)
-        written <<- c(written, path)
+        written$paths <- c(written$paths, path)
         path
     }
     params <- obj$analysis_params
@@ -262,7 +265,7 @@ write_reproducibility_files <- function(obj, dir) {
         utils::capture.output(utils::sessionInfo())
     ), put("session_info.txt"))
     writeLines(reproducibility_readme(names(steps), stale), put("README.txt"))
-    invisible(written)
+    invisible(written$paths)
 }
 
 #' Text of the README of the archive

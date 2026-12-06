@@ -675,7 +675,10 @@ mod_analysis_Protein_server <- function(id, ScIGMA_data) {
             temp_selection = NULL
         )
 
-        bound_listeners <- c()
+        # Subsets whose navigation link already has an observer. Kept in an
+        # environment so that the observers can update it.
+        listeners <- new.env(parent = emptyenv())
+        listeners$ids <- character(0)
 
         # Initialize Inputs & Root Gate from R6 Object
         observeEvent(
@@ -718,7 +721,7 @@ mod_analysis_Protein_server <- function(id, ScIGMA_data) {
                 r_state$current_view <- "root"
                 r_state$temp_selection <- NULL
 
-                bound_listeners <<- c()
+                listeners$ids <- character(0)
 
                 updateSelectInput(
                     session = session,
@@ -1079,12 +1082,10 @@ mod_analysis_Protein_server <- function(id, ScIGMA_data) {
         })
 
         # Tree Navigation Logic
-        bound_listeners <- c()
-
         observe({
             sids <- names(r_state$subsets)
 
-            new_sids <- setdiff(sids, bound_listeners)
+            new_sids <- setdiff(sids, listeners$ids)
 
             lapply(new_sids, function(sid) {
                 # Remove once = TRUE. Click is persistent.
@@ -1099,7 +1100,7 @@ mod_analysis_Protein_server <- function(id, ScIGMA_data) {
             })
 
             if (length(new_sids) > 0) {
-                bound_listeners <<- c(bound_listeners, new_sids)
+                listeners$ids <- c(listeners$ids, new_sids)
             }
         })
 
