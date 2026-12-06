@@ -11,6 +11,7 @@
 #include "Tree.h"
 #include "Scores.h"
 #include "Random.h"
+#include "ChainLog.h"
 
 // Declaration of global variables required by COMPASS
 int n_cells;
@@ -210,6 +211,8 @@ int run_compass_inference_cpp(
         results.resize(n_chains);
         std::vector<Tree> best_trees{};
         best_trees.resize(n_chains);
+        // Messages of each chain, printed by the main thread after the loop (see ChainLog.h)
+        std::vector<std::string> chain_messages(n_chains);
 
 #ifdef _OPENMP
         if ( n_chains < omp_get_num_procs() ) {
@@ -225,6 +228,7 @@ int run_compass_inference_cpp(
 #pragma omp parallel for
 #endif
         for ( int i = 0; i < n_chains; i++ ) {
+            scigma_take_log(); // drop what an earlier chain of this thread left
             // Seed the generator of the thread running this chain. This must come
             // before the Inference constructor, which already draws random numbers.
             scigma_seed(
@@ -240,6 +244,11 @@ int run_compass_inference_cpp(
             }
             best_trees[i] = infer.find_best_tree(use_cna, chain_length, burn_in);
             results[i] = best_trees[i].log_score;
+            chain_messages[i] = scigma_take_log();
+        }
+
+        for ( int i = 0; i < n_chains; i++ ) {
+            Rcpp::Rcout << chain_messages[i];
         }
 
         double best_score = -DBL_MAX;
@@ -252,6 +261,7 @@ int run_compass_inference_cpp(
         }
 
         best_trees[best_score_index].to_dot(output_prefix, true);
+        Rcpp::Rcout << scigma_take_log();
 
         // Score of the best tree of each chain (total, likelihood, prior): the convergence
         // of the chains can be judged from it; the selected chain gave the files above

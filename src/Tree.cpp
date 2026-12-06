@@ -5,6 +5,7 @@
 #include <Rcpp.h>
 #include <random>
 #include "Random.h"
+#include "ChainLog.h"
 #include <cmath>
 #include <cfloat>
 #include <vector>
@@ -597,7 +598,7 @@ void Tree::to_dot(std::string filename, bool simplified){
     out_file <<"digraph G{"<<std::endl;
     out_file <<"node [color=dimgray fontsize=24 fontcolor=black fontname=Helvetica penwidth=5];"<<std::endl;
     for (int i=1;i<n_nodes;i++){
-        if (parameters.verbose) Rcpp::Rcout<<i<< " is a child of "<<parents[i]<<std::endl;
+        if (parameters.verbose) scigma_log()<<i<< " is a child of "<<parents[i]<<std::endl;
         out_file<<parents[i]<<" -> "<<i<<" [color=dimgray penwidth=4 weight=2];"<<std::endl;
     }
 
@@ -641,13 +642,13 @@ void Tree::to_dot(std::string filename, bool simplified){
 
     out_file <<"}"<<std::endl;
     out_file.close();
-    if (parameters.verbose) Rcpp::Rcout<<"Node probabilities"<<std::endl;
+    if (parameters.verbose) scigma_log()<<"Node probabilities"<<std::endl;
     for (int n=0;n<n_nodes;n++){
-        if (parameters.verbose) Rcpp::Rcout<<n<<": "<<node_probabilities[n]<<std::endl;
+        if (parameters.verbose) scigma_log()<<n<<": "<<node_probabilities[n]<<std::endl;
     }
-    if (parameters.verbose) Rcpp::Rcout<<"Dropout rates"<<std::endl;
+    if (parameters.verbose) scigma_log()<<"Dropout rates"<<std::endl;
     for (int i=0;i<n_loci;i++){
-        if (parameters.verbose) Rcpp::Rcout<<i<<" ("<<data.locus_to_name[i]<<"): "<<dropout_rates[i]<<" (ref:" <<dropout_rates_ref[i]<<", alt:"<<dropout_rates_alt[i]<<")"<<std::endl;
+        if (parameters.verbose) scigma_log()<<i<<" ("<<data.locus_to_name[i]<<"): "<<dropout_rates[i]<<" (ref:" <<dropout_rates_ref[i]<<", alt:"<<dropout_rates_alt[i]<<")"<<std::endl;
     }
 
     if (full_output){
@@ -682,7 +683,7 @@ void Tree::to_dot(std::string filename, bool simplified){
             out_file_cell_assignment_probs<<"\tNode "<<k;
         }
         /*if (parameters.use_doublets){
-            Rcpp::Rcout<<cells_attach_loglik[0].size()<<std::endl;
+            scigma_log()<<cells_attach_loglik[0].size()<<std::endl;
                 for (int k=0;k<n_nodes;k++){
                     for (int l=k;l<n_nodes;l++){
                         out_file_cell_assignment_probs << "\tDoublet "<<k<<","<<l;
@@ -1020,10 +1021,9 @@ bool Tree::select_regions(int index){
                 }
             }
             if (node_newroot==-1 || (!CNLOH_in_tree)){
-            #pragma omp critical
             {
-                if (index >=0) Rcpp::Rcout<<"Chain "<<std::to_string(index)<<": ";
-                Rcpp::Rcout<<"In the tree inferred without CNAs, there were not enough cells attached to the root ("<<nodes_nbcells[0]<<") to estimate the region weights, so COMPASS could not attempt to find CNAs."<<std::endl;
+                if (index >=0) scigma_log()<<"Chain "<<std::to_string(index)<<": ";
+                scigma_log()<<"In the tree inferred without CNAs, there were not enough cells attached to the root ("<<nodes_nbcells[0]<<") to estimate the region weights, so COMPASS could not attempt to find CNAs."<<std::endl;
             }
                 return false; // not enough cells attached to the root: cannot find CNAs
             }
@@ -1048,10 +1048,9 @@ bool Tree::select_regions(int index){
 
         if (data.predetermined_region_weights.size()==0){
             if (nodes_regionprobs[k][root].size()<std::max(40.0,0.015*n_cells)){
-            #pragma omp critical
             {
-                if (index >=0) Rcpp::Rcout<<"Chain "<<std::to_string(index)<<": ";
-                Rcpp::Rcout<<"In the tree inferred without CNAs, there were not enough cells attached to the root ("<<nodes_nbcells[0]<<") to estimate the region weights, so COMPASS could not attempt to find CNAs.."<<std::endl;
+                if (index >=0) scigma_log()<<"Chain "<<std::to_string(index)<<": ";
+                scigma_log()<<"In the tree inferred without CNAs, there were not enough cells attached to the root ("<<nodes_nbcells[0]<<") to estimate the region weights, so COMPASS could not attempt to find CNAs.."<<std::endl;
             }
                 return false; // not enough cells attached to the root: cannot find CNAs
             }
@@ -1079,10 +1078,9 @@ bool Tree::select_regions(int index){
         }
     }
     if (candidate_regions.size()==0){
-        #pragma omp critical
         {
-            if (index >=0) Rcpp::Rcout<<"Chain "<<std::to_string(index)<<": ";
-            Rcpp::Rcout<<"In the tree inferred without CNAs, there were no regions whose coverage in one node were different from the root, so COMPASS could not identify any CNAs."<<std::endl;
+            if (index >=0) scigma_log()<<"Chain "<<std::to_string(index)<<": ";
+            scigma_log()<<"In the tree inferred without CNAs, there were no regions whose coverage in one node were different from the root, so COMPASS could not identify any CNAs."<<std::endl;
         }
         return false;
     }
@@ -1097,14 +1095,13 @@ bool Tree::select_regions(int index){
         }
     }
     if (true || parameters.verbose){
-        #pragma omp critical
         {
-            if (index >=0) Rcpp::Rcout<<"Chain "<<std::to_string(index)<<": ";
-            Rcpp::Rcout<<"After the first phase (inferring the best tree without CNAs), COMPASS identified the following candidate regions which might contain CNAs: ";
+            if (index >=0) scigma_log()<<"Chain "<<std::to_string(index)<<": ";
+            scigma_log()<<"After the first phase (inferring the best tree without CNAs), COMPASS identified the following candidate regions which might contain CNAs: ";
             for (auto i : candidate_regions){
-                Rcpp::Rcout<<data.region_to_name[i]<<",";
+                scigma_log()<<data.region_to_name[i]<<",";
             }
-            Rcpp::Rcout<<std::endl;
+            scigma_log()<<std::endl;
         }
     }
 
@@ -1704,11 +1701,11 @@ double Tree::get_regionprobs_variance(){
         }
     }
     mean = mean / n_reliable_regions;
-    Rcpp::Rcout<<"mean "<<mean<<std::endl;
+    scigma_log()<<"mean "<<mean<<std::endl;
     double variance=0;
     for (int k=0;k<n_regions;k++){
         if (data.region_is_reliable[k]){
-            Rcpp::Rcout<<k<<": "<<region_probabilities[k] * n_regions<<std::endl;
+            scigma_log()<<k<<": "<<region_probabilities[k] * n_regions<<std::endl;
             variance+= std::pow(region_probabilities[k]*n_regions - mean ,2);
         }
     }

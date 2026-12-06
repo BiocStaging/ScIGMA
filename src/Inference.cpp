@@ -5,6 +5,7 @@
 #include <Rcpp.h>
 #include <random>
 #include "Random.h"
+#include "ChainLog.h"
 #include <algorithm>
 #include <cfloat>
 #include <fstream>
@@ -65,10 +66,9 @@ void Inference::write_progress(int phase, int step, int total, bool done){
 Tree Inference::find_best_tree(bool use_CNA, int nb_steps, int burn_in){
 
     //First, find the best tree without CNA.
-    #pragma omp critical
     {
-        if (index>=0) Rcpp::Rcout<<"Chain "<<std::to_string(index)<< ": Starting first phase (finding the best tree without CNA)."<<std::endl;
-        else Rcpp::Rcout<<"Starting first phase (finding the best tree without CNA)."<<std::endl;
+        if (index>=0) scigma_log()<<"Chain "<<std::to_string(index)<< ": Starting first phase (finding the best tree without CNA)."<<std::endl;
+        else scigma_log()<<"Starting first phase (finding the best tree without CNA)."<<std::endl;
     }
     mcmc(false, nb_steps,burn_in);
     if (!use_CNA){
@@ -88,10 +88,9 @@ Tree Inference::find_best_tree(bool use_CNA, int nb_steps, int burn_in){
 
     if (tree_name!="") best_tree.to_dot(tree_name+"_noCNV.gv",false);
     // Find best tree with CNA
-    #pragma omp critical
     {
-        if (index>=0) Rcpp::Rcout<<"Chain "<<std::to_string(index)<< ": Starting second phase (finding the best tree with CNA)."<<std::endl;
-        else Rcpp::Rcout<<"Starting second phase (finding the best tree with CNA)."<<std::endl;
+        if (index>=0) scigma_log()<<"Chain "<<std::to_string(index)<< ": Starting second phase (finding the best tree with CNA)."<<std::endl;
+        else scigma_log()<<"Starting second phase (finding the best tree with CNA)."<<std::endl;
     }
     best_tree.allow_CNA();
     t = best_tree;
@@ -111,7 +110,7 @@ void Inference::mcmc(bool use_CNA, int nb_steps,int burn_in){
     const int report_every = std::max(1, nb_steps / 100);
     for (int step=0;step<nb_steps;step++){
         if (step % report_every == 0) write_progress(use_CNA ? 2 : 1, step, nb_steps, false);
-        if (parameters.verbose) Rcpp::Rcout<<"MCMC step " <<step<<"  ----------------------------------------"<<std::endl;
+        if (parameters.verbose) scigma_log()<<"MCMC step " <<step<<"  ----------------------------------------"<<std::endl;
 
         int max_move_index=4;
         if (step>=burn_in) max_move_index=7;
@@ -120,39 +119,39 @@ void Inference::mcmc(bool use_CNA, int nb_steps,int burn_in){
         move_id = select_move(max_move_index);
         switch(move_id){
             case 0:
-                if (parameters.verbose) Rcpp::Rcout<<"Selected prune and reattach"<<std::endl;
+                if (parameters.verbose) scigma_log()<<"Selected prune and reattach"<<std::endl;
                 t_prime.prune_reattach();
                 break;
             case 1:
-                if (parameters.verbose) Rcpp::Rcout<<"Selected swap node labels"<<std::endl;
+                if (parameters.verbose) scigma_log()<<"Selected swap node labels"<<std::endl;
                 t_prime.swap_node_labels();
                 break;
             case 2:
-                if (parameters.verbose) Rcpp::Rcout<<"Selected move SNV"<<std::endl;
+                if (parameters.verbose) scigma_log()<<"Selected move SNV"<<std::endl;
                 t_prime.move_SNV();
                 break;
             case 3:
-                if (parameters.verbose) Rcpp::Rcout<<"Selected split/merge node"<<std::endl;
+                if (parameters.verbose) scigma_log()<<"Selected split/merge node"<<std::endl;
                 t_prime.split_merge_node();
                 break;
             case 4:
-                if (parameters.verbose) Rcpp::Rcout<<"Selected add/remove CNA"<<std::endl;
+                if (parameters.verbose) scigma_log()<<"Selected add/remove CNA"<<std::endl;
                 t_prime.add_remove_CNA(use_CNA);
                 break;
             case 5:
-                if (parameters.verbose) Rcpp::Rcout<<"Selected move CNA"<<std::endl;
+                if (parameters.verbose) scigma_log()<<"Selected move CNA"<<std::endl;
                 t_prime.move_CNA();
                 break;
             case 6:
-                if (parameters.verbose) Rcpp::Rcout<<"Selected merge or duplicate CNA"<<std::endl;
+                if (parameters.verbose) scigma_log()<<"Selected merge or duplicate CNA"<<std::endl;
                 t_prime.merge_or_duplicate_CNA();
                 break;
             case 7:
-                if (parameters.verbose) Rcpp::Rcout<<"Selected exchange Loss/CNLOH"<<std::endl;
+                if (parameters.verbose) scigma_log()<<"Selected exchange Loss/CNLOH"<<std::endl;
                 t_prime.exchange_Loss_CNLOH();
                 break;
             case 8:
-                if (parameters.verbose) Rcpp::Rcout<<"Selected change alleles affected by CNA"<<std::endl;
+                if (parameters.verbose) scigma_log()<<"Selected change alleles affected by CNA"<<std::endl;
                 t_prime.change_alleles_CNA();
                 break;
         }
@@ -166,17 +165,17 @@ void Inference::mcmc(bool use_CNA, int nb_steps,int burn_in){
         }
         
         double rd = ( (double)scigma_int31() ) /2147483647.0;
-        if (parameters.verbose)  Rcpp::Rcout<<"t_prime score: " <<t_prime.log_score<<", t score: " << t.log_score
+        if (parameters.verbose)  scigma_log()<<"t_prime score: " <<t_prime.log_score<<", t score: " << t.log_score
         <<", hastings ratio:"<<t_prime.hastings_ratio<< ", acceptance ratio:" << acceptance_ratio<< ",priorT "<<t.log_prior_score<<", priorT' "<<t_prime.log_prior_score<<std::endl;
         
         if (rd<=acceptance_ratio){
             // accept t_prime
-            if (parameters.verbose) Rcpp::Rcout<<"Accepted move" <<std::endl;
+            if (parameters.verbose) scigma_log()<<"Accepted move" <<std::endl;
             t = t_prime; 
         }
         else{
             // reject t_prime
-            if (parameters.verbose) Rcpp::Rcout<<"Rejected move" <<std::endl;
+            if (parameters.verbose) scigma_log()<<"Rejected move" <<std::endl;
             t_prime = t;
         }
         
@@ -186,7 +185,7 @@ void Inference::mcmc(bool use_CNA, int nb_steps,int burn_in){
             best_tree = t;
             n_best_tree++;
         }
-        if (parameters.verbose) Rcpp::Rcout<<"Current best score " <<best_log_score<<std::endl;
+        if (parameters.verbose) scigma_log()<<"Current best score " <<best_log_score<<std::endl;
 
     }
 }

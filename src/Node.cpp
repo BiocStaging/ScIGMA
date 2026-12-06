@@ -8,6 +8,7 @@
 #include <Rcpp.h>
 #include <random>
 #include "Random.h"
+#include "ChainLog.h"
 #include <iostream>
 
 #include "Node.h"
@@ -170,7 +171,7 @@ void Node::update_genotype(Node* parent){
         int region = std::get<0>(CNA);
         int gain_loss = std::get<1>(CNA);
         const std::vector<int>& alleles = std::get<2>(CNA);
-        if (parameters.verbose) Rcpp::Rcout<<"CNA"<<gain_loss<<" in " <<data.region_to_name[region]<<std::endl;
+        if (parameters.verbose) scigma_log()<<"CNA"<<gain_loss<<" in " <<data.region_to_name[region]<<std::endl;
         if (gain_loss!=0) affected_regions.insert(region);
 
         // Check that the CNA is valid (region ends up with a copy number in {1,2,3} and affected alleles have copy number >0)

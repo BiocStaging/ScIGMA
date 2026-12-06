@@ -17,16 +17,16 @@ the authors above are those of its .zenodo.json file.
 Code copied from COMPASS, in src/:
 - Unchanged (whitespace aside): Node.h, Scores.h, Structures.h, Tree.h.
 - Modified for ScIGMA: Inference.cpp, Inference.h, Node.cpp, Scores.cpp,
-  Tree.cpp. The changes: console output through Rcpp::Rcout; random numbers
-  from one engine per chain seeded from the user's seed and the chain index
-  (src/Random.h) instead of std::rand(); messages of parallel chains in OpenMP
-  critical sections; a progress file read by the R session; corrected
-  assignments in Scores.cpp ("c_ref==1" written for "c_ref=1") and a logical
-  "&&" in Node.cpp; node indices followed after delete_node() and node counts
-  of the Hastings ratios taken before the deletion in the tree moves of
-  Tree.cpp.
+  Tree.cpp. The changes: messages of each chain kept in a buffer of its
+  thread and printed through Rcpp::Rcout by the main thread after the chains
+  (src/ChainLog.h); random numbers from one engine per chain seeded from the
+  user's seed and the chain index (src/Random.h) instead of std::rand(); a
+  progress file read by the R session; corrected assignments in Scores.cpp
+  ("c_ref==1" written for "c_ref=1") and a logical "&&" in Node.cpp; node
+  indices followed after delete_node() and node counts of the Hastings ratios
+  taken before the deletion in the tree moves of Tree.cpp.
 - Not reused: COMPASS.cpp, input.cpp (command-line program and file input).
-- Written for ScIGMA: compass_rcpp.cpp (R interface), Random.h.
+- Written for ScIGMA: compass_rcpp.cpp (R interface), Random.h, ChainLog.h.
 Each copied file starts with a notice that gives its origin.
 
 Mission Bio demultiplex
