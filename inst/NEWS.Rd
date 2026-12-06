@@ -1,6 +1,22 @@
 \name{ScIGMANews}
 \title{ScIGMA News}
 
+\section{Changes in version 0.99.17}{
+  \itemize{
+    \item COMPASS no longer prints from its parallel chains: each chain keeps
+      its messages, and the R session prints them once the chains have ended.
+      Printing through R from the OpenMP threads could deadlock the session on
+      Linux (found under R-devel, where the tests of R CMD check hung). The
+      trees and clones do not change.
+    \item The warning "NaNs produced" that the loess fit of the Seurat
+      variable-feature step gives under R 4.7 is dropped with the other
+      warnings of that fit; a "NaNs produced" from any other call is still
+      shown.
+    \item The Description field of the DESCRIPTION file says what the package
+      does.
+  }
+}
+
 \section{Changes in version 0.99.16}{
   \itemize{
     \item The code copied from other projects is credited: the C++ sampler is
