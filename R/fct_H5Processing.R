@@ -63,7 +63,9 @@
 #'
 #' This helper function tests whether a given path (dataset or group)
 #' exists within an HDF5 file. It safely opens the file, checks for
-#' the path, and closes the file afterwards.
+#' the path, and closes the file afterwards. The file is opened read-only:
+#' the default mode of `rhdf5::H5Fopen()` is read-write, which fails on a file
+#' that the user may not write (read-only permissions, shared storage).
 #'
 #' @param filepath Character string. Path to the HDF5 file.
 #' @param path Character string. Path to the dataset or group inside the HDF5 file.
@@ -73,7 +75,7 @@
 #' @importFrom rhdf5 H5Fopen H5Fclose H5Lexists
 #' @noRd
 .h5_has_path <- function(filepath, path) {
-    fid <- rhdf5::H5Fopen(filepath)
+    fid <- rhdf5::H5Fopen(filepath, flags = "H5F_ACC_RDONLY")
     on.exit(rhdf5::H5Fclose(fid), add = TRUE)
     rhdf5::H5Lexists(fid, path)
 }

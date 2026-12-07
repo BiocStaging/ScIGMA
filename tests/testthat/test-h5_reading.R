@@ -133,3 +133,52 @@ test_that("unrecognised enumeration labels fail instead of being guessed", {
         "unrecognised enumeration labels"
     )
 })
+
+# The loader opened the file in read-write mode (rhdf5::H5Fopen default), so a
+# file that the user may not write (read-only permissions, shared storage) could
+# not be loaded: "HDF5. File accessibility. Unable to open file".
+read_only_copy <- function(env = parent.frame()) {
+    file <- tempfile(fileext = ".h5")
+    file.copy(system.file("extdata", "ScIGMA_example.h5", package = "ScIGMA", mustWork = TRUE), file)
+    Sys.chmod(file, "0444")
+    withr::defer(
+        {
+            Sys.chmod(file, "0644")
+            unlink(file)
+        },
+        envir = env
+    )
+    file
+}
+
+test_that("a dataset is found in a file that cannot be written", {
+    file <- read_only_copy()
+    skip_if(file.access(file, 2) == 0, "the file stays writable (e.g. run as root)")
+
+    expect_true(.h5_has_path(file, "/assays/dna_variants/layers/NGT"))
+    expect_false(.h5_has_path(file, "/assays/dna_variants/layers/absent"))
+})
+
+test_that("a file that cannot be written is loaded like a writable one", {
+    file <- read_only_copy()
+    skip_if(file.access(file, 2) == 0, "the file stays writable (e.g. run as root)")
+    original <- system.file("extdata", "ScIGMA_example.h5", package = "ScIGMA", mustWork = TRUE)
+
+    obj <- suppressMessages(read_tapestri_h5(file, sample_name = "example"))
+    reference <- suppressMessages(read_tapestri_h5(original, sample_name = "example"))
+    expect_identical(dim(obj$mae[["dna_variants"]]), dim(reference$mae[["dna_variants"]]))
+    expect_identical(
+        as.matrix(SummarizedExperiment::assay(obj$mae[["dna_variants"]], "gt")),
+        as.matrix(SummarizedExperiment::assay(reference$mae[["dna_variants"]], "gt"))
+    )
+    expect_identical(names(obj$mae), names(reference$mae))
+})
+
+test_that("loading does not modify the file", {
+    file <- tempfile(fileext = ".h5")
+    file.copy(system.file("extdata", "ScIGMA_example.h5", package = "ScIGMA", mustWork = TRUE), file)
+    on.exit(unlink(file))
+    before <- unname(tools::md5sum(file))
+    suppressMessages(read_tapestri_h5(file, sample_name = "example"))
+    expect_identical(unname(tools::md5sum(file)), before)
+})
