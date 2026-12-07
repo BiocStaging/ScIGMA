@@ -1,6 +1,6 @@
 Package: ScIGMA
 Title: ScIGMA – Single-Cell Integrated Genomic & Multi-Omics Analyzer
-Version: 0.99.17
+Version: 0.99.18
 Authors@R: 
     c(
     person("Geoffrey", "Pawlak", 

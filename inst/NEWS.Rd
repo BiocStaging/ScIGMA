@@ -1,6 +1,16 @@
 \name{ScIGMANews}
 \title{ScIGMA News}
 
+\section{Changes in version 0.99.18}{
+  \itemize{
+    \item An h5 file that the user may not write (read-only permissions,
+      shared or protected storage) is loaded: the reader opened the file in
+      read-write mode to check which datasets it holds, and the loading
+      stopped with "HDF5. File accessibility. Unable to open file". The file
+      is now opened read-only, and loading never modifies it.
+  }
+}
+
 \section{Changes in version 0.99.17}{
   \itemize{
     \item COMPASS no longer prints from its parallel chains: each chain keeps
