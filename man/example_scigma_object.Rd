@@ -22,7 +22,7 @@ the rest of the session.
 \details{
 The example data (\code{inst/extdata/ScIGMA_example.h5}) are a subset of the public
 dataset "4 Cell Line Mix for SNV, CNV, and Protein Multi-omics Analysis"
-(Mission Bio, Tapestri; Zenodo, DOI 10.5281/zenodo.20818440; licence CC BY-SA
+(Mission Bio, Tapestri; Zenodo, DOI 10.5281/zenodo.24992360; licence CC BY-SA
 4.0): 400 of its 1,313 cells, 1,000 of its 27,719 variants, its 127 amplicons,
 its 10 antibodies and 2,000 empty droplets. The script
 \code{system.file("scripts", "make_example_data.R", package = "ScIGMA")} makes them;

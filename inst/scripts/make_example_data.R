@@ -1,7 +1,8 @@
 #!/usr/bin/env Rscript
 # Makes the example data of ScIGMA (inst/extdata/) from the public "4 Cell Line Mix for SNV, CNV, and Protein
-# Multi-omics Analysis" dataset of Mission Bio (Zenodo, DOI 10.5281/zenodo.20818440, licence CC BY-SA 4.0,
-# file 4-cell-lines-AML-multiomics.dna+protein.h5, 57,694,524 bytes, MD5 d6bd55f5e4daea847f7787d9c56189b3).
+# Multi-omics Analysis" dataset of Mission Bio (Zenodo, DOI 10.5281/zenodo.24992360, licence CC BY-SA 4.0,
+# file 4-cell-lines-AML-multiomics.dna+protein.h5, 57,694,524 bytes, MD5 d6bd55f5e4daea847f7787d9c56189b3; the
+# same file is in version 1 of the record, DOI 10.5281/zenodo.20818440).
 #
 # Output:
 #   ScIGMA_example.h5            the cells, variants and empty droplets kept, in the layout of the Tapestri file

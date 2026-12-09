@@ -1,8 +1,8 @@
 # ScIGMA <img src="inst/app/www/logo_hex.png" align="right" width="150"/>
 
-![Version](https://img.shields.io/badge/version-0.99.20-blue)
+![Version](https://img.shields.io/badge/version-0.99.21-blue)
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](https://www.gnu.org/licenses/gpl-3.0)
-[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.18679583.svg)](https://zenodo.org/records/20818440)
+[![Dataset DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24992360.svg)](https://doi.org/10.5281/zenodo.24992360)
 
 - [Overview](#overview)
 - [Installation](#installation)
@@ -174,9 +174,9 @@ The standardized multi-omics dataset (57.7 MB) required for execution is hosted 
 
 You can download it directly via your terminal using `curl`:
 ```bash
-curl -OJL "https://zenodo.org/records/20818440/files/4-cell-lines-AML-multiomics.dna+protein.h5?download=1"
+curl -OJL "https://zenodo.org/records/24992360/files/4-cell-lines-AML-multiomics.dna+protein.h5?download=1"
 ```
-Or download it manually from your browser: [Download Test Dataset (Zenodo)](https://zenodo.org/records/20818440/files/4-cell-lines-AML-multiomics.dna+protein.h5?download=1)
+Or download it manually from your browser: [Download Test Dataset (Zenodo)](https://zenodo.org/records/24992360/files/4-cell-lines-AML-multiomics.dna+protein.h5?download=1)
 
 The *Download* tab of the application also offers this file (card "Example dataset"), before any data is loaded. The link comes from `example_dataset` in `inst/golem-config.yml`; the MD5 of the file is `d6bd55f5e4daea847f7787d9c56189b3`.
 

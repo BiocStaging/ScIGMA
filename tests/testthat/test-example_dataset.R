@@ -116,7 +116,7 @@ test_that("the Help names the example dataset", {
     words <- html_words(as.character(mod_help_panel_ui("help")))
     for (phrase in c(
         "Example dataset:", "1,313 cells, 27,719 variants, 57.7 MB, CC BY-SA 4.0",
-        "10.5281/zenodo.20818440", "check it against the MD5 shown in the card"
+        "10.5281/zenodo.24992360", "check it against the MD5 shown in the card"
     )) {
         expect_true(grepl(phrase, words, fixed = TRUE), info = phrase)
     }

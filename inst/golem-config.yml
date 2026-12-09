@@ -11,9 +11,9 @@ default:
     provider: "Mission Bio"
     data_type: "DNA+protein"
     file_name: "4-cell-lines-AML-multiomics.dna+protein.h5"
-    url: "https://zenodo.org/records/20818440/files/4-cell-lines-AML-multiomics.dna+protein.h5?download=1"
-    record_url: "https://zenodo.org/records/20818440"
-    doi: "10.5281/zenodo.20818440"
+    url: "https://zenodo.org/records/24992360/files/4-cell-lines-AML-multiomics.dna+protein.h5?download=1"
+    record_url: "https://zenodo.org/records/24992360"
+    doi: "10.5281/zenodo.24992360"
     size_bytes: 57694524
     n_cells: 1313
     n_variants: 27719
