@@ -1,6 +1,20 @@
 \name{ScIGMANews}
 \title{ScIGMA News}
 
+\section{Changes in version 0.99.19}{
+  \itemize{
+    \item The CNV heatmap names each row after its own clone. When the clones
+      were not in alphabetical order, the rows were drawn in alphabetical order
+      while their names kept the order of the clones, so that a row could carry
+      the name of another clone (for example the flat reference profile under
+      the name of a non-reference clone). Present since 0.99.5; the ploidy
+      values and every number computed from them were right.
+    \item Multi-omics tab: the threshold of native support of the clones
+      ("Clones: native support") is a collapsible panel, closed at first,
+      that keeps its state when the tab is rebuilt.
+  }
+}
+
 \section{Changes in version 0.99.18}{
   \itemize{
     \item An h5 file that the user may not write (read-only permissions,

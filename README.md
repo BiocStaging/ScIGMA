@@ -1,6 +1,6 @@
 # ScIGMA <img src="inst/app/www/logo_hex.png" align="right" width="150"/>
 
-![Version](https://img.shields.io/badge/version-0.99.18-blue)
+![Version](https://img.shields.io/badge/version-0.99.19-blue)
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](https://www.gnu.org/licenses/gpl-3.0)
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.18679583.svg)](https://zenodo.org/records/20818440)
 
