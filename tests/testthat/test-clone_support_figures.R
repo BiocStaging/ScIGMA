@@ -131,6 +131,30 @@ test_that("the CNV heatmap names the clones only, and the lineplot gives their n
     )
 })
 
+test_that("each row of the CNV heatmap carries the name of its own clone, whatever the order of the clones", {
+    obj <- origin_module_object(with_cnv = TRUE)
+    # Clones in a non-alphabetical order, the reference flat at 2: a split by a character vector would
+    # sort the rows alphabetically while the titles keep this order
+    shown <- c("clone_03", "clone_01", "clone_02")
+    ploidy <- obj$ploidy.mtx[, shown, drop = FALSE]
+    ploidy[, "clone_03"] <- 2
+    ploidy[, "clone_01"] <- 3
+    ploidy[, "clone_02"] <- 1
+    obj$ploidy.mtx <- ploidy
+    ht <- generate_cnv_heatmap_filtered(obj)
+
+    grDevices::pdf(NULL)
+    on.exit(grDevices::dev.off(), add = TRUE)
+    order <- ComplexHeatmap::row_order(ComplexHeatmap::draw(ht))
+    slice_clones <- vapply(order, function(i) unique(rownames(ht@matrix)[i]), character(1))
+    expect_identical(unname(slice_clones), shown)
+    expect_identical(as.character(ht@row_title), shown)
+    # Each row holds the profile of the clone it is named after
+    expect_true(all(ht@matrix[order[[1]], ] == 2))
+    expect_true(all(ht@matrix[order[[2]], ] == 3))
+    expect_true(all(ht@matrix[order[[3]], ] == 1))
+})
+
 test_that("the CNV labels follow the clones that the CNV analysis keeps", {
     obj <- origin_module_object(with_cnv = TRUE)
     expect_identical(cnv_clone_labels(obj)[["clone_02"]], label_02)

@@ -591,7 +591,9 @@ plot_cnv_heatmap <- function(obj, ploidy_data, display_gene = FALSE, clone_label
         ),
         col = col_fun,
         column_split = split_vec,
-        row_split = rownames(mat_data),
+        # A factor in the order of the matrix: a character vector would sort the rows alphabetically
+        # while row_title keeps this order, naming the rows after other clones
+        row_split = factor(rownames(mat_data), levels = rownames(mat_data)),
         row_title = if (is.null(clone_labels)) {
             character(0)
         } else {
