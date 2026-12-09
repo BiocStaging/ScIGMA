@@ -140,7 +140,8 @@ test_that("the writer returns the paths of the files it wrote, in order, and not
     dir.create(dir)
     writeLines("not from the writer", file.path(dir, "other.txt"))
     written <- write_reproducibility_files(obj, dir)
-    expect_identical(dirname(written), rep(dir, length(written)))
+    # Not dirname(): under Windows it rewrites the separators of dir
+    expect_identical(written, file.path(dir, basename(written)))
     expect_identical(basename(written)[[1L]], "parameters.yml")
     expect_identical(utils::tail(basename(written), 1L), "README.txt")
     expect_false(anyDuplicated(written) > 0L)
