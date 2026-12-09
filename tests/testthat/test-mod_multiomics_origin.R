@@ -154,6 +154,39 @@ test_that("the tab offers the switches of the origin, only usable once COMPASS h
     })
 })
 
+# Is the panel of the native support open in the tab?
+native_panel_open <- function(html) {
+    pattern <- '(?s)data-value="native_support".*?class="accordion-collapse collapse( show)?"'
+    match <- regmatches(html, regexpr(pattern, html, perl = TRUE))
+    stopifnot(length(match) == 1L)
+    grepl('collapse show"$', match)
+}
+
+test_that("the native support of the clones is an accordion, closed at first, that keeps its state", {
+    obj <- origin_module_object()
+    run_multiomics(obj, function(env) {
+        with(env, {
+            html <- as.character(output$multiomics_main_ui$html)
+            expect_match(html, "Clones: native support", fixed = TRUE)
+            expect_false(native_panel_open(html))
+            # The controls are inside the panel
+            expect_lt(regexpr('data-value="native_support"', html, fixed = TRUE)[[1]], regexpr("min_native_pct", html, fixed = TRUE)[[1]])
+
+            # Opened by the user, it stays open when the tab is rebuilt
+            session$setInputs(native_support_accordion = "native_support")
+            gargoyle::trigger("compass_completed")
+            session$flushReact()
+            expect_true(native_panel_open(as.character(output$multiomics_main_ui$html)))
+
+            # Closed again, it stays closed
+            session$setInputs(native_support_accordion = NULL)
+            gargoyle::trigger("compass_completed")
+            session$flushReact()
+            expect_false(native_panel_open(as.character(output$multiomics_main_ui$html)))
+        })
+    })
+})
+
 test_that("the figures of clones give the native share of each clone, and the switch removes it", {
     obj <- origin_module_object()
     # The clones per cluster read the normalised proteins, as the app has them at this stage

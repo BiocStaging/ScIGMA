@@ -331,20 +331,28 @@ mod_analysis_multiomics_server <- function(id, ScIGMA_data) {
             if (length(tabs) > 0) {
                 shiny::tagList(
                     if (compass_exists) {
-                        bslib::card(
-                            bslib::card_header("Clones: native support"),
-                            native_support_ui(
-                                ns,
-                                ScIGMA_data,
-                                slider_id = "min_native_pct",
-                                mode_id = "below_native",
-                                value = shiny::isolate(input$min_native_pct),
-                                mode = shiny::isolate(input$below_native),
-                                help = paste(
-                                    "Applies to the figures of clones (UMAP, per cluster, per gate), not to",
-                                    "the genotypes of a variant. A cell below the minimum has a COMPASS clone",
-                                    "made mostly of imputed genotypes. The UMAP greys these cells or leaves",
-                                    "them out; the barplots always leave them out. 0 keeps every cell."
+                        # Closed at first (the default threshold, 0, leaves out no cell); the tab is
+                        # rebuilt by many events, so the panel keeps the state the user gave it
+                        bslib::accordion(
+                            id = ns("native_support_accordion"),
+                            open = if (is.null(shiny::isolate(input$native_support_accordion))) FALSE else "native_support",
+                            bslib::accordion_panel(
+                                title = "Clones: native support",
+                                value = "native_support",
+                                icon = shiny::icon("filter"),
+                                native_support_ui(
+                                    ns,
+                                    ScIGMA_data,
+                                    slider_id = "min_native_pct",
+                                    mode_id = "below_native",
+                                    value = shiny::isolate(input$min_native_pct),
+                                    mode = shiny::isolate(input$below_native),
+                                    help = paste(
+                                        "Applies to the figures of clones (UMAP, per cluster, per gate), not to",
+                                        "the genotypes of a variant. A cell below the minimum has a COMPASS clone",
+                                        "made mostly of imputed genotypes. The UMAP greys these cells or leaves",
+                                        "them out; the barplots always leave them out. 0 keeps every cell."
+                                    )
                                 )
                             )
                         )

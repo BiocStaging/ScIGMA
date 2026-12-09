@@ -369,8 +369,8 @@ mod_help_panel_ui <- function(id) {
         After COMPASS every genotype is either **native** or **imputed** (see the DNA tab). The genotype figures show
         the origin: in the UMAP the *shape* of a point (filled circle: native, open circle: imputed); in the barplots
         each genotype column is stacked by origin, with a lighter shade for imputed. The figures of clones name each clone with its size and its share of native
-        calls. *Show genotype origin* draws a figure without this information; the card *Clones: native support*
-        leaves out (or, in the UMAP, greys out) the cells whose clone rests mostly on imputed genotypes. Every figure
+        calls. *Show genotype origin* draws a figure without this information; the panel *Clones: native support*
+        (above the tabs, closed at first) leaves out (or, in the UMAP, greys out) the cells whose clone rests mostly on imputed genotypes. Every figure
         says where its genotypes or clones come from.
         "),
                     bslib::accordion(
