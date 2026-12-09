@@ -1,6 +1,16 @@
 \name{ScIGMANews}
 \title{ScIGMA News}
 
+\section{Changes in version 0.99.21}{
+  \itemize{
+    \item The example dataset points to version 2 of its Zenodo record (DOI
+      10.5281/zenodo.24992360), which also holds the AML patient dataset of the
+      manuscript. The four-cell-line file is unchanged (same MD5). The README
+      badge now shows the DOI of this dataset; it showed the DOI of another
+      software.
+  }
+}
+
 \section{Changes in version 0.99.20}{
   \itemize{
     \item biocViews: the leaf terms of what the package does (single-cell DNA
