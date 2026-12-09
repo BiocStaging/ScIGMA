@@ -27,8 +27,8 @@ Inference::Inference(std::string name, double temperature, int index):
         t{cache_scores,false},
         t_prime{t},
         best_tree{t},
-        tree_name{name},
         max_temperature{temperature},
+        tree_name{name},
         index(index)
     {
 

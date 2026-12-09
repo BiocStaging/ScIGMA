@@ -24,7 +24,10 @@ Code copied from COMPASS, in src/:
   progress file read by the R session; corrected assignments in Scores.cpp
   ("c_ref==1" written for "c_ref=1") and a logical "&&" in Node.cpp; node
   indices followed after delete_node() and node counts of the Hastings ratios
-  taken before the deletion in the tree moves of Tree.cpp.
+  taken before the deletion in the tree moves of Tree.cpp; member initialiser
+  lists written in declaration order (Inference.cpp, Tree.cpp) and parentheses
+  in a test of Scores.cpp, to silence compiler warnings (no change in
+  behaviour).
 - Not reused: COMPASS.cpp, input.cpp (command-line program and file input).
 - Written for ScIGMA: compass_rcpp.cpp (R interface), Random.h, ChainLog.h.
 Each copied file starts with a notice that gives its origin.

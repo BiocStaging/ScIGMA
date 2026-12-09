@@ -29,8 +29,8 @@ extern Data data;
 extern Params parameters;
 
 Tree::Tree(Scores* cache, bool use_CNA):
-    hastings_ratio(-1.0),
-    use_CNA(use_CNA)
+    use_CNA(use_CNA),
+    hastings_ratio(-1.0)
 {
     cache_scores = cache;
     n_nodes = 3+ (scigma_int31()%8);
@@ -96,10 +96,10 @@ Tree::Tree(const Tree& source):
     region_probabilities(source.region_probabilities),
     candidate_regions(source.candidate_regions),
     regions_successor(source.regions_successor),
+    cache_scores(source.cache_scores),
     log_prior_score(source.log_prior_score),
     log_likelihood(source.log_likelihood),
-    log_score(source.log_score),
-    cache_scores(source.cache_scores)
+    log_score(source.log_score)
 {
     // Deep copy of the nodes
     for (Node* node: source.nodes){

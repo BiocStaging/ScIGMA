@@ -107,7 +107,7 @@ std::vector<double> Scores::compute_SNV_loglikelihoods(int c_ref,int c_alt,int l
     int idx=0;
     for (int k=0;k<=c_ref;k++){
         for (int l=0;l<=c_alt;l++){
-            if (k==0 & l==0) continue;
+            if ((k==0) & (l==0)) continue;
             long int hash_dropout = k+20*l + 400 * locus;
             if (cache_dropoutscores.count(hash_dropout)){
                 dropoutscores = cache_dropoutscores[hash_dropout];                
