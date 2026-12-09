@@ -1,6 +1,21 @@
 \name{ScIGMANews}
 \title{ScIGMA News}
 
+\section{Changes in version 0.99.22}{
+  \itemize{
+    \item Whole percentages (shares of native calls in the heatmap, the clone
+      labels and the provenance tables) are rounded by R before they are
+      written. A share that falls on an exact half, such as 5 native calls of 8
+      (62.5\%), was written by the C library: "63\%" on Windows arm64, "62\%"
+      elsewhere. It is now "62\%" everywhere; no other value changes.
+    \item COMPASS sources: member initialiser lists in declaration order and
+      parentheses in a test, which silences the compiler warnings of gcc
+      under Windows. No change in behaviour.
+    \item A test of the reproducibility archive no longer compares paths
+      through dirname(), which rewrites the separators under Windows.
+  }
+}
+
 \section{Changes in version 0.99.21}{
   \itemize{
     \item The example dataset points to version 2 of its Zenodo record (DOI
