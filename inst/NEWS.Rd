@@ -1,6 +1,15 @@
 \name{ScIGMANews}
 \title{ScIGMA News}
 
+\section{Changes in version 0.99.20}{
+  \itemize{
+    \item biocViews: the leaf terms of what the package does (single-cell DNA
+      sequencing, somatic mutations, copy number, proteomics, clustering,
+      dimension reduction, Shiny application) replace the single term
+      SingleCell and the trunk Software.
+  }
+}
+
 \section{Changes in version 0.99.19}{
   \itemize{
     \item The CNV heatmap names each row after its own clone. When the clones
