@@ -705,8 +705,8 @@ generate_dna_variant_heatmap <- function(
     } else {
         sprintf(
             "Genotype\nCOMPASS: %.0f%% native",
-            100 * sum(origin_final == genotype_origin_levels[["native"]]) /
-                max(1L, sum(origin_final > genotype_origin_levels[["not inferred"]]))
+            round(100 * sum(origin_final == genotype_origin_levels[["native"]]) /
+                max(1L, sum(origin_final > genotype_origin_levels[["not inferred"]])))
         )
     }
     encoding <- heatmap_genotype_encoding(

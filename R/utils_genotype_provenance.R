@@ -47,7 +47,7 @@ genotype_provenance_tables <- function(obj) {
 #' @return A data frame of text, one row per row of `table`.
 #' @noRd
 provenance_display_table <- function(table) {
-    pair <- function(n, pct) ifelse(is.na(pct), as.character(n), sprintf("%d (%.0f%%)", n, pct))
+    pair <- function(n, pct) ifelse(is.na(pct), as.character(n), sprintf("%d (%.0f%%)", n, round(pct)))
     shown <- table[, setdiff(colnames(table), c(
         "N_Calls", "N_Native", "N_Imputed",
         "Pct_Native", "Pct_Imputed", "Variant_ID", "Pct_Cells_Fully_Native"
@@ -56,7 +56,7 @@ provenance_display_table <- function(table) {
     shown$Native <- pair(table$N_Native, table$Pct_Native)
     shown$Imputed <- pair(table$N_Imputed, table$Pct_Imputed)
     if ("Pct_Cells_Fully_Native" %in% colnames(table)) {
-        shown$Cells_Fully_Native <- sprintf("%.0f%%", table$Pct_Cells_Fully_Native)
+        shown$Cells_Fully_Native <- sprintf("%.0f%%", round(table$Pct_Cells_Fully_Native))
     }
     shown
 }

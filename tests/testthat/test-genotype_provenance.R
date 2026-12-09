@@ -117,7 +117,7 @@ test_that("the DNA tab shows where the genotypes come from, and gives them as a 
             expect_identical(names(current_heatmap()@right_annotation@anno_list), "native")
             expect_identical(
                 as.character(current_heatmap()@column_title),
-                sprintf("%.0f%% native", c(50, 62.5, 75, 75))
+                c("50% native", "62% native", "75% native", "75% native")
             )
 
             # The share of native calls of the clones can be left out

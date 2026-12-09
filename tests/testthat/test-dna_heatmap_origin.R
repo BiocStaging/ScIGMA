@@ -56,6 +56,9 @@ test_that("the share of native calls is written as text, for a clone, a variant 
     expect_identical(native_share_label(origin[1, , drop = FALSE]), "50% native")
     expect_identical(native_share_label(origin), "70% native") # 7 native of 10 inferred calls
     expect_identical(native_share_label(origin[4, , drop = FALSE]), "")
+    # An exact half goes to the even number on every platform: 5 of 8 is 62.5
+    expect_identical(native_share_label(matrix(c(rep(1L, 5L), rep(2L, 3L)), nrow = 1)), "62% native")
+    expect_identical(native_share_label(matrix(c(1L, 2L, 2L, 2L, 2L, 2L, 2L, 2L), nrow = 1)), "12% native")
 
     # Per clone (rows): clone A = cells 1 and 2 (3 native of 6 calls), clone B = cell 3 (4 of 4),
     # clone C = cell 4 (no call)
@@ -169,12 +172,12 @@ test_that("the share of native calls of each clone is the one computed from the 
     labels <- right_labels(result$heatmap)
     by_clone <- summarise_genotype_origin(obj, by = "clone", clones = result$clones)
     expect_identical(as.character(result$heatmap@row_title), by_clone$Clone)
-    expect_identical(labels, sprintf("%.0f%% native", by_clone$Pct_Native))
+    expect_identical(labels, sprintf("%.0f%% native", round(by_clone$Pct_Native)))
     # The variants: the share computed from the origin of the displayed cells
     by_variant <- summarise_genotype_origin(obj, by = "variant")
     expect_identical(
         as.character(result$heatmap@column_title),
-        sprintf("%.0f%% native", by_variant$Pct_Native[match(colnames(result$heatmap@matrix), by_variant$Variant_ID)])
+        sprintf("%.0f%% native", round(by_variant$Pct_Native[match(colnames(result$heatmap@matrix), by_variant$Variant_ID)]))
     )
 })
 

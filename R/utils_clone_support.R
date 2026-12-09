@@ -57,7 +57,7 @@ clone_support_labels <- function(obj, clones = NULL, use_compass = TRUE, show_or
                 "%s (n = %d; %.0f%% native)",
                 support$Clone[i],
                 support$N_Cells[i],
-                support$Pct_Native[i]
+                round(support$Pct_Native[i])
             )
         }
     }
@@ -81,8 +81,8 @@ clone_source_caption <- function(obj, use_compass = TRUE, cells = NULL) {
     }
     sprintf(
         "Clones: COMPASS, from genotypes that are native %.0f%%, imputed %.0f%% (%d calls)",
-        shares$native,
-        shares$imputed,
+        round(shares$native),
+        round(shares$imputed),
         shares$calls
     )
 }

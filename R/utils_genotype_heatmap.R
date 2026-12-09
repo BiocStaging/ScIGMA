@@ -70,7 +70,9 @@ native_share_label <- function(block) {
     if (calls == 0L) {
         return("")
     }
-    sprintf("%.0f%% native", 100 * sum(block == genotype_origin_levels[["native"]]) / calls)
+    # round() first: sprintf() leaves exact halves to the C library, and
+    # 5 of 8 (62.5) gave "63%" on Windows arm64 and "62%" elsewhere
+    sprintf("%.0f%% native", round(100 * sum(block == genotype_origin_levels[["native"]]) / calls))
 }
 
 #' Share of native calls of each clone, as the text shown at the right of the heatmap
