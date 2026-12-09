@@ -1,6 +1,6 @@
 Package: ScIGMA
 Title: ScIGMA – Single-Cell Integrated Genomic & Multi-Omics Analyzer
-Version: 0.99.19
+Version: 0.99.20
 Authors@R: 
     c(
     person("Geoffrey", "Pawlak", 
@@ -36,7 +36,7 @@ Description: Analyse targeted single-cell multi-omics data with an open-source,
 License: GPL-3
 Copyright: See the file COPYRIGHTS for the code copied or adapted from
     COMPASS, the Mission Bio demultiplex package and optima.
-biocViews: SingleCell, Software
+biocViews: SingleCell, DNASeq, SomaticMutation, CopyNumberVariation, Proteomics, Clustering, DimensionReduction, ShinyApps, GUI
 URL: https://github.com/pawlakG/ScIGMA
 BugReports: https://github.com/pawlakG/ScIGMA/issues
 Depends:
